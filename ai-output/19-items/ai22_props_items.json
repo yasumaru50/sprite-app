@@ -1,0 +1,123 @@
+{
+  "version": 1,
+  "kind": "sprite_items",
+  "count": 4,
+  "dot_size": {
+    "x": 11.169,
+    "y": 11.169
+  },
+  "items": [
+    {
+      "name": "item01",
+      "image": "ai22_props_item01.png",
+      "width": 48,
+      "height": 32,
+      "pivot": {
+        "x": 23.5,
+        "y": 32
+      },
+      "ground_y": 32,
+      "source": {
+        "frame": 1,
+        "x": 237,
+        "y": 135,
+        "width": 439,
+        "height": 349
+      },
+      "canvas": {
+        "multiple": 16,
+        "align": "bottom",
+        "width": 39,
+        "height": 32,
+        "left": 4,
+        "right": 5,
+        "top": 0,
+        "bottom": 0
+      }
+    },
+    {
+      "name": "item02",
+      "image": "ai22_props_item02.png",
+      "width": 32,
+      "height": 48,
+      "pivot": {
+        "x": 16.0,
+        "y": 48
+      },
+      "ground_y": 48,
+      "source": {
+        "frame": 2,
+        "x": 896,
+        "y": 63,
+        "width": 338,
+        "height": 447
+      },
+      "canvas": {
+        "multiple": 16,
+        "align": "bottom",
+        "width": 30,
+        "height": 39,
+        "left": 1,
+        "right": 1,
+        "top": 9,
+        "bottom": 0
+      }
+    },
+    {
+      "name": "item03",
+      "image": "ai22_props_item03.png",
+      "width": 32,
+      "height": 32,
+      "pivot": {
+        "x": 15.5,
+        "y": 32
+      },
+      "ground_y": 32,
+      "source": {
+        "frame": 3,
+        "x": 333,
+        "y": 607,
+        "width": 262,
+        "height": 312
+      },
+      "canvas": {
+        "multiple": 16,
+        "align": "bottom",
+        "width": 23,
+        "height": 29,
+        "left": 4,
+        "right": 5,
+        "top": 3,
+        "bottom": 0
+      }
+    },
+    {
+      "name": "item04",
+      "image": "ai22_props_item04.png",
+      "width": 32,
+      "height": 32,
+      "pivot": {
+        "x": 16.0,
+        "y": 32
+      },
+      "ground_y": 32,
+      "source": {
+        "frame": 4,
+        "x": 952,
+        "y": 612,
+        "width": 255,
+        "height": 313
+      },
+      "canvas": {
+        "multiple": 16,
+        "align": "bottom",
+        "width": 22,
+        "height": 28,
+        "left": 5,
+        "right": 5,
+        "top": 4,
+        "bottom": 0
+      }
+    }
+  ]
+}
