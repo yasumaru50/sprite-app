@@ -1360,6 +1360,48 @@ def frames_sheets_for_web(request_json: str = "{}") -> str:
     return json.dumps(res, ensure_ascii=False)
 
 
+def frames_items(request: dict, result=None) -> dict:
+    """そろえたコマ（`result`。省くと最後に変換したもの・手の直しの後）を素材ごとの PNG にする（CLI の --items。`items.py`）。
+    `request` は {"token": 変換の番号, "base": 出力名, "canvas": {"multiple", "align"} か None}。
+    結果は {"ok": True, "items": [{"name", "file_name", "png", "width", "height", "line"}], "json_name", "json", "warnings"}
+    （中身は CLI と同じ関数なので、同じ設定ならバイト単位で同じ）。作れない: {"ok": False, "error", "detail"}。"""
+    from . import items as I
+    try:
+        unknown = sorted(set(request) - {"token", "base", "canvas"})
+        if unknown:
+            raise ValueError(f"知らない設定です: {', '.join(unknown)}")
+        if result is None:
+            if not _FRAMES_CACHE or request.get("token") != _FRAMES_CACHE.get("token"):
+                raise ValueError("コマの変換の結果がありません（もう一度変換してください）")
+            result = _FRAMES_CACHE["result"]
+        base = str(request.get("base") or "sprite")
+        canvas = _canvas_values(dict(request))
+        items, warnings = I.make_items(result, base, *canvas)
+    except ValueError as e:
+        return {"ok": False, "error": f"素材の設定に問題があり、作れませんでした: {e}", "detail": error_detail(e)}
+    except Exception as e:
+        return {"ok": False, "error": friendly_error(e), "detail": error_detail(e)}
+    return {"ok": True, "warnings": warnings, "json_name": I.json_name(base), "json": I.items_json(items, result),
+            "items": [{"name": it.name, "file_name": it.file_name, "png": encode_png(it.rgba),
+                       "width": int(it.info["width"]), "height": int(it.info["height"]), "line": I.summary(it)}
+                      for it in items]}
+
+
+def frames_items_for_web(request_json: str = "{}") -> str:
+    """ブラウザ UI（Pyodide）から呼ぶ形。結果は JSON 文字列（各素材の PNG は base64 の "png_base64"）。"""
+    try:
+        values = json.loads(request_json or "{}")
+        if not isinstance(values, dict):
+            raise ValueError("設定は {\"token\": 1, \"base\": \"sprite\"} のような形で渡してください")
+    except ValueError as e:
+        return json.dumps({"ok": False, "error": f"素材の設定を読めません: {e}", "detail": error_detail(e)},
+                          ensure_ascii=False)
+    res = frames_items(values)
+    for s in res.get("items", []):
+        s["png_base64"] = base64.b64encode(s.pop("png")).decode("ascii")
+    return json.dumps(res, ensure_ascii=False)
+
+
 # ---- ブラウザ UI（Pyodide）向け: 手直ししたシートの読み戻し（CLI の --readback） ----
 # 中身は CLI と同じ `edit.readback()` なので、同じファイル・同じ設定なら CLI が書くファイルとバイト単位で同じになる。
 
