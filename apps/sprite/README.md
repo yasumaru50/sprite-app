@@ -269,6 +269,19 @@ func _ready() -> void:
 - 書き出したゲームでは .json がそのままでは入らないことがある。Export の「Resources」の「Filters to export non-resource files」に `*.json` を足す
 - 左右反転のシート（`_mirror`）を使う代わりに `flip_h` で裏返すこともできる（左右で違う物（リボン・持ち物など）は反対側に移る。左右反転のシートと同じ）
 
+## 売るための素材パックを作る
+
+`--items` の素材の PNG と一覧（`_items.json`）、動きのシート（PNG・JSON・GIF）をまとめて、無料版と完全版のフォルダと ZIP を作る道具。
+中身は素材の PNG（1 ドット = 1 画素のまま）、Godot 用の JSON とスクリプト、4 倍の見本の画像、利用規約（日本語・英語）、README。
+
+```bash
+python tools/make_pack.py pack.json --out out/pack    # out/pack/<slug>_free/・<slug>_full/ と ZIP
+```
+
+設定のファイルの書き方は `tools/pack_templates/pack.example.json` と `tools/make_pack.py` の先頭の説明。
+利用規約は `tools/pack_templates/LICENSE_ja.txt`・`LICENSE.txt` のひな形の［　］（英語は [ ]）を、設定の `pack` の値（名前・連絡先・日付など）で置き換える。
+ひな形を変えるときはこの 2 つのファイルを直す（設定の `license_ja`・`license_en` で別のファイルも使える）。
+
 ## CLI
 
 リポジトリのルートで実行する（`pip install -r requirements.txt`）。出力先の `out/` は Git に入らない。
