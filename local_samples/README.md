@@ -12,3 +12,6 @@ python -m apps.sprite local_samples --input-type illust --height 64 -o out/sprit
 ```
 
 出力先の `out/` も Git 管理外です。
+
+`preview/ai-check` ブランチの `ai-input/` の ai03〜ai05 をここに置くと、動きのテストがその画像でも出力を確かめます
+（期待値はその画像で作ったもの。画像のバイトが違うときは飛ばします。`tests/local_ai.py`）。

@@ -29,12 +29,12 @@ from retrocore.sprite.motion.base import split_limits
 from retrocore.sprite.motion.floating import shift_rows
 from retrocore.sprite.motion.spec import height_to_percent, percent_to_height
 from legacy_output import legacy_bytes, legacy_files, legacy_sheet_text, legacy_stdout
+from local_ai import ai_path
 from synth_sprite import enlarge_like_ai, make_pixel_sprite
 from test_sprite_motion import make_slime
 
 ROOT = Path(__file__).resolve().parents[1]
 SPECS = Path(__file__).resolve().parent / "motion_specs"
-LOCAL = ROOT / "local_samples"
 
 
 @pytest.fixture(scope="module")
@@ -126,9 +126,10 @@ def _records(sp, motion) -> str:
 
 
 # この PR の前（PR #26 の main）の `_records()`。(絵, 動き) → ハッシュ。ai03〜ai05 は変換の既定（SpriteSettings()）の結果
+# （ai03・ai04 は preview/ai-check の ai-input/ の画像で作り直した。tests/local_ai.py）
 BEFORE = {
-    ("ai03", "breathe"): "7622940ebb760f97", ("ai03", "float"): "800b0e96e331e86c", ("ai03", "sway"): "5a5cc5c00ce7d912",
-    ("ai04", "breathe"): "d378382f1fd09120", ("ai04", "float"): "b60bb3b206897d10", ("ai04", "sway"): "ca070ed4453a10c1",
+    ("ai03", "breathe"): "196b34d082b5762a", ("ai03", "float"): "4c04f50fca9d4853", ("ai03", "sway"): "e80decbce6ff349f",
+    ("ai04", "breathe"): "d067860460e8809e", ("ai04", "float"): "ef60e98fb921e200", ("ai04", "sway"): "3b4ed0b65a92983d",
     ("ai05", "breathe"): "0c67ecf8bce6b4ad", ("ai05", "float"): "7a9e53d3b68c479c", ("ai05", "sway"): "3dfdb0c22ba81670",
     ("converted", "breathe"): "5810c998c984d6dd", ("converted", "float"): "a6f7c47b4baf1b10",
     ("converted", "sway"): "5faab27da08f1eb7",
@@ -155,10 +156,7 @@ AI_CLI_EXTRA = ["--keep-large", "0"]
 
 
 def _ai(name):
-    path = LOCAL / f"{name}.png"
-    if not path.exists():
-        pytest.skip(f"{path} がありません（手持ちの AI 画像で確かめるときだけ。preview/ai-check の ai-input/ にある）")
-    return path
+    return ai_path(name)
 
 
 @pytest.fixture(scope="module")
@@ -187,20 +185,21 @@ def _file_digest(path: Path) -> str:
     return _dig(legacy_bytes(path.read_bytes().replace(b"\r\n", b"\n")))
 
 
-# この PR の前の CLI の出力（ファイル名 → `_file_digest()`）。ai03〜ai05（local_samples/ にあるときだけ確かめる）
+# この PR の前の CLI の出力（ファイル名 → `_file_digest()`）。ai03〜ai05（local_samples/ にあるときだけ確かめる。
+# ai03・ai04 は preview/ai-check の ai-input/ の画像で作り直した。その画像では ai04 の b_s12 は分けられずシートを作らない）
 AI_CLI_BEFORE = {
-    ("ai03", "b"): {"s.png": "af1ab0484e2237e8", "s_breathe_sheet.json": "b937e6ec3e3a3791", "s_breathe_sheet.png": "2c846bb0264550dc"},
-    ("ai03", "b_s12"): {"s.png": "af1ab0484e2237e8", "s_breathe_sheet.json": "b937e6ec3e3a3791", "s_breathe_sheet.png": "33bbbceee54e13ec"},
-    ("ai03", "f"): {"s.png": "af1ab0484e2237e8", "s_float_sheet.json": "ae06dc05568d616b", "s_float_sheet.png": "2037f46dd7f7e503"},
-    ("ai03", "f_f8a2"): {"s.png": "af1ab0484e2237e8", "s_float_sheet.json": "35797199d02122c2", "s_float_sheet.png": "72db605b54c4e4ff"},
-    ("ai03", "s"): {"s.png": "af1ab0484e2237e8", "s_sway_sheet.json": "0ce99706c69d009d", "s_sway_sheet.png": "e54c7be4d0d1c0ea"},
-    ("ai03", "s_f8a2"): {"s.png": "af1ab0484e2237e8", "s_sway_sheet.json": "743fe1d731ef22d3", "s_sway_sheet.png": "88abc332e8237570"},
-    ("ai04", "b"): {"s.png": "d988a3df890d49a9", "s_breathe_sheet.json": "619000543f6439c9", "s_breathe_sheet.png": "ba01d99baeda495a"},
-    ("ai04", "b_s12"): {"s.png": "d988a3df890d49a9", "s_breathe_sheet.json": "619000543f6439c9", "s_breathe_sheet.png": "f87e8ccc7bed8acf"},
-    ("ai04", "f"): {"s.png": "d988a3df890d49a9", "s_float_sheet.json": "23c10cef8239cb44", "s_float_sheet.png": "88056cce72e4a8c3"},
-    ("ai04", "f_f8a2"): {"s.png": "d988a3df890d49a9", "s_float_sheet.json": "c8ec3eda2f337d7e", "s_float_sheet.png": "c63c2325d7875c13"},
-    ("ai04", "s"): {"s.png": "d988a3df890d49a9", "s_sway_sheet.json": "6cf53e195ec3c4c9", "s_sway_sheet.png": "aa799d405e9e884d"},
-    ("ai04", "s_f8a2"): {"s.png": "d988a3df890d49a9", "s_sway_sheet.json": "e931b538037ce9f9", "s_sway_sheet.png": "85581dab17bbc5c3"},
+    ("ai03", "b"): {"s.png": "a9006a8e79b4f553", "s_breathe_sheet.json": "b937e6ec3e3a3791", "s_breathe_sheet.png": "a483c07637e9cb8d"},
+    ("ai03", "b_s12"): {"s.png": "a9006a8e79b4f553", "s_breathe_sheet.json": "b937e6ec3e3a3791", "s_breathe_sheet.png": "42e52a5be70c069a"},
+    ("ai03", "f"): {"s.png": "a9006a8e79b4f553", "s_float_sheet.json": "ae06dc05568d616b", "s_float_sheet.png": "2d425567698caf50"},
+    ("ai03", "f_f8a2"): {"s.png": "a9006a8e79b4f553", "s_float_sheet.json": "35797199d02122c2", "s_float_sheet.png": "430508184f49ef3d"},
+    ("ai03", "s"): {"s.png": "a9006a8e79b4f553", "s_sway_sheet.json": "0ce99706c69d009d", "s_sway_sheet.png": "571cdb001f2e9e5e"},
+    ("ai03", "s_f8a2"): {"s.png": "a9006a8e79b4f553", "s_sway_sheet.json": "743fe1d731ef22d3", "s_sway_sheet.png": "5afa11a568e94ed2"},
+    ("ai04", "b"): {"s.png": "2b84b08b7be4bf29", "s_breathe_sheet.json": "619000543f6439c9", "s_breathe_sheet.png": "a4e34b12c16e1904"},
+    ("ai04", "b_s12"): {"s.png": "2b84b08b7be4bf29"},
+    ("ai04", "f"): {"s.png": "2b84b08b7be4bf29", "s_float_sheet.json": "23c10cef8239cb44", "s_float_sheet.png": "87310fdc59bd24c3"},
+    ("ai04", "f_f8a2"): {"s.png": "2b84b08b7be4bf29", "s_float_sheet.json": "c8ec3eda2f337d7e", "s_float_sheet.png": "2ec57e2b115c5a46"},
+    ("ai04", "s"): {"s.png": "2b84b08b7be4bf29", "s_sway_sheet.json": "6cf53e195ec3c4c9", "s_sway_sheet.png": "22e3b52e25510e39"},
+    ("ai04", "s_f8a2"): {"s.png": "2b84b08b7be4bf29", "s_sway_sheet.json": "e931b538037ce9f9", "s_sway_sheet.png": "db8ae37ac5e34fdc"},
     ("ai05", "b"): {"s.png": "ef7ab41bede43b69", "s_breathe_sheet.json": "879ccf636ebeaac1", "s_breathe_sheet.png": "e6fe61f6fa30d391"},
     ("ai05", "b_s12"): {"s.png": "ef7ab41bede43b69", "s_breathe_sheet.json": "879ccf636ebeaac1", "s_breathe_sheet.png": "c63921fec30ff1ea"},
     ("ai05", "f"): {"s.png": "ef7ab41bede43b69", "s_float_sheet.json": "61520f2f4c6e1ee5", "s_float_sheet.png": "4d4bf7280cbf832b"},

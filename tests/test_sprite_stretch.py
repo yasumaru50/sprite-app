@@ -22,6 +22,7 @@ import pytest
 from PIL import Image
 
 from apps.sprite import cli
+from local_ai import ai_reason
 from motion_fingerprint import nod_fingerprint
 from retrocore.sprite import SpriteSettings, convert_sprite
 from retrocore.sprite.convert import convert_for_web, motion_for_web, motion_spec, table_for_web
@@ -531,10 +532,10 @@ def test_web_html_has_stretch_ui():
 # ---- うなずくの出力が、この PR の前と同じ ----
 
 # この PR の前（PR #31 の main）で `tests/motion_fingerprint.py` の `nod_fingerprint()` を計算したもの。
-# ai03〜ai05 は local_samples/ にあるときだけ比べる
+# ai03〜ai05 は local_samples/ にあるときだけ比べる（ai03・ai04 は preview/ai-check の ai-input/ の画像で作り直した。tests/local_ai.py）
 NOD_BEFORE = {
     "cli|n": "1dc97ec4d3e67eec", "cli|n_d2": "21789ea4c086aeac", "cli|n_p": "d339692a46d2fe15",
-    "cli|n_s10": "0dd7ae75c90da1cb", "records|ai03": "22b073d5dfab363d", "records|ai04": "26cbd1b5e03bb9d0",
+    "cli|n_s10": "0dd7ae75c90da1cb", "records|ai03": "2a3f87be91091106", "records|ai04": "f5813602f6b31840",
     "records|ai05": "f3e690f8a6745626", "records|converted": "ad5e227aabd19956", "records|mushroom": "69ff18e5ce8b3902",
     "records|pixel": "bbd1831c714ef126", "records|slime": "985a7b6a03d706d4", "web": "f57a24c1105cbe58",
 }
@@ -544,7 +545,7 @@ def test_nod_is_unchanged(tmp_path, sprites):
     """うなずくの出力（make_motion・CLI のファイルと表示・画面の結果）が、この PR の前と 1 バイトも変わらない（PNG は画素）。"""
     sp = {k: sprites[k] for k in ("mushroom", "slime", "pixel", "converted")}
     for name in ("ai03", "ai04", "ai05"):
-        if (LOCAL / f"{name}.png").exists():
+        if ai_reason(name) is None:
             sp[name] = convert_sprite(load_rgba(LOCAL / f"{name}.png"), SpriteSettings(keep_large=0)).image
     got = nod_fingerprint(tmp_path, sp, enlarge_like_ai(make_pixel_sprite(), seed=3)[0])
     assert got == {k: v for k, v in NOD_BEFORE.items() if k in got}
