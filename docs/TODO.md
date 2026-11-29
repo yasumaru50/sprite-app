@@ -124,7 +124,7 @@
 - ディザを作るのしきい値（となりとの差 0.03・2 色の上限 0.15）を、photo03 以外の写真（部屋・夕焼け）と、AI のドット絵（98 風でグラデーションのある空）で
 - 模様を整えるのしきい値（入れ替わり 3 割・2 色 8 割・最小の範囲 64・3 色目 1 割とかたまり 3 ドット・濃さの窓 7×7）を、ai17・ai18 以外の絵と `--width` の違う値で
 
-- [apps/sprite/README.md](../apps/sprite/README.md) の「ゲームで使うときの設定（Godot 4）」と GDScript の例を、本物の Godot 4 で 1 回確かめる（設定の名前・`remove_animation("default")`・書き出したゲームで JSON を読めるか）
+- [apps/sprite/README.md](../apps/sprite/README.md) の「ゲームで使うときの設定（Godot 4）」と GDScript の例を、本物の Godot 4 で 1 回確かめる（[サンプルのプロジェクト](../apps/sprite/godot_sample/README.md)を開いて試せる。設定の名前・`remove_animation("default")`・書き出したゲームで JSON を読めるか）
 - 重ねのエフェクト（`position`）を本物の Godot で読む・.piskel を本物の Piskel（piskelapp.com）で開く確かめを、利用者の手元で 1 回ずつ
 - 動きをまとめたシート（`animations`）を Godot で読み、jump など `loop` が false の動きが最後のコマで止まるか（PR #11）
 - しきい値を別の画像でも: 単純化（色み 1.5 倍・中間色）・クリーンアップ（0.12・3%・6 ドット）・縁取り（暗さ 0.1・6 割）。ai03〜ai05 と合成画像でだけ決めた

@@ -1,0 +1,27 @@
+; Sprite App の出力を Godot 4 で読む最小のサンプル（apps/sprite/godot_sample/README.md）。
+; 設定は apps/sprite/README.md の「ゲームで使うときの設定（Godot 4）」と同じ。
+
+config_version=5
+
+[application]
+
+config/name="Sprite App サンプル"
+run/main_scene="res://main.tscn"
+config/features=PackedStringArray("4.3")
+
+[display]
+
+window/size/viewport_width=320
+window/size/viewport_height=180
+window/size/window_width_override=960
+window/size/window_height_override=540
+window/stretch/mode="viewport"
+window/stretch/scale_mode="integer"
+
+[rendering]
+
+textures/canvas_textures/default_texture_filter=0
+2d/snap/snap_2d_transforms_to_pixel=true
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+environment/defaults/default_clear_color=Color(0.5, 0.5, 0.5, 1)

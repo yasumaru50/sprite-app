@@ -24,7 +24,7 @@
 | 方針・決まり・動きの表の設計・skipped の code の一覧 | `docs/sprite-app-plan.md` |
 | 工程の仕組みと値を決めた理由、処理のファイルの一覧 | `docs/how-it-works.md` |
 | CLI のオプション、出力のファイル名、シートの JSON の形（1 枚絵のアプリ `python -m apps.still` の節も） | `docs/cli.md` |
-| ブラウザ版の使い方・よく使う CLI・ゲーム（Godot 4）で使うときの設定 | `apps/sprite/README.md`（全体の紹介は `README.md`） |
+| ブラウザ版の使い方・よく使う CLI・ゲーム（Godot 4）で使うときの設定 | `apps/sprite/README.md`（全体の紹介は `README.md`）。Godot 4 のサンプルのプロジェクトは `apps/sprite/godot_sample/`（絵は `tools/make_godot_sample.py` で作り直す） |
 | Piskel での手直しと読み戻しの手順 | `docs/sprite-edit.md` |
 | これまでの PR のまとめ | `docs/history.md` |
 | 外部調査 | `docs/research-2026-11.md` |

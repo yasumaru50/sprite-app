@@ -1,0 +1,3 @@
+# Godot が開いたときに作るもの
+.godot/
+*.import
