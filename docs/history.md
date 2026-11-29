@@ -336,3 +336,7 @@ PR ごとの詳しい記録（数・試したこと）は [archive/TODO-full.md]
   案から変えた所: pivot は「切り詰めた絵の下端の中央」（1 枚の絵の `--canvas-multiple` の JSON と同じ。シートの pivot はそろえた基準の位置なので、切り詰めた素材では意味が無い）。
   元の画像のどこから切ったかは、切り分けのコマの範囲（背景を除いた絵で不透明な所を囲む四角）。描かれている所が無いコマ（直しで全部消した）は書かずに警告し、番号は詰めない。
   比較の画像は `preview/ai-check` の `ai-output/19-items/`
+- 手持ちの AI 画像の動きのテストの期待値を作り直す: `local_samples/` に `preview/ai-check` の `ai-input/` の ai03・ai04 を置くと失敗していた
+  動きのテスト 21 個（`test_sprite_timeline.py` 18・`test_sprite_region.py` 2・`test_sprite_stretch.py` の `test_nod_is_unchanged` 1）の期待値を、
+  今の `ai-input/` の画像で作り直した（ai05 は前と同じで、そのまま）。画像の SHA-256 を `tests/local_ai.py` に書き、置いた画像がそれと違うときは
+  失敗にせず飛ばす（理由を表示）。今の ai04 では、呼吸の `--breathe-split 12` は分けられずシートを作らない（前の画像では作れていた）。処理は変えていない

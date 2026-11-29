@@ -21,6 +21,7 @@ import pytest
 from PIL import Image
 
 from apps.sprite import cli
+from local_ai import ai_path
 from motion_records import digest_all, make_knight, records
 from retrocore.sprite import SpriteSettings, convert_sprite
 from retrocore.sprite.convert import encode_png, motion_for_web, table_for_web
@@ -33,15 +34,15 @@ from synth_sprite import make_pixel_sprite
 
 ROOT = Path(__file__).resolve().parents[1]
 EXAMPLES = ROOT / "apps" / "sprite" / "examples"
-LOCAL = ROOT / "local_samples"
 
 # ---- 1. 範囲を足す前と同じ ----
 
 # 範囲（帯・四角）を足す前（PR #32 の main）の `motion_records` の記録。絵の名前 → ハッシュ
 BEFORE = {"mushroom": "3e0b410ec8345465", "slime": "eb61e4c04cb9e4a0", "pixel": "120541b5a420a6b4",
           "hero": "e7c0f5b5ea476061", "knight": "134044450d296e7f"}
-# 手持ちの ai03〜ai05（local_samples/ にあるときだけ確かめる。変換の既定の結果）
-AI_BEFORE = {"ai03": "d415f367e9267292", "ai04": "e662e8e8b15e0bb4", "ai05": "468b7b6eaa145f3b"}
+# 手持ちの ai03〜ai05（local_samples/ にあるときだけ確かめる。変換の既定の結果。
+# ai03・ai04 は preview/ai-check の ai-input/ の画像で作り直した。tests/local_ai.py）
+AI_BEFORE = {"ai03": "9931ef7e6e8f00c7", "ai04": "0ba49507746ff664", "ai05": "468b7b6eaa145f3b"}
 
 
 def test_presets_and_split_tables_are_unchanged():
@@ -51,9 +52,7 @@ def test_presets_and_split_tables_are_unchanged():
 
 @pytest.mark.parametrize("name", sorted(AI_BEFORE))
 def test_presets_and_split_tables_are_unchanged_on_ai_images(name):
-    path = LOCAL / f"{name}.png"
-    if not path.exists():
-        pytest.skip(f"{path} がありません（手持ちの AI 画像で確かめるときだけ。preview/ai-check の ai-input/ にある）")
+    path = ai_path(name)
     from motion_records import _dig
     sp = convert_sprite(load_rgba(path), SpriteSettings(keep_large=0)).image
     assert _dig(json.dumps(records(sp), sort_keys=True).encode()) == AI_BEFORE[name]
