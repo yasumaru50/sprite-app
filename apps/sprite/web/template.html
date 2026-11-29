@@ -887,11 +887,23 @@
       1 枚の絵は ③ の PNG（と ③ の情報の JSON）、コマの絵・まとめたシートは 1 コマの大きさをそろえます（全部のコマに同じ余白）。
       JSON の pivot・ground_y は余白の分ずれ、canvas に足した余白が入ります。直したドット・差し替えは余白を足す前の位置のままです。
       CLI では <code>--canvas-multiple 16</code>（<code>--canvas-align center</code>）。</div>
+    <div class="actions" id="items-controls" data-help-name="素材ごとに別の PNG で保存" hidden>
+      <label class="check"><input type="checkbox" id="items-on"> 素材ごとに別の PNG で保存</label>
+    </div>
+    <div class="note" id="items-status" role="status" aria-live="polite" hidden></div>
+    <div class="note help" data-help-at="items-controls">家具・小物などを 2×2 などに並べて 1 枚で描かせたとき用です。今までのシートなどはそのまま保存し、
+      切り分けたコマを 1 つずつ、透明な余白を切り詰めた PNG（<code>&lt;出力名&gt;_item01.png</code>、<code>_item02.png</code>…）にします。
+      番号は切り分けの順（左→右、上の段→下の段。ファイルをつなげたときは全部のファイルで通し）です。
+      格子とパレットは全部の素材で共通です。「ドットを直す」で直したドットは入り、「キャンバスを倍数にそろえる」は素材ごとに効きます。
+      再生の順番・r・コマごとの上げ下げ・縦横のそろえ方・左右反転は使いません。素材の一覧（<code>&lt;出力名&gt;_items.json</code>）に、
+      ファイル名・幅・高さ・pivot（足元）・元の画像のどこから切ったか・canvas が入ります。「まとめて保存（ZIP）」に入り、
+      「大きさをくらべる」の「今の結果を足す」では全部の素材を 1 つずつ足します（名前は item01…）。
+      動きに名前を付けてまとめるときは使えません（素材ではなく、動きのコマとして並べるため）。CLI では <code>--items</code>。</div>
     <div class="actions">
       <button type="button" id="dl-zip" class="big" disabled>まとめて保存（ZIP）</button>
       <span class="note" id="zip-status" role="status" aria-live="polite"></span>
     </div>
-    <div class="note help" data-help-at="save-title">そのとき作れるものを全部、1 つの ZIP に入れます（③ の PNG、シートの PNG・JSON・GIF、左右反転のシート、しゃべり・エフェクトのシート、直しの一覧 edits.json、差し替えの一覧、動きをまとめたときの .anims.json と動きごとの GIF）。中のファイルは「1 つずつ保存」で保存したものとバイト単位で同じです。.piskel は入りません（「外のエディタで直す」で保存します）。確かめ用のファイル（ちらつきの見える化・範囲の図は「細かい設定」から、コマを作れなかったときの理由は「② 変換する」の下の黄色い枠から保存します）も入りません。</div>
+    <div class="note help" data-help-at="save-title">そのとき作れるものを全部、1 つの ZIP に入れます（③ の PNG、シートの PNG・JSON・GIF、左右反転のシート、しゃべり・エフェクトのシート、直しの一覧 edits.json、差し替えの一覧、動きをまとめたときの .anims.json と動きごとの GIF、「素材ごとに別の PNG で保存」の素材の PNG と一覧）。中のファイルは「1 つずつ保存」で保存したものとバイト単位で同じです。.piskel は入りません（「外のエディタで直す」で保存します）。確かめ用のファイル（ちらつきの見える化・範囲の図は「細かい設定」から、コマを作れなかったときの理由は「② 変換する」の下の黄色い枠から保存します）も入りません。</div>
     <div class="motion-part">
       <div class="actions" id="gif-controls" style="margin-top:8px">
         <label for="gif-scale">GIF の拡大</label>
@@ -911,11 +923,15 @@
         ファイルの中身は CLI の <code id="cli-equiv">--motion breathe</code> と同じです。</div>
     </div>
     <details class="fold" id="fold-each">
-      <summary><span class="fold-name">1 つずつ保存</span><small class="fold-what">ファイルを 1 つずつ保存するボタン（③〜⑨・エフェクト・しゃべり）</small></summary>
+      <summary><span class="fold-name">1 つずつ保存</span><small class="fold-what">ファイルを 1 つずつ保存するボタン（③〜⑨・エフェクト・しゃべり・素材）</small></summary>
       <div class="fold-body">
       <div class="actions">
       <a id="download" class="button" aria-disabled="true" href="#">③ 結果を PNG で保存（透明つき）</a>
       <a id="dl-still-json" class="button secondary" aria-disabled="true" href="#" hidden>③ の情報（JSON。pivot・ground_y・canvas）</a>
+      </div>
+      <div class="actions" id="items-files" hidden>
+        <button type="button" id="dl-items-zip" class="secondary" disabled>素材の PNG と一覧（JSON）を ZIP で保存</button>
+        <span class="note" id="items-zip-status" role="status" aria-live="polite"></span>
       </div>
       <div class="motion-part">
       <div class="actions">
@@ -1101,6 +1117,7 @@ let edgesForWeb = null;
 let framesConvertForWeb = null;
 let framesJoinForWeb = null;
 let framesSheetsForWeb = null;
+let framesItemsForWeb = null;
 let framesSameForWeb = null;
 let framesEditsForWeb = null;
 let framesRestoreForWeb = null;
@@ -1134,6 +1151,7 @@ async function init(indexURL, sources) {
     "from retrocore.sprite.convert import frames_convert_for_web, frames_sheets_for_web, frames_same_for_web, frames_edits_for_web, frames_restore_for_web",
     "def sprite_app_frames(js_bytes, request_json):",
     "    return frames_convert_for_web(js_bytes.to_bytes(), request_json)",
+    "from retrocore.sprite.convert import frames_items_for_web",
     "from retrocore.sprite.convert import frames_convert_files_for_web",
     "def sprite_app_frames_join(js_list, names_json, request_json):",
     "    import json",
@@ -1188,6 +1206,7 @@ async function init(indexURL, sources) {
   framesConvertForWeb = pyodide.globals.get("sprite_app_frames");
   framesJoinForWeb = pyodide.globals.get("sprite_app_frames_join");
   framesSheetsForWeb = pyodide.globals.get("frames_sheets_for_web");
+  framesItemsForWeb = pyodide.globals.get("frames_items_for_web");
   framesSameForWeb = pyodide.globals.get("frames_same_for_web");
   framesEditsForWeb = pyodide.globals.get("frames_edits_for_web");
   framesRestoreForWeb = pyodide.globals.get("frames_restore_for_web");
@@ -1252,6 +1271,10 @@ self.onmessage = async (ev) => {
       self.postMessage({ type: "result", id: msg.id, result: JSON.parse(json) });
     } else if (msg.type === "frames-sheets") {
       const json = framesSheetsForWeb(JSON.stringify(msg.request));
+      self.postMessage({ type: "result", id: msg.id, result: JSON.parse(json) });
+    } else if (msg.type === "frames-items") {
+      // 素材ごとに別の PNG（CLI の --items と同じ関数）
+      const json = framesItemsForWeb(JSON.stringify(msg.request));
       self.postMessage({ type: "result", id: msg.id, result: JSON.parse(json) });
     } else if (msg.type === "anims") {
       // 動きに名前を付けてまとめる（CLI の --anims）: 変換してそろえる（結果は「コマが並んだ絵」と同じ所に覚える）
@@ -4221,6 +4244,7 @@ function layoutFrames() {
   document.querySelector(".table-entry").hidden = on;
   $("frames-extra").hidden = !on;
   $("frames-extra-note").hidden = !on;
+  $("items-controls").hidden = !on;
   $("same-box").hidden = !on || !frames.token;
   $("touch-box").hidden = !on || !frames.token || !touch.base;
   $("dl-piskel").hidden = !on;
@@ -4288,6 +4312,7 @@ function framesOrderHint(n) {
 }
 function clearFrames() {
   revokeFrameFiles();
+  if (typeof itemsClear === "function") itemsClear();
   framesOrderHint(null);
   frames.token = frames.result = frames.sheets = null;
   for (const u of [frames.flickerUrl, frames.flickerJsonUrl, frames.skippedUrl]) if (u) URL.revokeObjectURL(u);
@@ -4406,6 +4431,7 @@ function framesCli(req) {
   if (touchCount()) parts.push(`--edits ${touchFileName()}`);
   if (req.swaps) parts.push(`--swaps ${swapFileName()}`);
   if (req.canvas) parts.push(canvasCli().trim());
+  if (itemsOn()) parts.push("--items");
   parts.push("--mirror", "--flicker", "--piskel");
   return parts.join(" ");
 }
@@ -4582,6 +4608,7 @@ async function runSheets() {
     const { result } = await call({ type: "frames-sheets", request: req });
     if (frames.again || token !== frames.token || !framesMode()) return;
     await showSheets(result, req);
+    if (result.ok) await runItems(req);
   } catch (e) {
     clearMotion("シートを作れませんでした");
     showMotionError("思いがけないエラーでシートを作れませんでした。", failureDetail(e));
@@ -6439,6 +6466,8 @@ function animsLayout() {
   animsLabels();
   $("anims-play-label").hidden = !on;
   $("dl-anims-config").hidden = !on;
+  $("items-on").disabled = on;   // 動きをまとめるときは使えない（素材ではなく動きのコマとして並べるため）
+  if (on) itemsClear();
   if (on && $("swap-mode").checked) { $("swap-mode").checked = false; $("swap-mode").dispatchEvent(new Event("change")); }
   animsRenderSettings();
 }
@@ -6859,13 +6888,76 @@ function foldRefresh() {
   foldTimer = null;
   for (const id of FOLDS) $(id).querySelector(".fold-mark").hidden = !foldChanged($(id));
   $("piskel-empty").hidden = [...$("piskel-files").querySelectorAll("a")].some((a) => a.getAttribute("aria-disabled") !== "true" && inUse(a));
-  $("dl-zip").disabled = zip.busy || !zipLinks().length;
+  $("dl-zip").disabled = zip.busy || !(zipLinks().length || itemsFiles().length);
 }
 function foldLater() { if (!foldTimer) foldTimer = requestAnimationFrame(foldRefresh); }
 document.addEventListener("input", foldLater, true);
 document.addEventListener("change", foldLater, true);
 new MutationObserver(foldLater).observe(document.body, { subtree: true, childList: true, attributes: true,
   attributeFilter: ["hidden", "class", "aria-disabled", "disabled", "href"] });
+
+// ---- 素材ごとに別の PNG で保存（CLI の --items。retrocore/sprite/items.py と同じ関数なので、同じ設定なら同じバイト） ----
+// シートを作り直すたび（直し・範囲・キャンバスの倍数を変えたときも）に作り直す。動きをまとめるときは使えない。
+var items = { list: [], json: null, jsonName: "", seq: 0, busy: false };
+function itemsOn() { return framesMode() && !animsOn() && $("items-on").checked; }
+function itemsClear() {
+  if (!items) return;
+  items.seq++;
+  items.list = []; items.json = null; items.jsonName = "";
+  $("items-files").hidden = true;
+  $("dl-items-zip").disabled = true;
+  $("items-zip-status").textContent = "";
+  $("items-status").hidden = true; $("items-status").textContent = "";
+  if (typeof cmpButtons === "function") cmpButtons();
+  foldLater();
+}
+// 保存するファイル（PNG と一覧の JSON。印を付けていて、作れたときだけ）
+function itemsFiles() {
+  if (!items || !itemsOn() || !items.json) return [];
+  return [...items.list.map((it) => ({ name: it.file_name, bytes: it.png })),
+          { name: items.jsonName, bytes: new TextEncoder().encode(items.json) }];
+}
+async function runItems(req) {
+  if (!itemsOn() || !frames.token) { itemsClear(); return; }
+  const seq = ++items.seq;
+  const request = { token: frames.token, base: req ? req.base : outBase };
+  if (req && req.canvas) request.canvas = req.canvas;
+  else if (!req) { const cv = canvasRequest(); if (cv) request.canvas = cv; }
+  const { result } = await call({ type: "frames-items", request });
+  if (seq !== items.seq || !itemsOn()) return;
+  $("items-status").hidden = false;
+  if (!result.ok) { itemsClear(); $("items-status").hidden = false; $("items-status").textContent = result.error; return; }
+  items.list = result.items.map((it) => ({ ...it, png: decodeBase64(it.png_base64) }));
+  items.json = result.json; items.jsonName = result.json_name;
+  $("items-status").textContent = `素材 ${items.list.length} 個: ` + result.items.map((it) => it.line).join("、")
+    + (result.warnings.length ? `。${result.warnings.join("。")}` : "") + "。";
+  $("items-files").hidden = false;
+  $("dl-items-zip").disabled = items.busy || !items.list.length;
+  if (typeof cmpButtons === "function") cmpButtons();
+  foldLater();
+}
+$("items-on").addEventListener("change", () => {
+  if (!itemsOn()) { itemsClear(); }
+  else if (frames.token && frames.sheets) { try { runItems(sheetRequest()); } catch (e) { runItems(null); } }
+  if (frames.sheets && frames.token) { try { $("cli-equiv").textContent = framesCli(sheetRequest()); } catch (e) { /* 設定の間違いはシートの欄に出ている */ } }
+});
+$("dl-items-zip").addEventListener("click", async () => {
+  const files = itemsFiles();
+  if (items.busy || !files.length) return;
+  items.busy = true; $("dl-items-zip").disabled = true;
+  $("items-zip-status").textContent = "ZIP を作っています…";
+  try {
+    const { result } = await call({ type: "zip", list: files.map((f) => f.bytes.slice().buffer), names: files.map((f) => f.name) });
+    if (!result.ok) { $("items-zip-status").textContent = result.error; return; }
+    const name = `${outBase}_items.zip`;
+    saveBlob(decodeBase64(result.zip_base64), name, "application/zip");
+    $("items-zip-status").textContent = `「${name}」を保存しました（${result.names.length} 個）。`;
+  } catch (e) {
+    $("items-zip-status").textContent = "ZIP を作れませんでした: " + (e && (e.message || e.detail) || e);
+  } finally {
+    items.busy = false; $("dl-items-zip").disabled = !itemsFiles().length;
+  }
+});
 
 // ---- まとめて保存（ZIP） ----
 // 中身は、いま「1 つずつ保存」で保存できるもの全部（.piskel と、ちらつき・範囲の図などの確かめ用のファイルは入れない）。
@@ -6903,6 +6995,7 @@ async function zipCollect() {
       if (item.result.ok) gif(await makeFxGif(item, fxOptions()), "gif_name");
     }
   }
+  for (const f of itemsFiles()) add(f.name, f.bytes);   // 素材ごとの PNG と一覧（印を付けたときだけ）
   return files;
 }
 $("dl-zip").addEventListener("click", async () => {
@@ -6941,7 +7034,7 @@ function cmpStem(name) { const i = name.lastIndexOf("."); return i > 0 ? name.sl
 function cmpButtons() {
   if (!cmp) return;
   $("cmp-run").disabled = cmp.running || !ready || !cmp.items.length;
-  $("cmp-add-current").disabled = cmp.running || !(outPng || (motion.sheetPng && motion.sheetJson));
+  $("cmp-add-current").disabled = cmp.running || !(outPng || (motion.sheetPng && motion.sheetJson) || itemsFiles().length);
   for (const b of document.querySelectorAll("#cmp-list button")) b.disabled = cmp.running || b.dataset.off === "1";
 }
 function cmpRender(note) {
@@ -6991,6 +7084,12 @@ $("cmp-file").addEventListener("change", async () => {
 $("cmp-add-current").addEventListener("click", () => {
   const enc = new TextEncoder();
   const name = `${outBase}.png`;
+  if (itemsFiles().length) {
+    // 素材ごとに保存するとき: 全部の素材（切り詰めたもの）を 1 つずつ足す。名前は item01…
+    for (const it of items.list) cmp.items.push({ name: `${it.name}.png`, png: it.png.slice(), json: null, jsonName: "" });
+    cmpRender(`素材 ${items.list.length} 個（${items.list.map((it) => it.name).join("・")}）を一覧の最後に足しました。`);
+    return;
+  }
   if (framesMode() && motion.sheetPng && motion.sheetJson) {
     const text = typeof motion.sheetJson === "string" ? motion.sheetJson : JSON.stringify(motion.sheetJson);
     cmp.items.push({ name, png: motion.sheetPng.slice(), json: enc.encode(text), jsonName: `${outBase}.json` });

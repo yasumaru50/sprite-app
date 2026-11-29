@@ -39,6 +39,7 @@
 | 単純化 / クリーンアップ / 縁取り / パレット | `retrocore/sprite/simplify.py` / `cleanup.py` / `outline.py` / `palette.py` |
 | コマが並んだ絵（`--frames`）/ 別々のファイルをつなげる（`--join`）/ 動きに名前を付けてまとめる（`--anims`）/ ちらつきを減らす / 1 コマ目と同じにする範囲 / 手の直し | `retrocore/sprite/frames.py` / `join.py` / `anims.py` / `steady.py` / `same.py` / `touchup.py` |
 | 差し替え（まばたき。CLI `--swaps`、画面の「差し替えを描く」） | `retrocore/sprite/swap.py` |
+| 素材ごとに別の PNG（CLI `--items`、画面の保存の欄「素材ごとに別の PNG で保存」） | `retrocore/sprite/items.py` |
 | 画面の「まとめて保存（ZIP）」（日時を固定した ZIP） | `retrocore/sprite/bundle.py` |
 | 大きさをくらべる（CLI `compare`、画面の「大きさをくらべる」） | `retrocore/sprite/compare.py` |
 | 手直しの読み戻し / .piskel | `retrocore/sprite/edit.py` / `piskel.py` |

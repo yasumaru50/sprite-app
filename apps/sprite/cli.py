@@ -103,7 +103,7 @@ MAX_PREVIEW_SCALE = 32
 FRAME_OPTIONS = ("frame_count", "align", "align_y", "frame_grid", "frame_order", "frame_duration", "frame_name", "frame_root_y",
                  "frame_shift_y",
                  "mirror", "flicker", "flicker_rows", "steady", "steady_size", "steady_rows",
-                 "same_ranges", "same_search", "same_from", "edits", "join", "join_match_height")
+                 "same_ranges", "same_search", "same_from", "edits", "join", "join_match_height", "items")
 # 手直しの読み戻し（--readback）だけのオプション
 READBACK_OPTIONS = ("original", "same_frames", "fix_colors", "anim")
 # 読み戻しで使えるほかのオプション（ほかの変換・動きのオプションは使えない）
@@ -777,6 +777,12 @@ def build_parser() -> argparse.ArgumentParser:
     fr.add_argument("--piskel", action="store_const", const=True, default=None,
                     help="シートと同じ名前の .piskel（ブラウザのドット絵エディタ Piskel の「Open」で開ける形。コマ・大きさ・速さが入る）も書く。"
                          "Piskel は速さを 1 つしか持てないので、いちばん多い時間から決める（1〜24 FPS）。--frames か --readback と一緒に使う")
+    fr.add_argument("--items", action="store_const", const=True, default=None,
+                    help="素材ごとに別の PNG で保存する（家具・小物などを 2×2 などに並べて 1 枚で描かせ、格子とパレットを共通に変換したとき）。"
+                         "今までのシートなどはそのまま書き、切り分けたコマごとに透明な余白を切り詰めた絵を <出力名>_item01.png、_item02.png… "
+                         "（番号は切り分けの順。--join では全部のファイルで通し）と、一覧 <出力名>_items.json（ファイル名・幅・高さ・pivot・"
+                         "元の画像のどこから切ったか・canvas）に書く。手の直し（--edits）は入り、--canvas-multiple は素材ごとに効く。"
+                         "順番・r・上げ下げ・縦横のそろえ方・左右反転は使わない。--anims では使えない")
     am = p.add_argument_group(
         "動きに名前を付けてまとめる（--anims。「立ち」「歩き」「走り」「ジャンプ」などを 1 つのシート（1 つの動き = 1 行）にまとめ、"
         "JSON の animations に動きの名前とフレームの範囲を書く。ゲームのエンジンで 1 つのキャラに idle・walk などを持たせるとき）")
@@ -1608,6 +1614,8 @@ def write_frames(args: argparse.Namespace, images: list, settings: SpriteSetting
             failed |= write_gif(args, anim, png, src)
         if args.fx is not None and not any(anim is t for t in talks):
             failed |= write_fx(args, anim, png, src)
+    if args.items:
+        failed |= write_items(args, res, dst, src)
     try:
         rep = frames_mod.flicker_report(res.frames, args.flicker_rows)
     except ValueError as e:
@@ -1625,6 +1633,27 @@ def write_frames(args: argparse.Namespace, images: list, settings: SpriteSetting
                   + ("、橙の線と f1・f2… がファイルの境目" if res.joined else "") + "）")
             print(f"  → {fp.with_suffix('.json')}")
     return 1 if failed else 0
+
+
+def write_items(args: argparse.Namespace, res, dst: Path, src: Path) -> int:
+    """--items: 素材ごとの PNG と一覧の JSON を書く（画面の「素材ごとに別の PNG で保存」と同じ関数）。"""
+    from retrocore.sprite import items as items_mod
+    try:
+        items, warnings = items_mod.make_items(res, dst.stem, *canvas_of(args))
+    except ValueError as e:
+        print(f"エラー（{src.name}）: {e}", file=sys.stderr)
+        return 1
+    for it in items:
+        save_rgba(it.rgba, dst.with_name(it.file_name))
+    jp = dst.with_name(items_mod.json_name(dst.stem))
+    jp.write_text(items_mod.items_json(items, res), encoding="utf-8")
+    if not args.quiet:
+        print(f"  素材ごとの PNG（{len(items)} 個）:")
+        for it in items:
+            print(f"    → {dst.with_name(it.file_name)}（{items_mod.summary(it)}）")
+        print(f"  → {jp}（素材の一覧）")
+    print_warnings(warnings, src)
+    return 0
 
 
 def check_readback_args(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
@@ -1711,6 +1740,9 @@ def check_anims_args(parser: argparse.ArgumentParser, args: argparse.Namespace):
         parser.error(f"--anims {args.anims} を読めません: {e}")
     except ValueError as e:
         parser.error(f"--anims {args.anims}: {e}")
+    if args.items:
+        parser.error("--items は --anims では使えません（動きをまとめるときは、素材ではなく動きのコマとして並べるため。"
+                     "素材ごとに保存するときは --frames で 1 枚ずつか --join で変換してください）")
     if args.motion is not None or args.motion_spec is not None or args.write_motion_spec is not None:
         parser.error("--anims は --motion / --motion-spec / --write-motion-spec と一緒に使えません")
     given = _option_names(args, ANIMS_OWN_OPTIONS)

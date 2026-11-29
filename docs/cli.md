@@ -4,7 +4,7 @@
 工程の仕組みと値を決めた理由は [how-it-works.md](how-it-works.md)。リポジトリのルートで実行する（依存は `requirements.txt`。NumPy と Pillow だけ）。
 
 目次: [変換](#変換のオプション) / [パレット](#パレット) / [動き](#動き1-枚の絵) / [GIF](#gif-アニメ---gif) / [動きの表](#動きの表---motion-spec----write-motion-spec) /
-[コマが並んだ絵](#コマが並んだ絵---frames) / [差し替え](#差し替えまばたき---swaps) / [読み戻し](#手直ししたシートの読み戻し---readback) /
+[コマが並んだ絵](#コマが並んだ絵---frames) / [素材ごとの PNG](#素材ごとに別の-png-で保存---items) / [差し替え](#差し替えまばたき---swaps) / [読み戻し](#手直ししたシートの読み戻し---readback) /
 [キャンバスを倍数にそろえる](#キャンバスを倍数にそろえる---canvas-multiple) / [大きさをくらべる](#大きさをくらべるcompare) / [シートの JSON](#シートの-json) /
 [1 枚絵（Still App）](#1-枚絵still-app)
 
@@ -279,6 +279,7 @@ python -m apps.sprite spin12.png --frames --dot-size 6.5 --frame-name spin --gif
 | `--edits JSON` | ブラウザ版の「ドットを直す」で保存した `<出力名>_<名前>_edits.json` を当てる。コマの大きさ・数・パレットが合わなければ作らずに理由を出す。下の色が変わったドットは数を警告する |
 | `--swaps JSON` | ブラウザ版の「差し替えを描く」で保存した `<出力名>_<名前>_swaps.json` で、シートの中にまばたきを入れる（下の「差し替え」） |
 | `--piskel` | シートと同じ名前の `.piskel` も書く（Piskel の Import → Load .piskel file で開ける。速さは 1〜24 FPS の整数 1 つなので、いちばん多い時間から決める） |
+| `--items` | 素材ごとに別の PNG も書く（下の「素材ごとに別の PNG で保存」。今までのファイルはそのまま） |
 
 - 出力: `<出力名>.png`（そろえたコマを元の順に並べた絵）と `<出力名>_<名前>_<幅>x<高さ>_<N>f.png / .json`（幅・高さは 1 フレーム、N はフレームの数。例 `ai07_walk_53x91_4f.png`）。
   名前で Piskel の「Import as spritesheet」に入れる幅・高さが分かる。1 枚の絵の動きのシートの名前は `<出力名>_<動き>_sheet.png` のまま
@@ -321,6 +322,37 @@ python -m apps.sprite spin12.png --frames --dot-size 6.5 --frame-name spin --gif
 - 重ね（`--fx`）・`.piskel`・読み戻し（`--readback`）でもそのまま使える。読み戻しで「同じ元のコマ」を比べる・そろえる（`--same-frames first`）ときは、
   裏返したコマと裏返していないコマを別のコマとして扱う
 - r を使わないときの出力は今までと同じ
+
+### 素材ごとに別の PNG で保存（`--items`）
+
+家具・小物などを 2×2 などに並べて 1 枚で描かせ、まとめて変換（格子とパレットは全部で共通）してから 1 つずつのファイルにする（処理は `retrocore/sprite/items.py`。
+画面では保存の欄の「素材ごとに別の PNG で保存」）。今までのシートなどはそのまま書き、次を足す。
+
+```bash
+python -m apps.sprite props.png --frames --items -o out/sprite/props.png                          # props_item01.png … と props_items.json
+python -m apps.sprite props.png --frames --items --canvas-multiple 16 -o out/sprite/props.png     # 素材ごとに 16 の倍数
+python -m apps.sprite props1.png props2.png --frames --join --items -o out/sprite/props.png       # 番号は全部のファイルで通し
+```
+
+- `<出力名>_item01.png`、`_item02.png`…: 切り分けたコマごとに、透明な余白を切り詰めた絵（100 個以上なら `item001` のように桁を増やす）。
+  番号は切り分けの順（左→右、上の段→下の段。`--join` では全部のファイルで通し）
+- 入るもの: 変換・範囲・ちらつきを減らす・手の直し（`--edits`）の後の絵。`--canvas-multiple` は素材ごとに効く（`--canvas-align` もそのまま）
+- 使わないもの: `--frame-order`（順番・`r`）・`--frame-shift-y`・`--frame-root-y`・`--align`・`--align-y`・`--mirror`（素材は切り分けた 1 つずつのまま）
+- 描かれている所が無いコマ（直しで全部消したなど）は書かずに警告する（番号は詰めない）
+- `--anims` では使えない（エラー）。`.anims.json` には入らない
+- 付けないときの出力は前とバイト単位で同じ。付けても今までのファイルは同じ（`tests/test_sprite_items.py`）
+
+一覧 `<出力名>_items.json`:
+
+| キー | 内容 |
+| --- | --- |
+| `kind` / `version` / `count` | `"sprite_items"` / 1 / 素材の数 |
+| `dot_size` | 使ったドットの大きさ（元の画像の画素。`x`・`y`） |
+| `items[].name` / `image` | `item01` など / PNG のファイル名 |
+| `items[].width` / `height` | PNG の大きさ（倍数にそろえたら、そろえた後） |
+| `items[].pivot` / `ground_y` | 足元（`x` = 切り詰めた絵の左右中央、`y` = 下端。余白を足したらその分ずらす。1 枚の絵の `--canvas-multiple` の JSON と同じ意味） |
+| `items[].source` | 元の画像のどこから切ったか: `frame`（切り分けの何コマ目か。1 から）・`x`・`y`・`width`・`height`（コマの範囲。元の画像の画素）。`--join` で 2 つ以上のファイルなら `file`・`file_frame` も |
+| `items[].canvas` | （`--canvas-multiple` のとき）シートの `canvas` と同じ（倍数・並べ方・足す前の大きさ・足した余白） |
 
 ### 別々のファイルの絵をつなげる（`--join`）
 
