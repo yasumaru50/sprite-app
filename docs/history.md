@@ -353,3 +353,7 @@ PR ごとの詳しい記録（数・試したこと）は [archive/TODO-full.md]
   `palette_from_bytes()`・`palette_file_text()`（`save_palette()` はこれを使う形にした。中身は前と同じ）、画面の設定の `palette`（`"#rrggbb"` の並び）は
   `SpriteSettings.from_dict()` で色の配列にする（.anims.json の `settings` でも同じ）。パレットを選ばないときは設定に入れないので、出力は前と同じ。
   CLI と画面の一致は `tests/test_sprite_web_palette.py`。この環境では Pyodide を読めず、ヘッドレスブラウザでは確かめていない
+- Still App のパレット（CLI の `--palette`・`--save-palette`、画面の「パレット（ほかの絵と色をそろえる）」と「パレットを保存」）: 読んだパレットはファイルの順のまま、
+  使わない色も残して使う（`colors.fixed_palette()`。色を選ぶ・4096 色に丸める・似た色をまとめるは飛ばす）。輪郭の線・余白・守る色はパレットのいちばん暗い色
+  （`outline.draw_outline(line=)`・`StillResult.fill`）。保存は PNG の番号の順（並べ替えない）。読み書きは Sprite App と同じ `retrocore/sprite/palette.py`。
+  説明の文は `guide.py` の `EXTRAS`（項目ではないので `ITEMS` とは別）。パレットを使わないときの出力は前と同じ。CLI と画面の一致は `tests/test_still_palette.py`

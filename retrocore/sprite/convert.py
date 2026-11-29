@@ -37,7 +37,7 @@ from .downscale import (DEFAULT_BIN_SIZE, DEFAULT_LINE_LUMA, DEFAULT_LINE_RATIO,
 from .grid import DEFAULT_SNAP_TOLERANCE, GridNotFoundError, GridStep
 from .image import to_rgba
 from .outline import OutlineStep
-from .palette import PaletteError, PaletteStep
+from .palette import PaletteError, PaletteStep, palette_colors
 from .pipeline import SpritePipeline, StepResult
 from .resize import ResizeStep
 from .simplify import DEFAULT_COLORS, DEFAULT_KEEP_LARGE, DEFAULT_MERGE_DISTANCE, SimplifyStep
@@ -275,28 +275,6 @@ def _candidates(e) -> list[float]:
     """格子が見つからなかったときの、次に試せるドットの大きさ（`dotsize.candidate_sizes()`。それ以外のエラーは空）。"""
     from .dotsize import candidates_of
     return candidates_of(e) if isinstance(e, GridNotFoundError) else []
-
-
-def palette_colors(values) -> np.ndarray:
-    """"#rrggbb" か [R, G, B] の並びを、パレットの色の配列（k×3 の uint8。重複は最初だけ）にする。"""
-    from .palette import MAX_PALETTE_COLORS, check_palette
-    if not isinstance(values, (list, tuple)) or not values:
-        raise ValueError("パレットは 1 色以上の並び（\"#rrggbb\" か [R, G, B]）で指定してください")
-    if len(values) > MAX_PALETTE_COLORS:
-        raise ValueError(f"パレットの色が多すぎます（{len(values)} 色。{MAX_PALETTE_COLORS} 色まで）")
-    out = []
-    for v in values:
-        if isinstance(v, str):
-            m = re.fullmatch(r"#?([0-9a-fA-F]{6})", v.strip())
-            if not m:
-                raise ValueError(f"パレットの色は #rrggbb で書いてください: {v!r}")
-            n = int(m.group(1), 16)
-            out.append(((n >> 16) & 255, (n >> 8) & 255, n & 255))
-        elif isinstance(v, (list, tuple)) and len(v) == 3 and all(isinstance(c, int) and not isinstance(c, bool) for c in v):
-            out.append(tuple(v))
-        else:
-            raise ValueError(f"パレットの色は #rrggbb か [R, G, B] で書いてください: {v!r}")
-    return check_palette(np.array(out, np.int64))
 
 
 def palette_read_for_web(data: bytes, name: str) -> str:

@@ -29,6 +29,7 @@ import numpy as np
 from PIL import Image
 
 from ..sprite.image import to_rgba
+from ..sprite.palette import check_palette, palette_colors
 from . import aspect as aspect_mod
 from . import colors as colors_mod
 from . import dither as dither_mod
@@ -127,6 +128,9 @@ class StillSettings:
     find_grid: bool | None = None            # マス目を探す（False なら横 width マスに分ける。None は width から決める）
     aspect: tuple[int, int] | None = None    # 比率に合わせて切り抜く（幅:高さ。None は元のまま）
     anchor: tuple[int, int] = aspect_mod.DEFAULT_ANCHOR   # 切る位置（横・縦の%。比率が元のままのときは使わない）
+    # 読み込んだパレット（k×3 の uint8。ファイルの順。CLI の --palette・画面の「パレットを読む」）。None は今までどおり色を選ぶ。
+    # 項目（ITEMS）ではない（初めの設定の値ではなく、ほかの絵と色をそろえるためのもの）
+    palette: np.ndarray | None = field(default=None, repr=False, compare=False)
 
     def __post_init__(self):
         # 直接作ったとき（StillSettings(width=40) など）の、決まっていない値を埋める（前の版と同じ意味になるように）
@@ -182,6 +186,8 @@ class StillSettings:
                 raise ValueError(f"{k} は true か false で指定してください（{v[k]}）")
         if v["smooth"] is not None and not isinstance(v["smooth"], str):
             raise ValueError(f"smooth は {', '.join(SMOOTH_CHOICES)} のどれかです（{v['smooth']}）")
+        if v["palette"] is not None:
+            v["palette"] = palette_colors(v["palette"])
         if v["dither"] is not None and not isinstance(v["dither"], str):
             raise ValueError(f"dither は {', '.join(DITHER_CHOICES)} のどれかです（{v['dither']}）")
         s = cls.from_mode(values.get("mode") or DEFAULT_MODE, **v)
@@ -211,6 +217,11 @@ class StillSettings:
             raise ValueError(f"色の塊のまとめの強さ（--smooth）は {', '.join(SMOOTH_CHOICES)} のどれかです（{self.smooth}）")
         if self.dither not in DITHER_CHOICES:
             raise ValueError(f"ディザ（--dither）は {', '.join(DITHER_CHOICES)} のどれかです（{self.dither}）")
+        if self.palette is not None:
+            self.palette = (check_palette(self.palette) if isinstance(self.palette, np.ndarray)
+                            else palette_colors(self.palette))
+            if len(self.palette) > colors_mod.MAX_COLORS:
+                raise ValueError(f"パレットの色が多すぎます（{len(self.palette)} 色。{colors_mod.MAX_COLORS} 色まで）")
         self.aspect = aspect_mod.parse_aspect(self.aspect)
         # 比率が元のままなら切る位置は使わないので、既定に戻す（「変えた項目」にも数えない）
         self.anchor = aspect_mod.parse_anchor(self.anchor) if self.aspect is not None else aspect_mod.DEFAULT_ANCHOR
@@ -264,6 +275,8 @@ class StillSettings:
         if self.aspect is not None:   # 元のままのときは書かない（前と同じバイト列にするため）
             out["aspect"] = list(self.aspect)
             out["anchor"] = list(self.anchor)
+        if self.palette is not None:   # 読み込んだパレット（無いときは書かない。前と同じバイト列にするため）
+            out["palette"] = [_hex(c) for c in self.palette]
         return out
 
 
@@ -286,6 +299,7 @@ class StillResult:
     orientation: int = 1                       # 写真の向き（EXIF の Orientation。写真の下書きで読んだときだけ 1 以外）
     dither: dither_mod.Dither | None = None    # --dither が off でないときだけ
     aspect: dict | None = None                 # 比率に合わせて切り抜いたときだけ（JSON の `aspect`）
+    fill: int = 0                              # 余白の色の番号（いちばん暗い色。読み込んだパレットでは 0 番とは限らない）
 
     def overlay(self) -> np.ndarray:
         """整えた範囲の見える化（出力の大きさの RGBA。表示だけに使う）。整えていなければ全部透明。"""
@@ -435,14 +449,34 @@ def convert_still(rgba: np.ndarray, settings: StillSettings | None = None) -> St
             raise StillError(f"キャンバス {cw}×{ch} が、絵（{dw}×{dh} ドット）より小さくなっています。", [], "canvas")
         if cw > max_w or ch > max_h:
             raise StillError(f"キャンバス {cw}×{ch} が、大きさの上限 {max_w}×{max_h} を超えています。", [], "canvas")
-    red = colors_mod.reduce_colors(dots.rgb, s.colors, four_bit=s.four_bit, keep_darkest=s.keep_darkest)
-    index, palette, counts = red.index, red.palette, red.counts
+    fixed = s.palette is not None
     warnings = []
+    if fixed:
+        # 読み込んだパレット: 色を選ぶ・4 ビットに丸める・似た色をまとめるはせず、使わない色も外さない（番号をそろえるため）
+        red = colors_mod.fixed_palette(dots.rgb, s.palette)
+        if s.four_bit:
+            odd = int(np.count_nonzero(np.any(colors_mod.to_4bit(red.palette) * 17 != red.palette, axis=1)))
+            if odd:
+                warnings.append(f"読み込んだパレットの {odd} 色は 4096 色ではありません（丸めずにそのまま使います）")
+    else:
+        red = colors_mod.reduce_colors(dots.rgb, s.colors, four_bit=s.four_bit, keep_darkest=s.keep_darkest)
+    index, palette, counts = red.index, red.palette, red.counts
+    darkest_index = int(np.flatnonzero(np.all(palette == red.darkest, axis=1))[0]) if fixed else 0
+
+    def dark_list():
+        # 守るいちばん暗い色の番号（読み込んだパレットでは、パレットのいちばん暗い色だけ）
+        return [darkest_index] if fixed else _dark_indices(palette, red.darkest)
+
+    def drop(idx):
+        # 使われなくなった色を外す（読み込んだパレットでは外さずに、数え直すだけ）
+        if fixed:
+            return idx, palette, colors_mod.count_indices(idx, len(palette))
+        return _drop_unused(idx, palette)
     if red.merged:
         warnings.append(f"選んだ色を 4096 色に丸めたら {red.merged} 色が重なり、{red.chosen - red.merged} 色になりました"
                         f"（上限 {s.colors} 色）")
     similar = None
-    if s.merge_similar:
+    if s.merge_similar and not fixed:
         similar = colors_mod.merge_similar(index, palette, counts, _dark_indices(palette, red.darkest))
         index, palette, counts = similar.index, similar.palette, similar.counts
         if similar.pairs:
@@ -450,46 +484,48 @@ def convert_still(rgba: np.ndarray, settings: StillSettings | None = None) -> St
     dither = None
     if s.dither != "off":
         # 減色する前のドットの色から、近い 2 色の間に網目を入れる（パレットは変えない。いちばん暗い色は混ぜない）
-        dither = dither_mod.make_dither(dots.rgb, index, palette, s.dither, _dark_indices(palette, red.darkest))
+        dither = dither_mod.make_dither(dots.rgb, index, palette, s.dither, dark_list())
         index = dither.index
         if dither.count:
-            index, palette, counts = _drop_unused(index, palette)
+            index, palette, counts = drop(index)
     lone = None
     if s.tidy_dots:
         # ディザの網目の範囲のドットは変えない（網目が孤立したドットとして消されないように）
-        lone = lone_mod.tidy_lone_dots(index, _dark_indices(palette, red.darkest),
-                                       None if dither is None else dither.area)
+        lone = lone_mod.tidy_lone_dots(index, dark_list(), None if dither is None else dither.area)
         index = lone.index
         if lone.count:
-            index, palette, counts = _drop_unused(index, palette)
+            index, palette, counts = drop(index)
     tidied = None
     if s.tidy_pattern:
-        dark = [0]
-        if red.darkest is not None:
-            dark += [int(i) for i in np.flatnonzero(np.all(palette == red.darkest, axis=1))]
+        if fixed:
+            dark = dark_list()
+        else:
+            dark = [0]
+            if red.darkest is not None:
+                dark += [int(i) for i in np.flatnonzero(np.all(palette == red.darkest, axis=1))]
         tidied = pattern_mod.tidy_pattern(index, palette, dark, None if dither is None else dither.area)
         # 使われなくなった色はパレットから外す（暗い順のまま。新しい色は作らない）
-        index, palette, counts = _drop_unused(tidied.index, palette)
+        index, palette, counts = drop(tidied.index)
     outline = None
     if s.outline:
-        outline = outline_mod.draw_outline(index, palette)
+        outline = outline_mod.draw_outline(index, palette, darkest_index)
         index = outline.index
         if outline.count:
-            index, palette, counts = _drop_unused(index, palette)
+            index, palette, counts = drop(index)
     offset = None
     if s.canvas is not None:
         cw, ch = s.canvas
         ox, oy = (cw - dw) // 2, (ch - dh) // 2
         offset = (ox, oy)
         if (cw, ch) != (dw, dh):
-            fill = 0   # パレットは暗い順なので 0 番がいちばん暗い色（新しい色は作らない）
+            fill = darkest_index   # パレットは暗い順なので 0 番がいちばん暗い色（読み込んだパレットでは、その中のいちばん暗い色）
             big = np.full((ch, cw), fill, np.uint8)
             big[oy:oy + dh, ox:ox + dw] = index
             index = big
             counts = counts.copy()
             counts[fill] += cw * ch - dw * dh
     return StillResult(index, palette, counts, dots, red, s, (in_w, in_h), offset, warnings, tidied, similar, lone,
-                       outline, photo, dither=dither, aspect=aspect_info)
+                       outline, photo, dither=dither, aspect=aspect_info, fill=darkest_index)
 
 
 # ---- ファイルの形 ----
@@ -542,7 +578,7 @@ def result_info(res: StillResult, source: str = "") -> dict:
     canvas = None
     if res.canvas_offset is not None:
         canvas = {"width": w, "height": h, "offset": list(res.canvas_offset),
-                  "fill": {"index": 0, "hex": _hex(res.palette[0])}}
+                  "fill": {"index": res.fill, "hex": _hex(res.palette[res.fill])}}
     red = res.reduced
     colors = {"limit": s.colors, "used": len(res.palette), "chosen": red.chosen, "merged_by_4bit": red.merged,
               "darkest_kept": None if red.darkest is None else _hex(red.darkest)}
@@ -626,6 +662,13 @@ def convert_still_bytes(data: bytes, source: str = "", settings: StillSettings |
             "result": res}
 
 
+def palette_text(palette: np.ndarray, name: str) -> str:
+    """出力のパレットを、PNG の番号の順のまま .hex・.gpl にした中身（CLI の --save-palette。`name` の拡張子で形を決める）。
+    Sprite App と同じ書き方（`retrocore.sprite.palette.palette_file_text()`）で、並べ替えない（読み戻すと同じ番号になる）。"""
+    from ..sprite.palette import palette_file_text
+    return palette_file_text(palette, name, sort=False)[0]
+
+
 # ---- ブラウザ版（Pyodide）向け ----
 
 HEIF_MESSAGE = "HEIC（iPhone などの写真の形式）は読み込めません。JPEG か PNG にしてください。"
@@ -688,6 +731,31 @@ def still_for_web(data: bytes, name: str = "", settings_json: str = "{}") -> str
                        "width": info["width"], "height": info["height"], "palette": info["palette"],
                        "dots": info["dots"], "colors": info["colors"], "canvas": info["canvas"],
                        "warnings": info["warnings"], **extra}, ensure_ascii=False)
+
+
+def palette_read_for_web(data: bytes, name: str) -> str:
+    """画面の「パレットを読む」。CLI の --palette と同じ読み方（.hex・.gpl・.png）で、
+    {"ok": true, "colors": ["#rrggbb", …（ファイルの順）]} の JSON 文字列を返す。"""
+    from ..sprite.palette import PaletteError, palette_from_bytes
+    try:
+        cols = palette_from_bytes(data, name)
+        if len(cols) > colors_mod.MAX_COLORS:
+            raise PaletteError(f"パレットの色が多すぎます（{len(cols)} 色。{colors_mod.MAX_COLORS} 色まで）: {name}")
+    except PaletteError as e:
+        return json.dumps({"ok": False, "error": str(e)}, ensure_ascii=False)
+    except Exception as e:
+        return json.dumps({"ok": False, "error": friendly_error(e), "detail": error_detail(e)}, ensure_ascii=False)
+    return json.dumps({"ok": True, "colors": [f"#{r:02x}{g:02x}{b:02x}" for r, g, b in cols.tolist()]}, ensure_ascii=False)
+
+
+def palette_save_for_web(colors_json: str, name: str) -> str:
+    """画面の「パレットを保存」。結果の JSON の palette（番号の順の "#RRGGBB"）から、CLI の --save-palette と同じ中身を作る。"""
+    try:
+        values = json.loads(colors_json)
+        text = palette_text(palette_colors(values), name)
+    except Exception as e:
+        return json.dumps({"ok": False, "error": str(e)}, ensure_ascii=False)
+    return json.dumps({"ok": True, "text": text, "count": len(values)}, ensure_ascii=False)
 
 
 def spec() -> dict:

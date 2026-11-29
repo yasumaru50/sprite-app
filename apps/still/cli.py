@@ -8,6 +8,8 @@
     python -m apps.still 写真.jpg --mode photo --smooth strong --outline     # 写真の下書き（横 320）。輪郭の線も引く
     python -m apps.still 写真.jpg --mode photo --width 640 --colors 16 --4bit --dither 2x2   # 空などに 2×2 の網目
     python -m apps.still 写真.jpg --mode photo --aspect 16:9 --anchor 50,20  # 16:9（320×180）に切り抜く（上寄り）
+    python -m apps.still 部屋.png --save-palette out/still/部屋.gpl           # 使った色を保存（PNG の番号の順）
+    python -m apps.still 廊下.png --palette out/still/部屋.gpl                # その色だけで描く（番号がそろう）
 
 --mode は初めの設定（項目の値の組み合わせ）で、どの値も個別のオプション（項目）で変えられる。
     python -m apps.still 入力.png --mode modern --width 600 --smooth weak     # 今風＋色の塊を弱くまとめる
@@ -21,6 +23,7 @@ import argparse
 import sys
 from pathlib import Path
 
+from retrocore.sprite.palette import WRITE_FORMATS, PaletteError, load_palette
 from retrocore.still import aspect as aspect_mod
 from retrocore.still import convert as convert_mod
 from retrocore.still import guide
@@ -81,6 +84,10 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument("--outline", dest="outline", action="store_const", const=True, default=None,
                    help=guide.cli_help("outline", "暗い方の側に引く。既定は切"))
     g.add_argument("--canvas", default=None, help=guide.cli_help("canvas", "幅x高さ"))
+    pal = p.add_argument_group("パレット（ほかの絵と色をそろえる）")
+    pal.add_argument("--palette", type=Path, default=None, metavar="FILE", help=guide.extra_help("palette", ".hex・.gpl・.png"))
+    pal.add_argument("--save-palette", type=Path, action="append", default=None, metavar="FILE",
+                     help=guide.extra_help("save_palette", ".hex・.gpl。何度でも指定できる"))
     p.add_argument("-q", "--quiet", action="store_true", help="結果の表示を減らす")
     return p
 
@@ -98,6 +105,14 @@ def settings_from_args(args) -> StillSettings:
         smooth=args.smooth, colors=args.colors, four_bit=args.four_bit, keep_darkest=args.keep_darkest,
         merge_similar=args.merge_similar, dither=args.dither, tidy_dots=args.tidy_dots, tidy_pattern=args.tidy_pattern,
         outline=args.outline, canvas=None if args.canvas is None else parse_size(args.canvas, "キャンバス"))
+    if args.palette is not None:
+        try:
+            s.palette = load_palette(args.palette)
+        except PaletteError as e:
+            raise ValueError(str(e)) from e
+    for sp in args.save_palette or []:
+        if sp.suffix.lower() not in WRITE_FORMATS:
+            raise ValueError(f"--save-palette は {' / '.join(WRITE_FORMATS)} のファイルで指定してください: {sp}")
     s.validate()
     return s
 
@@ -137,6 +152,9 @@ def main(argv: list[str] | None = None) -> int:
     png.write_bytes(out["png"])
     js.write_bytes(out["json"].encode("utf-8"))
     info = out["info"]
+    for sp in args.save_palette or []:
+        sp.parent.mkdir(parents=True, exist_ok=True)
+        sp.write_text(convert_mod.palette_text(out["result"].palette, sp.name), encoding="utf-8", newline="\n")
     for w in info["warnings"]:
         print(f"警告（{args.input.name}）: {w}", file=sys.stderr)
     if not args.quiet:
@@ -166,7 +184,11 @@ def main(argv: list[str] | None = None) -> int:
         if "pattern" in info:
             t = info["pattern"]
             print(f"  模様を整えた範囲 {t['regions']} か所、変えたドット {t['changed']}")
+        if args.palette is not None:
+            print(f"  パレット {args.palette.name}（{len(info['palette'])} 色。ファイルの順のまま）の色だけで描きました")
         print(f"  → {png}\n  → {js}")
+        for sp in args.save_palette or []:
+            print(f"  → {sp}（パレット {len(info['palette'])} 色。PNG の番号の順）")
     return 0
 
 

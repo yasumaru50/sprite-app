@@ -42,8 +42,10 @@ def _lightness(palette: np.ndarray) -> np.ndarray:
     return np.rint(lab[:, 0] * 10000).astype(np.int64)
 
 
-def draw_outline(index: np.ndarray, palette: np.ndarray) -> Outline:
-    """明るさの差が大きい境目の、暗い方の側のドットを 0 番の色にする（上の決まり）。"""
+def draw_outline(index: np.ndarray, palette: np.ndarray, line: int = 0) -> Outline:
+    """明るさの差が大きい境目の、暗い方の側のドットを 0 番の色にする（上の決まり）。
+
+    `line` は線の色の番号（読み込んだパレットのときは、いちばん暗い色の番号。ふつうは 0 番）。"""
     idx = np.asarray(index, np.uint8)
     light = _lightness(palette)[idx]
     limit = int(round(MIN_DIFF * 10000))
@@ -54,8 +56,8 @@ def draw_outline(index: np.ndarray, palette: np.ndarray) -> Outline:
     mark[:-1, :] |= light[1:, :] - light[:-1, :] >= limit
     mark[:, 1:] |= light[:, :-1] - light[:, 1:] >= limit
     mark[:, :-1] |= light[:, 1:] - light[:, :-1] >= limit
-    mark &= idx != 0
-    out = np.where(mark, np.uint8(0), idx).astype(np.uint8)
+    mark &= idx != line
+    out = np.where(mark, np.uint8(line), idx).astype(np.uint8)
     return Outline(out, mark)
 
 
