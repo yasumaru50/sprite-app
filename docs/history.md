@@ -348,3 +348,8 @@ PR ごとの詳しい記録（数・試したこと）は [archive/TODO-full.md]
   無料版と完全版のフォルダ（`<slug>_free/`・`<slug>_full/`）と ZIP（中の日時を固定）を作る。中身は素材の PNG（そのまま）と Godot が読む `items.json`、
   シートの JSON（`animations` が無ければ 1 つの動きとして足す。元の画像の情報 `source` は入れない）、Godot 4 のスクリプト（サンプルの `hero.gd`・`items.gd`）、
   整数倍の見本（`preview_4x.png`）、利用規約（`tools/pack_templates/` のひな形の［　］を置き換えたもの。下書き）、README（日本語・英語）。`tests/test_make_pack.py`
+- ブラウザ版のパレット（Sprite App）: 「必要なときに開く」に「パレット（色をそろえる）」（.hex・.gpl・.png を選ぶと CLI の `--palette` と同じくその色だけで描く）、
+  「1 つずつ保存」に「③ で使った色をパレットで保存（.gpl）・（.hex）」（CLI の `--save-palette` と同じ中身）を足した。読み書きは `palette.py` の
+  `palette_from_bytes()`・`palette_file_text()`（`save_palette()` はこれを使う形にした。中身は前と同じ）、画面の設定の `palette`（`"#rrggbb"` の並び）は
+  `SpriteSettings.from_dict()` で色の配列にする（.anims.json の `settings` でも同じ）。パレットを選ばないときは設定に入れないので、出力は前と同じ。
+  CLI と画面の一致は `tests/test_sprite_web_palette.py`。この環境では Pyodide を読めず、ヘッドレスブラウザでは確かめていない

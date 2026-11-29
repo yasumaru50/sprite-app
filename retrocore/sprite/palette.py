@@ -44,6 +44,7 @@
 
 from __future__ import annotations
 
+import io
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -154,6 +155,41 @@ def load_palette(path: str | Path) -> np.ndarray:
     return cols
 
 
+def palette_from_bytes(data: bytes, name: str) -> np.ndarray:
+    """パレットファイルの中身（画面で選んだファイル）を読む。形式はファイルの名前の拡張子で決め、`load_palette()` と同じ色を返す。"""
+    ext = Path(name).suffix.lower()
+    if ext not in READ_FORMATS:
+        raise PaletteError(f"パレットは {' / '.join(READ_FORMATS)} のファイルで指定してください: {name}")
+    if ext == ".png":
+        try:
+            with Image.open(io.BytesIO(bytes(data))) as img:
+                img.load()
+                cols = palette_from_image(np.asarray(img.convert("RGBA")))
+        except OSError as e:
+            raise PaletteError(f"パレットを読み込めません: {name}（{e}）")
+    else:
+        text = bytes(data).decode("utf-8", errors="replace")
+        cols = parse_hex(text) if ext == ".hex" else parse_gpl(text)
+    if len(cols) == 0:
+        raise PaletteError(f"パレットに色がありません: {name}")
+    if len(cols) > MAX_PALETTE_COLORS:
+        raise PaletteError(f"パレットの色が多すぎます（{len(cols)} 色。{MAX_PALETTE_COLORS} 色まで）: {name}")
+    return cols
+
+
+def palette_file_text(colors, name: str, *, sort: bool = True) -> tuple[str, np.ndarray]:
+    """`save_palette()` が書く中身（文字列）と、書いた順の色。`name` はファイルの名前（拡張子で .hex / .gpl を決める。
+    .gpl の Name: は拡張子を除いた名前）。"""
+    path = Path(name)
+    ext = path.suffix.lower()
+    if ext not in WRITE_FORMATS:
+        raise PaletteError(f"パレットの保存先は {' / '.join(WRITE_FORMATS)} のファイルで指定してください: {name}")
+    cols = _unique_keep_order(np.asarray(colors, np.uint8).reshape(-1, 3))
+    if sort:
+        cols = sort_palette(cols)
+    return (format_hex(cols) if ext == ".hex" else format_gpl(cols, path.stem)), cols
+
+
 def format_hex(colors) -> str:
     """.hex の中身（1 行に小文字の rrggbb）。"""
     return "".join(f"{r:02x}{g:02x}{b:02x}\n" for r, g, b in np.asarray(colors, np.uint8).reshape(-1, 3).tolist())
@@ -173,13 +209,9 @@ def save_palette(colors, path: str | Path, *, sort: bool = True, name: str | Non
     `sort=True`（既定）なら `sort_palette()` の順にする。重複は除く。親フォルダが無ければ作る。
     """
     path = Path(path)
-    ext = path.suffix.lower()
-    if ext not in WRITE_FORMATS:
+    if path.suffix.lower() not in WRITE_FORMATS:
         raise PaletteError(f"パレットの保存先は {' / '.join(WRITE_FORMATS)} のファイルで指定してください: {path}")
-    cols = _unique_keep_order(np.asarray(colors, np.uint8).reshape(-1, 3))
-    if sort:
-        cols = sort_palette(cols)
-    text = format_hex(cols) if ext == ".hex" else format_gpl(cols, name or path.stem)
+    text, cols = palette_file_text(colors, path.with_name((name or path.stem) + path.suffix).name, sort=sort)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8", newline="\n")
     return cols

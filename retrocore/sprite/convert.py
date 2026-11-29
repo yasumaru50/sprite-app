@@ -20,6 +20,7 @@ import base64
 import io
 import json
 import platform
+import re
 import sys
 import traceback
 from dataclasses import dataclass, field, fields
@@ -121,6 +122,9 @@ class SpriteSettings:
             # 画面の欄・.anims.json の settings は 6.5 か [横, 縦]（JSON の並び）。CLI の --dot-size と同じ (横, 縦) にする
             from .dotsize import parse_dot_size
             values = dict(values, dot_size=parse_dot_size(values["dot_size"]))
+        if values.get("palette") is not None:
+            # 画面の「パレットを読む」・.anims.json の settings は "#rrggbb" か [R, G, B] の並び（CLI の --palette と同じ色の配列にする）
+            values = dict(values, palette=palette_colors(values["palette"]))
         return cls(**values)
 
 
@@ -271,6 +275,54 @@ def _candidates(e) -> list[float]:
     """格子が見つからなかったときの、次に試せるドットの大きさ（`dotsize.candidate_sizes()`。それ以外のエラーは空）。"""
     from .dotsize import candidates_of
     return candidates_of(e) if isinstance(e, GridNotFoundError) else []
+
+
+def palette_colors(values) -> np.ndarray:
+    """"#rrggbb" か [R, G, B] の並びを、パレットの色の配列（k×3 の uint8。重複は最初だけ）にする。"""
+    from .palette import MAX_PALETTE_COLORS, check_palette
+    if not isinstance(values, (list, tuple)) or not values:
+        raise ValueError("パレットは 1 色以上の並び（\"#rrggbb\" か [R, G, B]）で指定してください")
+    if len(values) > MAX_PALETTE_COLORS:
+        raise ValueError(f"パレットの色が多すぎます（{len(values)} 色。{MAX_PALETTE_COLORS} 色まで）")
+    out = []
+    for v in values:
+        if isinstance(v, str):
+            m = re.fullmatch(r"#?([0-9a-fA-F]{6})", v.strip())
+            if not m:
+                raise ValueError(f"パレットの色は #rrggbb で書いてください: {v!r}")
+            n = int(m.group(1), 16)
+            out.append(((n >> 16) & 255, (n >> 8) & 255, n & 255))
+        elif isinstance(v, (list, tuple)) and len(v) == 3 and all(isinstance(c, int) and not isinstance(c, bool) for c in v):
+            out.append(tuple(v))
+        else:
+            raise ValueError(f"パレットの色は #rrggbb か [R, G, B] で書いてください: {v!r}")
+    return check_palette(np.array(out, np.int64))
+
+
+def palette_read_for_web(data: bytes, name: str) -> str:
+    """画面の「パレットを読む」。CLI の --palette と同じ読み方（`palette.palette_from_bytes()`）で、
+    {"ok": true, "colors": ["#rrggbb", …（ファイルの順）]} の JSON 文字列を返す。"""
+    from .palette import PaletteError, palette_from_bytes
+    try:
+        cols = palette_from_bytes(data, name)
+    except PaletteError as e:
+        return json.dumps({"ok": False, "error": str(e)}, ensure_ascii=False)
+    except Exception as e:  # 画面にそのまま出す
+        return json.dumps({"ok": False, "error": friendly_error(e), "detail": error_detail(e)}, ensure_ascii=False)
+    return json.dumps({"ok": True, "colors": [f"#{r:02x}{g:02x}{b:02x}" for r, g, b in cols.tolist()]}, ensure_ascii=False)
+
+
+def palette_save_for_web(png: bytes, name: str) -> str:
+    """画面の「使った色をパレットに保存」。CLI の --save-palette と同じ中身（保存する絵 `png` の不透明な色を並べ直したもの）。
+    {"ok": true, "text": ファイルの中身, "count": 色の数} の JSON 文字列を返す。`name` は保存するファイルの名前（.hex / .gpl）。"""
+    from .palette import PaletteError, palette_file_text, used_colors
+    try:
+        text, cols = palette_file_text(used_colors(decode_image(png)), name)
+    except PaletteError as e:
+        return json.dumps({"ok": False, "error": str(e)}, ensure_ascii=False)
+    except Exception as e:
+        return json.dumps({"ok": False, "error": friendly_error(e), "detail": error_detail(e)}, ensure_ascii=False)
+    return json.dumps({"ok": True, "text": text, "count": int(len(cols))}, ensure_ascii=False)
 
 
 def convert_for_web(data: bytes, settings_json: str = "{}") -> str:
