@@ -102,6 +102,10 @@ python -m apps.sprite chara2.png -o out/sprite/chara2.png --palette out/sprite/g
   色は単純化の後の色（部品の色）。「近い色がない」は最も近い色との距離が 0.1 以上のとき。警告が出たらパレットに色を足す（.hex なら 1 行）か、エディタで直す
 - 外部のエディタで使うとき: Aseprite は `.gpl`・`.hex`・`.png` を読める。インデックスカラーにすると先頭（0 番）の色が透明扱いになることがあるので確かめる
   （保存したパレットに透明の色は入れていない）。Unity・Godot はパレットファイルを読まないので、出力の PNG をそのまま使う
+- ブラウザ版: 「必要なときに開く」の「パレット（色をそろえる）」でファイルを選ぶと `--palette`、「保存」の「1 つずつ保存」の
+  「③ で使った色をパレットで保存（.gpl）・（.hex）」が `--save-palette`（③ の絵の色。名前は `<出力名>_palette.gpl`）。同じファイルなら CLI と同じ色・同じ中身
+  （`tests/test_sprite_web_palette.py`）。動きをまとめたときの .anims.json には `settings.palette`（`"#rrggbb"` の並び）として入り、CLI でもその色で描く。
+  パレットのファイルは「まとめて保存（ZIP）」には入らない
 
 ## 動き（1 枚の絵）
 

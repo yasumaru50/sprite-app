@@ -533,6 +533,15 @@
         <select id="outline"></select>
         <small class="help" id="outline-help">キャラクターの外側の輪郭（「細く」は、コマの絵などで 2 ドットの太さになった外側の輪郭を 1 ドットにします）</small>
       </div>
+      <div class="field">
+        <label for="palette-file">パレット（色をそろえる）</label>
+        <input type="file" id="palette-file" accept=".hex,.gpl,.png">
+        <span class="note" id="palette-status" role="status" aria-live="polite">なし（自動で色を選びます）</span>
+        <button type="button" class="secondary" id="palette-clear" hidden>パレットを外す</button>
+        <small class="help" id="palette-help">前に保存したパレット（.hex・.gpl。.png は絵の中の色）を選ぶと、その色だけで描きます（CLI の --palette）。
+          別のキャラや素材と色をそろえるときに使います。色は「保存」の「1 つずつ保存」の「使った色をパレットで保存」で保存できます（CLI の --save-palette）。
+          選んだら「② 変換する」をもう一度押します。別の色だった部品がパレットの同じ色になったときは知らせます</small>
+      </div>
       </div>
       <div id="frames-cut-box" hidden>
       <h3 id="frames-cut-title">コマの切り分けとそろえ方（コマが並んだ絵）</h3>
@@ -903,7 +912,7 @@
       <button type="button" id="dl-zip" class="big" disabled>まとめて保存（ZIP）</button>
       <span class="note" id="zip-status" role="status" aria-live="polite"></span>
     </div>
-    <div class="note help" data-help-at="save-title">そのとき作れるものを全部、1 つの ZIP に入れます（③ の PNG、シートの PNG・JSON・GIF、左右反転のシート、しゃべり・エフェクトのシート、直しの一覧 edits.json、差し替えの一覧、動きをまとめたときの .anims.json と動きごとの GIF、「素材ごとに別の PNG で保存」の素材の PNG と一覧）。中のファイルは「1 つずつ保存」で保存したものとバイト単位で同じです。.piskel は入りません（「外のエディタで直す」で保存します）。確かめ用のファイル（ちらつきの見える化・範囲の図は「細かい設定」から、コマを作れなかったときの理由は「② 変換する」の下の黄色い枠から保存します）も入りません。</div>
+    <div class="note help" data-help-at="save-title">そのとき作れるものを全部、1 つの ZIP に入れます（③ の PNG、シートの PNG・JSON・GIF、左右反転のシート、しゃべり・エフェクトのシート、直しの一覧 edits.json、差し替えの一覧、動きをまとめたときの .anims.json と動きごとの GIF、「素材ごとに別の PNG で保存」の素材の PNG と一覧）。中のファイルは「1 つずつ保存」で保存したものとバイト単位で同じです。.piskel は入りません（「外のエディタで直す」で保存します）。パレットのファイルも入りません（「1 つずつ保存」で保存します）。確かめ用のファイル（ちらつきの見える化・範囲の図は「細かい設定」から、コマを作れなかったときの理由は「② 変換する」の下の黄色い枠から保存します）も入りません。</div>
     <div class="motion-part">
       <div class="actions" id="gif-controls" style="margin-top:8px">
         <label for="gif-scale">GIF の拡大</label>
@@ -928,6 +937,11 @@
       <div class="actions">
       <a id="download" class="button" aria-disabled="true" href="#">③ 結果を PNG で保存（透明つき）</a>
       <a id="dl-still-json" class="button secondary" aria-disabled="true" href="#" hidden>③ の情報（JSON。pivot・ground_y・canvas）</a>
+      </div>
+      <div class="actions">
+        <button type="button" class="secondary" id="dl-palette-gpl" disabled>③ で使った色をパレットで保存（.gpl）</button>
+        <button type="button" class="secondary" id="dl-palette-hex" disabled>（.hex）</button>
+        <span class="note" id="palette-save-status" role="status" aria-live="polite"></span>
       </div>
       <div class="actions" id="items-files" hidden>
         <button type="button" id="dl-items-zip" class="secondary" disabled>素材の PNG と一覧（JSON）を ZIP で保存</button>
@@ -1114,6 +1128,7 @@ let tableForWeb = null;
 let gifForWeb = null;
 let canvasStillForWeb = null;
 let edgesForWeb = null;
+let paletteReadForWeb = null, paletteSaveForWeb = null;
 let framesConvertForWeb = null;
 let framesJoinForWeb = null;
 let framesSheetsForWeb = null;
@@ -1189,6 +1204,12 @@ async function init(indexURL, sources) {
     "def sprite_app_table(request_json, js_bytes=None):",
     "    return table_for_web(request_json, None if js_bytes is None else js_bytes.to_bytes())",
     // 画面の範囲の一覧: 割合で書いた端を数にする（CLI と同じ retrocore の edge_number。表示と絵の上の枠に使う）
+    "def sprite_app_palette_read(js_bytes, name):",
+    "    from retrocore.sprite.convert import palette_read_for_web",
+    "    return palette_read_for_web(js_bytes.to_bytes(), name)",
+    "def sprite_app_palette_save(js_bytes, name):",
+    "    from retrocore.sprite.convert import palette_save_for_web",
+    "    return palette_save_for_web(js_bytes.to_bytes(), name)",
     "def sprite_app_edges(js_bytes, request_json):",
     "    import json",
     "    from retrocore.sprite.convert import decode_image",
@@ -1203,6 +1224,8 @@ async function init(indexURL, sources) {
   gifForWeb = pyodide.globals.get("sprite_app_gif");
   canvasStillForWeb = pyodide.globals.get("sprite_app_canvas_still");
   edgesForWeb = pyodide.globals.get("sprite_app_edges");
+  paletteReadForWeb = pyodide.globals.get("sprite_app_palette_read");
+  paletteSaveForWeb = pyodide.globals.get("sprite_app_palette_save");
   framesConvertForWeb = pyodide.globals.get("sprite_app_frames");
   framesJoinForWeb = pyodide.globals.get("sprite_app_frames_join");
   framesSheetsForWeb = pyodide.globals.get("frames_sheets_for_web");
@@ -1303,6 +1326,14 @@ self.onmessage = async (ev) => {
     } else if (msg.type === "zip") {
       // まとめて保存: 画面で 1 つずつ保存できるファイル（同じバイト列）を、日時を固定した ZIP にまとめる
       const json = zipForWeb(msg.list.map((b) => new Uint8Array(b)), JSON.stringify(msg.names));
+      self.postMessage({ type: "result", id: msg.id, result: JSON.parse(json) });
+    } else if (msg.type === "palette-read") {
+      // パレットを読む: CLI の --palette と同じ読み方（retrocore/sprite/palette.py の palette_from_bytes）
+      const json = paletteReadForWeb(new Uint8Array(msg.bytes), msg.name);
+      self.postMessage({ type: "result", id: msg.id, result: JSON.parse(json) });
+    } else if (msg.type === "palette-save") {
+      // 使った色をパレットで保存: CLI の --save-palette と同じ中身（③ の絵の色を並べ直したもの）
+      const json = paletteSaveForWeb(new Uint8Array(msg.bytes), msg.name);
       self.postMessage({ type: "result", id: msg.id, result: JSON.parse(json) });
     } else if (msg.type === "edges") {
       const json = edgesForWeb(new Uint8Array(msg.bytes), JSON.stringify(msg.request));
@@ -1479,6 +1510,7 @@ function updateButtons() {
   for (const b of document.querySelectorAll("#join-list button.secondary")) b.disabled = busy || b.dataset.off === "1";
   if ($("join-add-button")) $("join-add-button").disabled = busy;
   $("download").setAttribute("aria-disabled", outUrl && !busy ? "false" : "true");
+  $("dl-palette-gpl").disabled = $("dl-palette-hex").disabled = !(outPng && !busy);
   if (typeof cmpButtons === "function") cmpButtons();
 }
 function zoomFor(img, stage) {
@@ -1788,6 +1820,7 @@ function currentSettings() {
   const out = { colors, cleanup: $("cleanup").value, outline: $("outline").value };
   const dot = dotSizeValue();
   if (dot !== null) out.dot_size = dot;   // 空なら送らない（自動。今までと同じ）
+  if (palette.colors) out.palette = palette.colors;   // 選んだときだけ送る（CLI の --palette。"#rrggbb" の並び）
   return out;
 }
 // ドットの大きさの欄（CLI の --dot-size。空なら null = 自動）。正方形のドットの 1 つの数（小数も可）
@@ -1800,6 +1833,46 @@ function dotSizeValue() {
   }
   return v;
 }
+
+// ---- パレット（CLI の --palette・--save-palette。retrocore/sprite/palette.py と同じ関数なので、同じファイルなら同じ色・同じ中身） ----
+const palette = { colors: null, name: "" };
+function paletteShow(text) {
+  $("palette-status").textContent = text || (palette.colors ? `${palette.name}（${palette.colors.length} 色）の色だけで描きます` : "なし（自動で色を選びます）");
+  $("palette-clear").hidden = !palette.colors;
+}
+$("palette-file").addEventListener("change", async () => {
+  const f = $("palette-file").files[0];
+  $("palette-file").value = "";
+  if (!f) return;
+  if (!ready) { paletteShow("準備ができてから選んでください"); return; }
+  const bytes = new Uint8Array(await f.arrayBuffer());
+  const { result } = await call({ type: "palette-read", bytes: bytes.buffer, name: f.name });
+  if (!result.ok) { paletteShow(`読めませんでした: ${result.error}`); return; }
+  palette.colors = result.colors;
+  palette.name = f.name;
+  paletteShow(`${palette.name}（${palette.colors.length} 色）の色だけで描きます。「② 変換する」をもう一度押してください`);
+  foldLater();
+});
+$("palette-clear").addEventListener("click", () => {
+  palette.colors = null;
+  palette.name = "";
+  paletteShow("パレットを外しました。「② 変換する」をもう一度押してください");
+  foldLater();
+});
+async function paletteSave(ext) {
+  if (!outPng || busy) return;
+  const name = `${outBase}_palette.${ext}`;
+  const { result } = await call({ type: "palette-save", bytes: outPng.slice().buffer, name });
+  if (!result.ok) { $("palette-save-status").textContent = result.error; return; }
+  const url = URL.createObjectURL(new Blob([result.text], { type: "text/plain" }));
+  const a = document.createElement("a");
+  a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  $("palette-save-status").textContent = `${name}（${result.count} 色）を保存しました`;
+}
+$("dl-palette-gpl").addEventListener("click", () => paletteSave("gpl"));
+$("dl-palette-hex").addEventListener("click", () => paletteSave("hex"));
 
 function decodeBase64(text) {
   const bin = atob(text);
@@ -4427,6 +4500,7 @@ function framesCli(req) {
   if (s.colors !== SPEC.colors.default) parts.push(`--colors ${s.colors}`);
   if (s.cleanup !== SPEC.cleanup.default) parts.push(`--cleanup ${s.cleanup}`);
   if (s.outline !== SPEC.outline.default) parts.push(`--outline ${s.outline}`);
+  if (palette.colors) parts.push(`--palette ${palette.name}`);
   parts.push(...sameCli());
   if (touchCount()) parts.push(`--edits ${touchFileName()}`);
   if (req.swaps) parts.push(`--swaps ${swapFileName()}`);
@@ -6880,6 +6954,7 @@ function foldChanged(box) {
   }
   // 1 コマ目と同じにする範囲（描いた範囲がある）
   if (box.id === "fold-fine" && same.ranges.length && inUse($("same-box"))) return true;
+  if (box.id === "fold-need" && palette.colors) return true;   // パレットを選んでいる
   return false;
 }
 for (const id of FOLDS) for (const el of foldControls($(id))) foldDefaults.set(el, ctlValue(el));
