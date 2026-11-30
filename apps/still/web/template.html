@@ -81,6 +81,17 @@
   .anchor-grid { display: grid; grid-template-columns: repeat(3, 2.2em); gap: 3px; }
   .anchor-grid button { padding: 0; height: 2.2em; font-size: 0.85em; background: transparent; color: var(--accent); }
   .anchor-grid button[aria-pressed=true] { background: var(--accent); color: var(--accent-text); }
+  /* 四角く切り抜く（元の画像の上をドラッグして四角を描く。表示は縮めても、数は元の画像の画素） */
+  .crop-field { min-width: 0; flex: 1 1 100%; }
+  .crop-stage { position: relative; align-self: flex-start; max-width: 100%; border: 1px solid var(--line); border-radius: 6px;
+                background: var(--stage); touch-action: none; user-select: none; cursor: crosshair; line-height: 0; }
+  .crop-stage img { display: block; max-width: none; pointer-events: none; }
+  .crop-stage .empty { display: block; line-height: 1.6; padding: 10px 14px; color: var(--muted); cursor: default; }
+  .crop-rect { position: absolute; border: 2px solid #ffd400; outline: 1px solid #000; box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.45);
+               pointer-events: none; }
+  .crop-stage-clip { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+  .crop-nums { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
+  .crop-nums input[type=number] { width: 6em; }
   .width-picks { display: flex; flex-wrap: wrap; gap: 6px; }
   .width-picks button { font-size: 0.85em; padding: 3px 10px; }
   /* 説明の文（「？」を押したときだけ出す。Sprite App と同じしくみ） */
@@ -140,12 +151,27 @@
     </div>
 
     <details class="fold" id="fold-need">
-      <summary><span class="fold-name">必要なときに開く</span><span class="fold-mark" hidden>（変更あり）</span><small class="fold-what">工程の順: 向き・マス目・比率・色の塊・減色・似た色・ディザ・孤立したドット・模様・輪郭・余白</small></summary>
+      <summary><span class="fold-name">必要なときに開く</span><span class="fold-mark" hidden>（変更あり）</span><small class="fold-what">工程の順: 向き・切り抜き・マス目・比率・色の塊・減色・似た色・ディザ・孤立したドット・模様・輪郭・余白</small></summary>
       <div class="fold-body">
         <div class="controls">
           <div class="field">
             <label class="check"><input type="checkbox" id="orient"> 写真の向きを直す</label>
             <small class="help guide" data-guide="orient"></small>
+          </div>
+        </div>
+        <div class="controls" style="margin-top:10px">
+          <div class="field crop-field">
+            <span class="label" id="crop-label">四角く切り抜く（画像の上をドラッグ）</span>
+            <div class="crop-stage" id="crop-stage" aria-labelledby="crop-label"><span class="empty">画像を選ぶと、ここで四角を描けます</span></div>
+            <span class="crop-nums">
+              <span class="pair">X <input type="number" id="crop-x" min="0" step="1" aria-label="切り抜く範囲の X（画素）"></span>
+              <span class="pair">Y <input type="number" id="crop-y" min="0" step="1" aria-label="切り抜く範囲の Y（画素）"></span>
+              <span class="pair">幅 <input type="number" id="crop-w" min="1" step="1" aria-label="切り抜く範囲の幅（画素）"></span>
+              <span class="pair">高さ <input type="number" id="crop-h" min="1" step="1" aria-label="切り抜く範囲の高さ（画素）"></span>
+              <button type="button" class="secondary" id="crop-clear">切り抜きをやめる</button>
+            </span>
+            <span class="note" id="crop-size" role="status" aria-live="polite">切り抜きません（画像全体を使います）</span>
+            <small class="help guide" data-help-at="crop-label" data-guide="crop"></small>
           </div>
         </div>
         <div class="controls" style="margin-top:10px">
@@ -318,7 +344,7 @@
 <script id="worker-src" type="text/plain">
 // ---- Web Worker（変換中も画面が固まらないよう、Python は別のスレッドで動かす） ----
 let pyodide = null;
-let stillForWeb = null, paletteReadForWeb = null, paletteSaveForWeb = null;
+let stillForWeb = null, paletteReadForWeb = null, paletteSaveForWeb = null, imageSizeForWeb = null;
 async function init(indexURL, sources) {
   importScripts(indexURL + "pyodide.js");
   pyodide = await loadPyodide({ indexURL });
@@ -332,15 +358,18 @@ async function init(indexURL, sources) {
   pyodide.runPython([
     "import sys",
     `sys.path.insert(0, "${root}")`,
-    "from retrocore.still.convert import still_for_web, palette_read_for_web, palette_save_for_web",
+    "from retrocore.still.convert import still_for_web, palette_read_for_web, palette_save_for_web, image_size_for_web",
     "def still_app_convert(js_bytes, name, settings_json):",
     "    return still_for_web(js_bytes.to_bytes(), name, settings_json)",
     "def still_app_palette_read(js_bytes, name):",
     "    return palette_read_for_web(js_bytes.to_bytes(), name)",
+    "def still_app_image_size(js_bytes):",
+    "    return image_size_for_web(js_bytes.to_bytes())",
   ].join("\n"));
   stillForWeb = pyodide.globals.get("still_app_convert");
   paletteReadForWeb = pyodide.globals.get("still_app_palette_read");
   paletteSaveForWeb = pyodide.globals.get("palette_save_for_web");
+  imageSizeForWeb = pyodide.globals.get("still_app_image_size");
 }
 self.onmessage = async (ev) => {
   const msg = ev.data;
@@ -350,6 +379,10 @@ self.onmessage = async (ev) => {
       self.postMessage({ type: "ready", id: msg.id });
     } else if (msg.type === "convert") {
       const json = stillForWeb(new Uint8Array(msg.bytes), msg.name, JSON.stringify(msg.settings));
+      self.postMessage({ type: "result", id: msg.id, result: JSON.parse(json) });
+    } else if (msg.type === "image-size") {
+      // 切り抜く範囲の数の元になる、画像の大きさ（Python が読む画素。向きを直す・直さないの両方）
+      const json = imageSizeForWeb(new Uint8Array(msg.bytes));
       self.postMessage({ type: "result", id: msg.id, result: JSON.parse(json) });
     } else if (msg.type === "palette-read") {
       // パレットを読む: CLI の --palette と同じ読み方
@@ -371,6 +404,7 @@ self.onmessage = async (ev) => {
 const PYODIDE_URL = "https://cdn.jsdelivr.net/pyodide/v__PYODIDE_VERSION__/full/";
 const SPEC = JSON.parse(document.getElementById("settings-spec").textContent);
 const $ = (id) => document.getElementById(id);
+const CROP_IDS = ["crop-x", "crop-y", "crop-w", "crop-h"];   // 四角く切り抜く（X・Y・幅・高さ。元の画像の画素）
 
 // ---- 説明の文（項目・初めの設定ごとの 3 行。Python の retrocore/still/guide.py から埋め込み、CLI の --help と共通） ----
 function guideLines(box, lines) {
@@ -560,6 +594,8 @@ function applyMode(key) {
   $("canvas-w").value = m.canvas ? m.canvas[0] : "";
   $("canvas-h").value = m.canvas ? m.canvas[1] : "";
   for (const el of foldControls()) foldDefaults.set(el, ctlValue(el));
+  // 切り抜く範囲は画像ごとのものなので、初めの設定を選び直しても消さない（初めの設定の値は「切り抜かない」）
+  for (const id of CROP_IDS) foldDefaults.set($(id), "");
   syncGrid();
   syncAspect();
   foldRefresh();
@@ -588,7 +624,7 @@ function foldRefresh() {
   const changed = foldControls().some((el) => foldDefaults.has(el) && !el.disabled
                                                && !(el.closest("[hidden]"))
                                                && ctlValue(el) !== foldDefaults.get(el));
-  const marked = changed || !!stillPalette.colors;   // パレットを選んでいるときも「変更あり」
+  const marked = changed || !!stillPalette.colors || CROP_IDS.some((id) => $(id).value.trim() !== "");   // パレットを選んでいるときも「変更あり」
   $("fold-need").querySelector(".fold-mark").hidden = !marked;
   $("mode-mark").hidden = !marked;
 }
@@ -616,6 +652,13 @@ function aspectSetting() {
   if (v !== "custom") return v;
   return [intField("aspect-w", "比率の幅", { max: 100000 }), intField("aspect-h", "比率の高さ", { max: 100000 })];
 }
+function cropSetting() {
+  const texts = CROP_IDS.map((id) => $(id).value.trim());
+  if (texts.every((v) => v === "")) return null;
+  if (texts.some((v) => v === "")) throw new Error("切り抜く範囲は X・Y・幅・高さの 4 つとも入れてください（やめるときは「切り抜きをやめる」）。");
+  return [intField("crop-x", "切り抜く範囲の X", { min: 0, max: 1000000 }), intField("crop-y", "切り抜く範囲の Y", { min: 0, max: 1000000 }),
+          intField("crop-w", "切り抜く範囲の幅", { min: 1, max: 1000000 }), intField("crop-h", "切り抜く範囲の高さ", { min: 1, max: 1000000 })];
+}
 function currentSettings() {
   const cw = $("canvas-w").value.trim(), ch = $("canvas-h").value.trim();
   if ((cw === "") !== (ch === "")) throw new Error("キャンバスは幅と高さの両方を入れてください（なしにするときは両方とも空に）。");
@@ -626,6 +669,7 @@ function currentSettings() {
     orient: $("orient").checked,
     find_grid: grid,
     width: grid ? null : intField("width", "横のマス数"),
+    crop: cropSetting(),
     aspect: aspectSetting(),
     anchor: $("aspect").value === "" ? null : [intField("anchor-x", "切る位置の横", { min: 0, max: 100 }),
                                                intField("anchor-y", "切る位置の縦", { min: 0, max: 100 })],
@@ -773,6 +817,122 @@ function clearResult(text) {
   render();
 }
 
+// ---- 四角く切り抜く（CLI の --crop と同じ値）。画面は縮めて見せても、渡す数は Python が読む画像の画素 ----
+const crop = { img: null, sizes: null, drag: null, scale: [1, 1], rectEl: null };
+function cropImageSize() {
+  // 写真の向きを直すときは直した後の大きさ。Python から大きさが届く前は、ブラウザが読んだ大きさ
+  if (crop.sizes) return $("orient").checked ? crop.sizes.oriented : crop.sizes.raw;
+  return crop.img ? [crop.img.naturalWidth, crop.img.naturalHeight] : null;
+}
+function cropValues() {   // 4 つとも整数なら [X, Y, 幅, 高さ]。そうでなければ null
+  const v = CROP_IDS.map((id) => $(id).value.trim());
+  if (v.some((t) => t === "")) return null;
+  const n = v.map(Number);
+  return n.every(Number.isInteger) ? n : null;
+}
+function cropRender() {
+  const stage = $("crop-stage"), size = cropImageSize();
+  stage.innerHTML = "";
+  crop.rectEl = null;
+  if (!crop.img || !size) {
+    stage.innerHTML = '<span class="empty">画像を選ぶと、ここで四角を描けます</span>';
+    cropInfo();
+    return;
+  }
+  const [iw, ih] = size;
+  const room = stage.parentElement.clientWidth - 2;
+  const maxW = Math.max(160, Math.min(room > 0 ? room : 640, 900)), maxH = 420;
+  const s = Math.min(1, maxW / iw, maxH / ih);
+  const dw = Math.max(1, Math.round(iw * s)), dh = Math.max(1, Math.round(ih * s));
+  crop.scale = [dw / iw, dh / ih];
+  // 向きを直さないときは、ブラウザにも向きを直させない（Python と同じ向き・座標で見せる）
+  crop.img.style.cssText = `width:${dw}px;height:${dh}px;image-orientation:${$("orient").checked ? "from-image" : "none"}`;
+  crop.img.alt = "切り抜く範囲を描く画像";
+  const clip = document.createElement("div");
+  clip.className = "crop-stage-clip";
+  const r = document.createElement("div");
+  r.className = "crop-rect";
+  r.id = "crop-rect";
+  clip.appendChild(r);
+  stage.append(crop.img, clip);
+  crop.rectEl = r;
+  cropDraw();
+}
+function cropDraw() {
+  const v = cropValues();
+  if (crop.rectEl) {
+    crop.rectEl.hidden = !v;
+    if (v) {
+      const [sx, sy] = crop.scale;
+      crop.rectEl.style.left = `${v[0] * sx}px`;
+      crop.rectEl.style.top = `${v[1] * sy}px`;
+      crop.rectEl.style.width = `${v[2] * sx}px`;
+      crop.rectEl.style.height = `${v[3] * sy}px`;
+    }
+  }
+  cropInfo();
+}
+function cropInfo() {
+  const v = cropValues(), size = cropImageSize();
+  $("crop-clear").disabled = CROP_IDS.every((id) => $(id).value.trim() === "");
+  let text;
+  if (!v) {
+    text = $("crop-clear").disabled ? "切り抜きません（画像全体を使います）" : "X・Y・幅・高さの 4 つとも整数で入れてください";
+  } else {
+    text = `四角の大きさ ${v[2]}×${v[3]}px（左上 ${v[0]},${v[1]}）` + (size ? `／画像 ${size[0]}×${size[1]}px` : "");
+    if (size && (v[0] + v[2] > size[0] || v[1] + v[3] > size[1])) text += "。画像からはみ出しています";
+    const w = Number($("width").value);
+    if ($("find-grid").value === "width" && Number.isInteger(w) && w > 0) {
+      if (v[2] < w) text += `。横のマス数 ${w} より狭いので変換できません（範囲を広げるか、横のマス数を小さく）`;
+      else if (v[2] < 3 * w) text += `。横のマス数 ${w} の 3 倍（${3 * w}px）より狭いと、写真の細かさが残りにくくなります`;
+    }
+  }
+  $("crop-size").textContent = text;
+}
+function cropSet(v) {
+  CROP_IDS.forEach((id, i) => { $(id).value = v ? String(v[i]) : ""; });
+  cropDraw();
+  foldRefresh();
+}
+function cropPoint(ev) {   // 画面の位置 → 元の画像の画素（四角の角なので 0〜幅・0〜高さ）
+  const b = crop.img.getBoundingClientRect(), [iw, ih] = cropImageSize();
+  const x = Math.round((ev.clientX - b.left) / crop.scale[0]), y = Math.round((ev.clientY - b.top) / crop.scale[1]);
+  return [Math.min(iw, Math.max(0, x)), Math.min(ih, Math.max(0, y))];
+}
+$("crop-stage").addEventListener("pointerdown", (ev) => {
+  if (!crop.rectEl || ev.button !== 0) return;
+  ev.preventDefault();
+  $("crop-stage").setPointerCapture(ev.pointerId);
+  crop.drag = cropPoint(ev);
+});
+$("crop-stage").addEventListener("pointermove", (ev) => {
+  if (!crop.drag) return;
+  const [ax, ay] = crop.drag, [bx, by] = cropPoint(ev);
+  const x0 = Math.min(ax, bx), y0 = Math.min(ay, by), x1 = Math.max(ax, bx), y1 = Math.max(ay, by);
+  if (x1 - x0 >= 1 && y1 - y0 >= 1) cropSet([x0, y0, x1 - x0, y1 - y0]);
+});
+for (const type of ["pointerup", "pointercancel"]) $("crop-stage").addEventListener(type, () => { crop.drag = null; });
+for (const id of CROP_IDS) $(id).addEventListener("input", cropDraw);
+$("crop-clear").addEventListener("click", () => cropSet(null));
+$("orient").addEventListener("change", cropRender);
+$("find-grid").addEventListener("change", cropInfo);
+$("width").addEventListener("input", cropInfo);
+$("fold-need").addEventListener("toggle", cropRender);
+window.addEventListener("resize", () => { if (crop.img) cropRender(); });
+cropInfo();
+async function cropFetchSizes() {
+  if (!ready || !srcBytes) return;
+  const bytes = srcBytes;
+  try {
+    const { result } = await call({ type: "image-size", bytes: bytes.slice().buffer });
+    if (bytes !== srcBytes) return;   // その間に別の画像を選んだ
+    crop.sizes = result.ok ? result : null;
+  } catch (e) {
+    crop.sizes = null;
+  }
+  cropRender();
+}
+
 async function useFile(file) {
   if (!file) return;
   srcFile = file;
@@ -780,6 +940,12 @@ async function useFile(file) {
   if (srcUrl) URL.revokeObjectURL(srcUrl);
   srcUrl = URL.createObjectURL(file);
   try { srcImg = await loadImage(srcUrl); } catch (e) { srcImg = null; }
+  // 切り抜く範囲は画像ごとのもの。新しい画像では切り抜かないところから
+  try { crop.img = await loadImage(srcUrl); } catch (e) { crop.img = null; }
+  crop.sizes = null;
+  cropSet(null);
+  cropRender();
+  if (ready) await cropFetchSizes();
   $("src-meta").textContent = srcImg ? `${file.name}（${srcImg.naturalWidth}×${srcImg.naturalHeight}px）` : file.name;
   showError("");
   clearResult("まだ変換していません");
@@ -822,7 +988,7 @@ function startWorker() {
 }
 
 // JSON の preset.changed の項目の名前（画面の言葉）
-const ITEM_NAMES = { orient: "写真の向き", find_grid: "マス目の決め方", width: "横のマス数", aspect: "比率に合わせて切り抜く",
+const ITEM_NAMES = { orient: "写真の向き", crop: "四角く切り抜く", find_grid: "マス目の決め方", width: "横のマス数", aspect: "比率に合わせて切り抜く",
   anchor: "切る位置", max_size: "大きさの上限",
   smooth: "色の塊をまとめる", colors: "色数", four_bit: "4096 色に丸める", keep_darkest: "いちばん暗い色",
   merge_similar: "似た色をまとめる", dither: "ディザ", tidy_dots: "孤立したドット", tidy_pattern: "模様を整える", outline: "輪郭の線",
@@ -853,7 +1019,8 @@ async function runConvert() {
     outImg = await loadImage(outPngUrl);
     const info = JSON.parse(result.json_text);
     outImg.picture = info.picture;
-    outImg.aspectBox = info.aspect ? info.aspect.box : null;
+    // 切り抜いたときは、元の絵の使った範囲（比率に合わせて切ったときはその範囲、でなければ四角く切り抜いた範囲）を並べる
+    outImg.aspectBox = info.aspect ? info.aspect.box : info.crop ? info.crop.box : null;
     setLink("dl-png", outPngUrl, `${outName()}.png`);
     setLink("dl-json", outJsonUrl, `${outName()}.json`);
     const d = result.dots;
@@ -862,6 +1029,7 @@ async function runConvert() {
       + (d.method === "grid" ? `グリッド検出（1 ドット ${d.dot_size.toFixed(1)}px）`
                              : `横 ${d.width} マス（1 マス ${d.cell_size[0].toFixed(1)}×${d.cell_size[1].toFixed(1)}px）`);
     $("out-meta").textContent = `${how} → ${info.picture.width}×${info.picture.height} ドット、${result.colors.used} 色`
+      + (result.crop ? `、四角く切り抜き（X ${result.crop.rect[0]}・Y ${result.crop.rect[1]}・幅 ${result.crop.rect[2]}・高さ ${result.crop.rect[3]}）` : "")
       + (result.aspect ? `、比率 ${result.aspect.ratio.join(":")} に${result.aspect.stage === "input" ? "入力の段階" : "マス単位"}で切り抜き（切り落とした画素 左 ${result.aspect.cut.left}・上 ${result.aspect.cut.top}・右 ${result.aspect.cut.right}・下 ${result.aspect.cut.bottom}）` : "")
       + (result.canvas ? `、キャンバス ${result.width}×${result.height}` : "")
       + (result.similar ? `、似た色をまとめた組 ${result.similar.merged}` : "")
@@ -968,6 +1136,7 @@ async function boot() {
     const sources = JSON.parse($("py-sources").textContent);
     await call({ type: "init", indexURL: PYODIDE_URL, sources });
     ready = true;
+    cropFetchSizes();
     setStatus(srcBytes ? "準備ができました。「② 変換する」を押してください。" : "準備ができました。画像を選んでください。", false);
   } catch (e) {
     setStatus("", false);

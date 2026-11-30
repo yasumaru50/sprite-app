@@ -751,6 +751,7 @@ python -m apps.still 入力.png --mode modern --width 600 --smooth weak # 今風
 python -m apps.still 写真.png --mode photo --colors 16 --4bit        # 写真の下書き＋16 色＋4096 色に丸め
 python -m apps.still 写真.jpg --mode photo --width 640 --colors 16 --4bit --dither 2x2   # 空などに 2×2 の網目
 python -m apps.still 写真.jpg --mode photo --aspect 16:9 --anchor 50,20   # 16:9（320×180）に切り抜く（少し上寄り）
+python -m apps.still 写真.jpg --mode photo --crop 800,300,1200,900      # 写真の一部（X,Y,幅,高さ）だけを横 320 マスに
 python -m apps.still 写真.jpg --mode photo --width 640 --aspect 16:10 --colors 16 --4bit --dither 2x2   # 640×400
 ```
 
@@ -765,6 +766,7 @@ python -m apps.still 写真.jpg --mode photo --width 640 --aspect 16:10 --colors
 | `--mode modern` | 今風: マス目を探す・上限 1920×1080・まとめない・32 色・4096 色に丸めない・いちばん暗い色・似た色をまとめる（手順 4） |
 | `--mode photo` | 写真の下書き: 写真の向き（EXIF）を直す・マス目は探さずに横 320 マス・上限 1920×1080・色の塊をまとめる（中）・減色は今風と同じ（ただし似た色はまとめない）・孤立したドットをそろえる。下の「写真の下書きの工程」 |
 | `--orient` / `--no-orient` | 写真の向き（EXIF の Orientation）を直して読む・読まない（写真の下書きだけ既定で入）。切のときの読み方は前の版のまま |
+| `--crop X,Y,幅,高さ` | 写真の一部だけを四角く切り抜いてから変換する（既定は切り抜かない）。数は元の画像の画素の整数（`--orient` のときは向きを直した後の座標）。下の手順 0b |
 | `--grid` | ドットのマス目を探す（98・今風の既定。写真の下書きで使うとき）。`--width` とは一緒に使えない |
 | `--width N` | マス目を探さずに、横 N マスに等分する（縦は縦横の比から四捨五入。写真の下書きの既定は 320） |
 | `--aspect W:H` | 比率に合わせて切り抜く（正の整数どうし。例 16:9・16:10・4:3・3:2・1:1・21:9・1200:630。既定は元のまま）。拡大・縮小はせず、切り抜くだけ（余白を足すのは `--canvas`）。下の手順 1b |
@@ -788,6 +790,10 @@ python -m apps.still 写真.jpg --mode photo --width 640 --aspect 16:10 --colors
 
 工程:
 0. **読み込み**: `--orient` のとき（写真の下書きの既定）は写真の向き（EXIF）を直す（下の「写真の下書きの工程」の 1）
+0b. **四角く切り抜く**（`--crop` のときだけ。`retrocore/still/crop.py`）: 手順 1 の前に、X,Y から 幅×高さ を切り抜く。ここから後の工程（マス目を探す・
+   横のマス数で分ける・色の塊をまとめる・手順 1b の比率）はすべて切り抜いた部分だけで行う（`--width` は切り抜いた部分の横のマス数、`--anchor` は切り抜いた四角の中の位置）。
+   はみ出す四角・幅や高さが 0 以下・X や Y が負の数はエラーで止める（直さない）。切り抜いた幅が横のマス数より狭いときも拡大せずに止める
+   （「切り抜く範囲を広げるか、--width を小さくしてください」）。目安は、切り抜く幅が仕上がりの横のマス数の 3 倍以上
 1. **ドットに戻す**: `--grid`（98・今風の既定）は Sprite App と同じグリッド検出（正方形のドット。端で半ドットより細いマスは落とす）。見つからないときは止めて、
    縦・横の境目から別々に推定した 1 ドットの大きさと、1 ドット 6・8・10・12px とした場合の `--width` の候補を出す。
    マスの色は平均ではなく **いちばん多い色**（各チャンネル 16 段階の組で数え、いちばん多い組の中でいちばん多い元の色。縁から 2 割は数えない）
@@ -862,6 +868,9 @@ JSON（`<出力名>.json`）の形:
 
 - `width`・`height` は出力の大きさ（キャンバスを足した後）、`picture` は絵の部分の大きさ
 - `dots` は `--width` のとき `{"method": "width", "cells", "width", "cell_size": [横, 縦]（px）, "area"}`
+- `--crop` のときだけ、`settings` の終わり（`palette` の前）に `"crop": [X, Y, 幅, 高さ]` と、`input` の後に `crop` が入る:
+  `{"rect": [X, Y, 幅, 高さ], "box": [左, 上, 右, 下]}`（どちらも元の画像の画素）。`input` は切り抜く前の大きさ、`dots.area`・`aspect.box` も元の画像の画素
+  （`aspect` の `cut` は切り抜いた四角から数える）。切り抜かないときの出力（JSON も）は前とバイト単位で同じ（`tests/test_still_crop.py`）
 - `--aspect` のときだけ、`settings` に `"aspect": [W, H], "anchor": [X, Y]` と、`dots` の後に `aspect` が入る:
   `{"ratio": [W, H], "anchor": [X, Y], "stage": "input"（入力の段階）か "cells"（マス単位）, "box": [左, 上, 右, 下]（残した範囲。入力の画像の画素）,
   "cut": {"left", "top", "right", "bottom"}（切り落とした画素の数。マス単位のときはマス目の範囲から数える）, "exact": 絵の大きさがちょうど比のとおりか,
@@ -884,9 +893,9 @@ JSON（`<出力名>.json`）の形:
 - 98 モードで `--tidy-dots` を使わないときの出力（JSON も）は、今風モードを足す前とバイト単位で同じ（`tests/test_still_modern.py`）
 - 初めの設定から項目を 1 つでも変えたときは、`settings` の後に `preset` が入る（初めの設定のままなら入らず、前の版とバイト単位で同じ）:
   `{"name": "初めの設定の名前", "changed": {"項目": {"preset": 初めの設定の値, "used": 使った値}, …}, "values": {項目の値すべて（工程の順）}}`。
-  項目は `orient`・`find_grid`・`width`・`aspect`・`anchor`・`max_size`・`smooth`・`colors`・`four_bit`・`keep_darkest`・`merge_similar`・`dither`・`tidy_dots`・`tidy_pattern`・`outline`・`canvas`。
+  項目は `orient`・`crop`・`find_grid`・`width`・`aspect`・`anchor`・`max_size`・`smooth`・`colors`・`four_bit`・`keep_darkest`・`merge_similar`・`dither`・`tidy_dots`・`tidy_pattern`・`outline`・`canvas`。
   `settings` は前の版と同じ形のまま（初めの設定によって書かない項目がある。全部の値は `preset.values`）。
-  比率が元のままのときは `preset.values` に `aspect`・`anchor` を書かない（前と同じバイト列）
+  比率が元のままのときは `preset.values` に `aspect`・`anchor` を、切り抜かないときは `crop` を書かない（前と同じバイト列）
 - 色の塊をまとめたとき・写真の向きを直したときは、`dots` の後に `photo` が入る（下の `--mode photo` の形。向きを直さないときの `orientation` は null、
   まとめないときの `prescale`・`work_size`・`smooth` は null）。横のマス数で分けてまとめたときの `dots.method` は `"photo"`、マス目を探してまとめたときは `"grid"`
 - `--mode photo` のときは `settings` に `"mode": "photo"`・`"width"`・`"tidy_dots": true/false`・`"smooth": "medium"`・`"outline": true/false` が入り、

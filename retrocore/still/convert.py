@@ -1,7 +1,7 @@
 """Still App の入口（CLI とブラウザ版で共通）。1 枚絵を、決まった色数・格子の本物のドット絵にそろえる。
 
 工程は 1 本（項目 `ITEMS` の順）: 読み込み（透明は黒で埋める。`orient` のとき写真の向き（EXIF）を直す）
-→ ドットに戻す（`find_grid` ならグリッド検出、でなければ横 `width` マス）→ 色の塊をまとめる（`smooth` が off でないとき。`photo.py`）
+→ 四角く切り抜く（`crop`。`crop.py`）→ ドットに戻す（`find_grid` ならグリッド検出、でなければ横 `width` マス）→ 色の塊をまとめる（`smooth` が off でないとき。`photo.py`）
 → 大きさの上限を確かめる → 減色（4 ビットの丸め・いちばん暗い色を取っておく）→ 似た色をまとめる（`merge_similar`）
 → ディザを作る（`dither`。`dither.py`）→ 孤立したドットをそろえる（`tidy_dots`）→ 模様を整える（`tidy_pattern`）→ 輪郭の線（`outline`）→ キャンバス（`canvas`）
 → PNG（インデックスカラー）と JSON。
@@ -32,6 +32,7 @@ from ..sprite.image import to_rgba
 from ..sprite.palette import check_palette, palette_colors
 from . import aspect as aspect_mod
 from . import colors as colors_mod
+from . import crop as crop_mod
 from . import dither as dither_mod
 from . import dots as dots_mod
 from . import guide as guide_mod
@@ -43,12 +44,14 @@ from . import photo as photo_mod
 APP = "still"
 FORMAT_VERSION = 1
 # 項目（工程の順）。初めの設定（MODES）は、この項目の値の組み合わせ。JSON の `preset.values` もこの順
-ITEMS = ("orient", "find_grid", "width", "aspect", "anchor", "max_size", "smooth", "colors", "four_bit", "keep_darkest", "merge_similar",
+ITEMS = ("orient", "crop", "find_grid", "width", "aspect", "anchor", "max_size", "smooth", "colors", "four_bit", "keep_darkest", "merge_similar",
          "dither", "tidy_dots", "tidy_pattern", "outline", "canvas")
-_OFF = {"aspect": None, "anchor": aspect_mod.DEFAULT_ANCHOR, "dither": "off", "tidy_pattern": False, "outline": False,
+_OFF = {"crop": None, "aspect": None, "anchor": aspect_mod.DEFAULT_ANCHOR, "dither": "off", "tidy_pattern": False, "outline": False,
         "canvas": None}
 # 比率に合わせて切り抜く（aspect）が「元のまま」のときは、JSON の `preset.values` に aspect・anchor を書かない（前と同じバイト列）
 _ASPECT_ITEMS = ("aspect", "anchor")
+# 四角く切り抜く（crop）も、切り抜かないときは `preset.values` に書かない（比率と同じ考え方。前と同じバイト列）
+_CROP_ITEMS = ("crop",)
 # 初めの設定（プリセット）。値を変えると出力が変わる（足すのはよい）。どの値も、項目（CLI のオプション・画面の
 # 「必要なときに開く」）で 1 つずつ変えられる
 MODES = {
@@ -128,6 +131,7 @@ class StillSettings:
     find_grid: bool | None = None            # マス目を探す（False なら横 width マスに分ける。None は width から決める）
     aspect: tuple[int, int] | None = None    # 比率に合わせて切り抜く（幅:高さ。None は元のまま）
     anchor: tuple[int, int] = aspect_mod.DEFAULT_ANCHOR   # 切る位置（横・縦の%。比率が元のままのときは使わない）
+    crop: tuple[int, int, int, int] | None = None   # 四角く切り抜く（X, Y, 幅, 高さ。元の画像の画素。None は切り抜かない）
     # 読み込んだパレット（k×3 の uint8。ファイルの順。CLI の --palette・画面の「パレットを読む」）。None は今までどおり色を選ぶ。
     # 項目（ITEMS）ではない（初めの設定の値ではなく、ほかの絵と色をそろえるためのもの）
     palette: np.ndarray | None = field(default=None, repr=False, compare=False)
@@ -175,6 +179,8 @@ class StillSettings:
             v["aspect"] = aspect_mod.parse_aspect(v["aspect"])
         if v["anchor"] is not None:
             v["anchor"] = aspect_mod.parse_anchor(v["anchor"])
+        if v["crop"] is not None:
+            v["crop"] = crop_mod.parse_crop(v["crop"])
         for k in ("colors", "width"):
             if v[k] is not None:
                 if isinstance(v[k], bool) or not isinstance(v[k], (int, float)) or int(v[k]) != v[k]:
@@ -222,6 +228,7 @@ class StillSettings:
                             else palette_colors(self.palette))
             if len(self.palette) > colors_mod.MAX_COLORS:
                 raise ValueError(f"パレットの色が多すぎます（{len(self.palette)} 色。{colors_mod.MAX_COLORS} 色まで）")
+        self.crop = crop_mod.parse_crop(self.crop)
         self.aspect = aspect_mod.parse_aspect(self.aspect)
         # 比率が元のままなら切る位置は使わないので、既定に戻す（「変えた項目」にも数えない）
         self.anchor = aspect_mod.parse_anchor(self.anchor) if self.aspect is not None else aspect_mod.DEFAULT_ANCHOR
@@ -230,10 +237,14 @@ class StillSettings:
         return {k: _json_value(getattr(self, k)) for k in ITEMS}
 
     def values(self) -> dict:
-        """項目の値すべて（工程の順。JSON の `preset.values`）。比率が元のままなら aspect・anchor は書かない。"""
+        """項目の値すべて（工程の順。JSON の `preset.values`）。比率が元のままなら aspect・anchor は、
+        切り抜かないなら crop は書かない。"""
         v = self._all_values()
         if self.aspect is None:
             for k in _ASPECT_ITEMS:
+                v.pop(k)
+        if self.crop is None:
+            for k in _CROP_ITEMS:
                 v.pop(k)
         return v
 
@@ -275,6 +286,8 @@ class StillSettings:
         if self.aspect is not None:   # 元のままのときは書かない（前と同じバイト列にするため）
             out["aspect"] = list(self.aspect)
             out["anchor"] = list(self.anchor)
+        if self.crop is not None:   # 切り抜かないときは書かない（前と同じバイト列にするため）
+            out["crop"] = list(self.crop)
         if self.palette is not None:   # 読み込んだパレット（無いときは書かない。前と同じバイト列にするため）
             out["palette"] = [_hex(c) for c in self.palette]
         return out
@@ -299,6 +312,7 @@ class StillResult:
     orientation: int = 1                       # 写真の向き（EXIF の Orientation。写真の下書きで読んだときだけ 1 以外）
     dither: dither_mod.Dither | None = None    # --dither が off でないときだけ
     aspect: dict | None = None                 # 比率に合わせて切り抜いたときだけ（JSON の `aspect`）
+    crop: dict | None = None                   # 四角く切り抜いたときだけ（JSON の `crop`）
     fill: int = 0                              # 余白の色の番号（いちばん暗い色。読み込んだパレットでは 0 番とは限らない）
 
     def overlay(self) -> np.ndarray:
@@ -386,20 +400,37 @@ def convert_still(rgba: np.ndarray, settings: StillSettings | None = None) -> St
     max_w, max_h = s.max_size
     smoothing = s.smooth != "off"
     what = "写真" if s.mode == "photo" else "画像"
+    cx = cy = 0          # 切り抜いた四角の左上（元の画像の画素）。ここから下は切り抜いた画像の座標で進め、最後に足して戻す
+    crop_info = None
+    hint = ""            # 横のマス数が多すぎるときの、言葉の足し
+    if s.crop is not None:
+        # 四角く切り抜く（工程のいちばん初め。マス目を探す・縮める・比率に合わせて切り抜くの前）
+        msg = crop_mod.overflow_message(s.crop, w, h)
+        if msg:
+            raise StillError(msg, [], "crop")
+        cx, cy, x1, y1 = crop_mod.box(s.crop)
+        rgb = np.ascontiguousarray(rgb[cy:y1, cx:x1])
+        h, w = rgb.shape[:2]
+        crop_info = crop_mod.describe(s.crop)
+        what = "切り抜いた範囲"
+        hint = "切り抜く範囲を広げるか、--width を小さくしてください。"
+    crop_w, crop_h = w, h
     box = None
+    shifted = False      # マスの境目を元の画像の座標に戻したか
     if s.aspect is not None and not s.find_grid:
         # 横のマス数で分けるとき: 入力の段階で比率に切り抜いてから工程に通す（拡大・縮小はしない）
         box, want_h = aspect_mod.input_box(w, h, s.width, s.aspect, s.anchor)
         x0, y0, x1, y1 = box
         rgb = rgb[y0:y1, x0:x1]
         h, w = rgb.shape[:2]
-        what = f"比率 {s.aspect[0]}:{s.aspect[1]} に切り抜いた{what}"
+        what = (f"切り抜いた範囲を比率 {s.aspect[0]}:{s.aspect[1]} に切った部分" if crop_info is not None
+                else f"比率 {s.aspect[0]}:{s.aspect[1]} に切り抜いた{what}")
         if s.width <= w and dots_mod.height_for_width(s.width, w, h) != want_h:   # 起きないはず（テストで確かめる）
             raise ValueError(f"比率に切り抜いた大きさ（{w}×{h}）から、縦のマス数 {want_h} が出ませんでした")
     if not s.find_grid and smoothing:
         # 横のマス数で分けて色の塊をまとめる（写真の下書きの工程）。重い処理の前に大きさを確かめる
         if s.width > w:
-            raise StillError(f"横のマス数（{s.width}）が、{what}の幅（{w}px）より多くなっています。",
+            raise StillError(f"横のマス数（{s.width}）が、{what}の幅（{w}px）より多くなっています。{hint}",
                              dots_mod.size_candidates(w, h, max_w, max_h), "width")
         if dots_mod.height_for_width(s.width, w, h) > max_h or s.width > max_w:
             dw, dh = s.width, dots_mod.height_for_width(s.width, w, h)
@@ -414,14 +445,18 @@ def convert_still(rgba: np.ndarray, settings: StillSettings | None = None) -> St
             raise StillError(str(e), e.candidates, "grid") from e
     else:
         if s.width > w:
-            raise StillError(f"横のマス数（{s.width}）が、{what}の幅（{w}px）より多くなっています。",
+            raise StillError(f"横のマス数（{s.width}）が、{what}の幅（{w}px）より多くなっています。{hint}",
                              dots_mod.size_candidates(w, h, max_w, max_h), "width")
         dots = dots_mod.width_dots(rgb, s.width)
     aspect_info = None
     if box is not None:
         # マスの境目を入力の画像の座標に戻す（JSON の dots.area が元の画像の画素で出るように）
-        dots = dots_mod.Dots(dots.rgb, dots.method, dots.xs + box[0], dots.ys + box[1], dots.dot_size, dots.trimmed)
-        aspect_info = aspect_mod.describe(s.aspect, s.anchor, "input", (0, 0, in_w, in_h), box, dots.size)
+        dots = dots_mod.Dots(dots.rgb, dots.method, dots.xs + (box[0] + cx), dots.ys + (box[1] + cy), dots.dot_size,
+                             dots.trimmed)
+        shifted = True
+        box = (box[0] + cx, box[1] + cy, box[2] + cx, box[3] + cy)
+        aspect_info = aspect_mod.describe(s.aspect, s.anchor, "input", (cx, cy, cx + crop_w, cy + crop_h), box,
+                                          dots.size)
     elif s.aspect is not None:
         # マス目を探したとき: 見つけたマス目のまま、マス単位で切る（格子をずらさない）
         nx, ny = dots.size
@@ -431,6 +466,9 @@ def convert_still(rgba: np.ndarray, settings: StillSettings | None = None) -> St
         dots = dots_mod.Dots(np.ascontiguousarray(dots.rgb[r0:r1, c0:c1]), dots.method, dots.xs[c0:c1 + 1],
                              dots.ys[r0:r1 + 1], dots.dot_size, dots.trimmed)
         box = (int(dots.xs[0]), int(dots.ys[0]), int(dots.xs[-1]), int(dots.ys[-1]))
+        if crop_info is not None:   # 元の画像の座標で書く（マスの境目は、色の塊をまとめた後に戻す）
+            area = (area[0] + cx, area[1] + cy, area[2] + cx, area[3] + cy)
+            box = (box[0] + cx, box[1] + cy, box[2] + cx, box[3] + cy)
         aspect_info = aspect_mod.describe(s.aspect, s.anchor, "cells", area, box, dots.size, cells, (nx, ny))
     dw, dh = dots.size
     if dw > max_w or dh > max_h:
@@ -441,6 +479,9 @@ def convert_still(rgba: np.ndarray, settings: StillSettings | None = None) -> St
                          dots_mod.size_candidates(aw, ah, max_w, max_h), "size")
     if s.find_grid and smoothing:   # マス目を探したうえで、マスの中で色の塊をまとめる
         dots, photo = photo_mod.smooth_grid_dots(rgb, dots, s.smooth)
+    if crop_info is not None and not shifted:
+        # マスの境目を元の画像の座標に戻す（JSON の dots.area が元の画像の画素で出るように）
+        dots = dots_mod.Dots(dots.rgb, dots.method, dots.xs + cx, dots.ys + cy, dots.dot_size, dots.trimmed)
     if photo is None and s.orient:   # 向きだけを直したとき（色の塊はまとめない）
         photo = photo_mod.PhotoWork(None, False, "off")
     if s.canvas is not None:
@@ -525,7 +566,7 @@ def convert_still(rgba: np.ndarray, settings: StillSettings | None = None) -> St
             counts = counts.copy()
             counts[fill] += cw * ch - dw * dh
     return StillResult(index, palette, counts, dots, red, s, (in_w, in_h), offset, warnings, tidied, similar, lone,
-                       outline, photo, dither=dither, aspect=aspect_info, fill=darkest_index)
+                       outline, photo, dither=dither, aspect=aspect_info, crop=crop_info, fill=darkest_index)
 
 
 # ---- ファイルの形 ----
@@ -590,6 +631,7 @@ def result_info(res: StillResult, source: str = "") -> dict:
         "width": w, "height": h,
         "picture": {"width": res.dots.size[0], "height": res.dots.size[1]},
         "pixel_aspect": "1:1",
+        **({} if res.crop is None else {"crop": res.crop}),
         "dots": res.dots.describe(),
         **({} if res.aspect is None else {"aspect": res.aspect}),
         **({} if res.photo is None else {"photo": res.photo.describe(res.orientation if s.orient else None)}),
@@ -727,6 +769,8 @@ def still_for_web(data: bytes, name: str = "", settings_json: str = "{}") -> str
         extra["photo"] = info["photo"]
     if out["result"].aspect is not None:
         extra["aspect"] = info["aspect"]
+    if out["result"].crop is not None:
+        extra["crop"] = info["crop"]
     return json.dumps({"ok": True, "png_base64": base64.b64encode(out["png"]).decode("ascii"), "json_text": out["json"],
                        "width": info["width"], "height": info["height"], "palette": info["palette"],
                        "dots": info["dots"], "colors": info["colors"], "canvas": info["canvas"],
@@ -746,6 +790,28 @@ def palette_read_for_web(data: bytes, name: str) -> str:
     except Exception as e:
         return json.dumps({"ok": False, "error": friendly_error(e), "detail": error_detail(e)}, ensure_ascii=False)
     return json.dumps({"ok": True, "colors": [f"#{r:02x}{g:02x}{b:02x}" for r, g, b in cols.tolist()]}, ensure_ascii=False)
+
+
+def image_size_for_web(data: bytes) -> str:
+    """画面の「切り抜く範囲」で使う、画像の大きさ（画素）。写真の向きを直さないとき（raw）と直したとき（oriented）。
+
+    切り抜く数は Python が読む画像の画素なので、画面は表示の大きさではなくこの数で四角を描く（縮小して表示していても）。
+    """
+    try:
+        if photo_mod.is_heif(data):
+            raise StillError(HEIF_MESSAGE, kind="format")
+        with Image.open(io.BytesIO(bytes(data))) as img:
+            w, h = img.size
+            try:
+                orientation = int(img.getexif().get(0x0112, 1) or 1)
+            except Exception:   # 壊れた EXIF は向きの情報が無いものとして扱う（decode_photo と同じ）
+                orientation = 1
+        if orientation not in range(1, 9):
+            orientation = 1
+        ow, oh = (h, w) if orientation in (5, 6, 7, 8) else (w, h)   # 5〜8 は 90 度回す向き
+    except Exception as e:
+        return json.dumps({"ok": False, "error": friendly_error(e)}, ensure_ascii=False)
+    return json.dumps({"ok": True, "raw": [w, h], "oriented": [ow, oh], "orientation": orientation}, ensure_ascii=False)
 
 
 def palette_save_for_web(colors_json: str, name: str) -> str:
