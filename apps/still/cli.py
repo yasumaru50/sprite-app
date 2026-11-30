@@ -9,6 +9,8 @@
     python -m apps.still 写真.jpg --mode photo --width 640 --colors 16 --4bit --dither 2x2   # 空などに 2×2 の網目
     python -m apps.still 写真.jpg --mode photo --aspect 16:9 --anchor 50,20  # 16:9（320×180）に切り抜く（上寄り）
     python -m apps.still 写真.jpg --mode photo --crop 800,300,1200,900       # 写真の一部（X,Y,幅,高さ）だけを横 320 マスに
+    python -m apps.still 写真.jpg --mode photo --crop 800,300,1200,900 --clear-corners --clear 5,40 --clear-color 3 --out out/still/灯籠
+                                                                             # 周りを透明にした PNG（小物・素材用）
     python -m apps.still 部屋.png --save-palette out/still/部屋.gpl           # 使った色を保存（PNG の番号の順）
     python -m apps.still 廊下.png --palette out/still/部屋.gpl                # その色だけで描く（番号がそろう）
 
@@ -33,6 +35,7 @@ from pathlib import Path
 from retrocore.sprite.palette import WRITE_FORMATS, PaletteError, load_palette
 from retrocore.still import animate as animate_mod
 from retrocore.still import aspect as aspect_mod
+from retrocore.still import clear as clear_mod
 from retrocore.still import convert as convert_mod
 from retrocore.still import crop as crop_mod
 from retrocore.still import guide
@@ -97,6 +100,15 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument("--outline", dest="outline", action="store_const", const=True, default=None,
                    help=guide.cli_help("outline", "暗い方の側に引く。既定は切"))
     g.add_argument("--canvas", default=None, help=guide.cli_help("canvas", "幅x高さ"))
+    g.add_argument("--clear", action="append", default=None, metavar="X,Y",
+                   help=guide.cli_help("clear", "--clear は出力のドットの位置（余白も含む。左上が 0,0）を指し、そのドットと同じ色で"
+                                       "上下左右につながった所を透明にする。何度でも書ける。工程のいちばん最後（余白の後）。"
+                                       "PNG はインデックスカラーのまま、パレットの終わりに透明の番号を足す（色の番号は変えない）。"
+                                       "絵の外・すでに透明な所は警告して飛ばす"))
+    g.add_argument("--clear-color", action="append", default=None, metavar="番号",
+                   help="パレットの番号の色のドットを全部透明にする（何度でも書ける。使われなくなった色もパレットに残す）")
+    g.add_argument("--clear-corners", action="store_true", default=None,
+                   help="4 つの角のドットを --clear で指したのと同じにする（角が同じ塊なら 1 回分）。背景が 1〜2 色の絵の周りを 1 回で透明に")
     pal = p.add_argument_group("パレット（ほかの絵と色をそろえる）")
     pal.add_argument("--palette", type=Path, default=None, metavar="FILE", help=guide.extra_help("palette", ".hex・.gpl・.png"))
     pal.add_argument("--save-palette", type=Path, action="append", default=None, metavar="FILE",
@@ -118,7 +130,9 @@ def settings_from_args(args) -> StillSettings:
         anchor=None if args.anchor is None else aspect_mod.parse_anchor(args.anchor),
         smooth=args.smooth, colors=args.colors, four_bit=args.four_bit, keep_darkest=args.keep_darkest,
         merge_similar=args.merge_similar, dither=args.dither, tidy_dots=args.tidy_dots, tidy_pattern=args.tidy_pattern,
-        outline=args.outline, canvas=None if args.canvas is None else parse_size(args.canvas, "キャンバス"))
+        outline=args.outline, canvas=None if args.canvas is None else parse_size(args.canvas, "キャンバス"),
+        clear=clear_mod.parse_clear({"points": args.clear or [], "colors": args.clear_color or [],
+                                     "corners": bool(args.clear_corners)}))
     if args.palette is not None:
         try:
             s.palette = load_palette(args.palette)
@@ -296,6 +310,11 @@ def main(argv: list[str] | None = None) -> int:
         if "pattern" in info:
             t = info["pattern"]
             print(f"  模様を整えた範囲 {t['regions']} か所、変えたドット {t['changed']}")
+        if "clear" in info:
+            c = info["clear"]
+            how = (["四隅から"] if "corners" in c else []) + [f"つながった所 {len(c.get('points', []))} か所"] * bool(c.get("points")) \
+                + [f"その色を全部 {len(c.get('colors', []))} 色"] * bool(c.get("colors"))
+            print(f"  透明にしたドット {c['cleared']}（{'・'.join(how)}。透明の番号 {c['index']}）")
         if args.palette is not None:
             print(f"  パレット {args.palette.name}（{len(info['palette'])} 色。ファイルの順のまま）の色だけで描きました")
         print(f"  → {png}\n  → {js}")
