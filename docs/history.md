@@ -344,3 +344,7 @@ PR ごとの詳しい記録（数・試したこと）は [archive/TODO-full.md]
   `project.godot`、まとめたシートの JSON から SpriteFrames を作ってスペースで動きを切り替える `hero.gd`（README の GDScript の例に切り替えを足したもの）、
   `_items.json` を読んで素材を地面の線に並べる `items.gd`。絵と JSON はコードで合成した絵を CLI で変換したもの（`tools/make_godot_sample.py`。`--check` で古くないか確かめる。
   `tests/test_godot_sample.py`）。本物の Godot ではまだ確かめていない
+- 売るための素材パックを作る道具（`tools/make_pack.py`。CLI だけ）: 設定のファイル（`pack.json`）に書いた `_items.json` の素材とシート（PNG・JSON・GIF）から、
+  無料版と完全版のフォルダ（`<slug>_free/`・`<slug>_full/`）と ZIP（中の日時を固定）を作る。中身は素材の PNG（そのまま）と Godot が読む `items.json`、
+  シートの JSON（`animations` が無ければ 1 つの動きとして足す。元の画像の情報 `source` は入れない）、Godot 4 のスクリプト（サンプルの `hero.gd`・`items.gd`）、
+  整数倍の見本（`preview_4x.png`）、利用規約（`tools/pack_templates/` のひな形の［　］を置き換えたもの。下書き）、README（日本語・英語）。`tests/test_make_pack.py`

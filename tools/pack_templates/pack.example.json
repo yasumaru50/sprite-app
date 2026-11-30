@@ -1,0 +1,11 @@
+{
+  "pack": {"name": "Tiny Item Shop", "name_ja": "小さな道具屋の小物パック", "slug": "tiny_item_shop",
+           "author": "名前", "contact": "https://example.com", "series": "Tiny Shop", "date": "2026-12-01", "version": "1.0"},
+  "items": [
+    {"json": "out/sprite/shop2_items.json", "names": ["barrel", "crate", "basket", "sack"], "free": ["barrel", "crate"]}
+  ],
+  "sheets": [
+    {"json": "out/sprite/candle_frames_16x16_4f.json", "name": "candle", "gif": "out/sprite/candle.gif", "free": true}
+  ],
+  "preview": {"scale": 4, "background": "#404040", "gap": 4}
+}

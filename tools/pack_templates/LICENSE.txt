@@ -1,0 +1,58 @@
+[Pack name] License
+Author: [name] ([contact URL])
+Version: 1.0 ([2026-12-01])
+
+1. About this license
+   By purchasing or downloading this asset pack (images, sheets, GIFs,
+   JSON and other included files, "the Assets"), you agree to this license.
+   The author keeps the copyright. Buying the pack gives you a license to
+   use the Assets; it does not transfer copyright.
+
+2. You may
+   - Use the Assets in your own projects, commercial or non-commercial,
+     as an individual or a company (games, apps, videos, streams,
+     websites, printed material, etc.)
+   - Edit the Assets for your project (recolor, crop, combine, animate)
+   - Sell and distribute projects that include the Assets
+   - Show the Assets in promotional screenshots and videos of your project
+   - Use them in any number of projects
+
+3. You may not
+   - Redistribute, resell or share the Assets themselves, edited or not
+     (asset packs, templates, other asset stores, free downloads,
+     shared folders, etc.)
+   - Sell products where the Assets are the main value
+     (merchandise or image collections using the Assets as they are)
+   - Claim the Assets as your own work
+   - Use the Assets in a logo, trademark or brand mark
+   - Sell the Assets as NFTs or in any form claiming ownership or uniqueness
+   - Use the Assets to train or fine-tune AI / machine learning models
+   - Use them in illegal, hateful or harmful content
+
+4. Teams
+   Members of a team working on one project may share the files
+   for that project only. Do not share them outside the team.
+
+5. Files inside your project
+   It is fine for the images to be packed inside your game or app.
+   Do not ship them as separate files meant to be extracted and reused.
+
+6. Credit (optional)
+   Credit is not required, but appreciated:
+   "[Series name] by [name]"
+
+7. AI disclosure
+   Drafts were generated with an AI image tool, converted to pixel art
+   with the author's own tool, and finished by hand. If a store you
+   publish on requires AI disclosure (e.g. Steam), follow its rules.
+
+8. No warranty
+   The Assets are provided "as is". The author is not liable for any
+   damage arising from their use.
+
+9. Changes
+   This license may be updated. The version you received with your
+   purchase or download applies to that copy.
+
+10. Questions
+   For uses not covered here, contact [contact].
