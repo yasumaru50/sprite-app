@@ -42,6 +42,7 @@
 | 素材ごとに別の PNG（CLI `--items`、画面の保存の欄「素材ごとに別の PNG で保存」） | `retrocore/sprite/items.py` |
 | 画面の「まとめて保存（ZIP）」（日時を固定した ZIP） | `retrocore/sprite/bundle.py` |
 | 大きさをくらべる（CLI `compare`、画面の「大きさをくらべる」） | `retrocore/sprite/compare.py` |
+| 画面の「？」の説明と CLI の `--help` の文（画面と CLI の両方にある設定。3 行＋CLI のオプション） | `retrocore/sprite/guide.py`（画面は `tools/build_sprite_web.py` の `settings_spec()` の `guide`、CLI は `guide.cli_help()`。テスト `tests/test_sprite_guide.py`） |
 | 売るための素材パック（無料版・完全版のフォルダと ZIP。CLI だけ） | `tools/make_pack.py`（利用規約のひな形と設定の見本は `tools/pack_templates/`） |
 | 手直しの読み戻し / .piskel | `retrocore/sprite/edit.py` / `piskel.py` |
 | 動き（表の形・表からフレーム・決まり・各プリセット・範囲・skipped・シート・GIF） | `retrocore/sprite/motion/`（`spec.py`・`timeline.py`・`base.py`・`breathe.py` ほか・`region.py`・`report.py`・`sheet.py`・`gif.py`） |
