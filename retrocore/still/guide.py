@@ -161,6 +161,53 @@ EXTRAS = {
 }
 
 
+# 色を入れ替えて動かす（`animate.py`。CLI の `animate`、画面の「色を入れ替えて動かす（GIF）」）。変換の項目ではない
+ANIMATE = {
+    "animate": {
+        "kind": "value", "cli": "animate",
+        "lead": "選んだ場所の色だけを一定の間隔で入れ替え、GIF アニメで保存する（ドットは動かない）",
+        "care": "新しい色は作らない。2 つの効果が同じドットを動かすときは止める（4 つまで）",
+        "suits": "夜景の窓の瞬き・波のきらめき・滝の流れ・炎の揺らめきなど、小さな動き",
+    },
+    "blink": {
+        "kind": "select", "cli": "--effect \"点滅 5,1 …\"",
+        "lead": "場所の中の「並びの最初の色」のドットだけが、並びの色を順に見せる",
+        "care": "ほかの色のドットは変わらない。長さ 6,1 なら「6 回点いて 1 回消える」",
+        "suits": "夜景の窓の明かり・波のきらめき・星の瞬き",
+    },
+    "cycle": {
+        "kind": "select", "cli": "--effect \"回す 8,9,10,11 …\"",
+        "lead": "場所の中の並びの色のドットが全部、1 回ごとに並びの次の色に入れ替わる",
+        "care": "1 色で平らな所は回しても流れない（先に何段かの色を描いておく）",
+        "suits": "滝・炎・川（暗い色から明るい色まで何段かある所）",
+    },
+    "stagger": {
+        "kind": "check", "cli": "ずらす（stagger）・種（seed）",
+        "lead": "つながった同じ色の塊ごとに始まりをずらし、窓が 1 つずつばらばらに瞬く",
+        "care": "ずれ方は塊の位置と種で決まる（毎回同じ。種を変えると並びが変わる）",
+        "suits": "夜景の窓・波のきらめき（点滅のときだけ）",
+    },
+    "rects": {
+        "kind": "value", "cli": "四角（rect） X,Y,幅,高さ",
+        "lead": "動かす場所を四角（X,Y,幅,高さ。ドットの単位）で選ぶ。画面は絵の上をドラッグ",
+        "care": "四角を描かなければ絵の全体。場所の外の同じ色は動かない",
+        "suits": "窓のある建物だけ・滝の流れる所だけを動かしたいとき",
+    },
+    "colors": {
+        "kind": "value", "cli": "色（colors） 5,1",
+        "lead": "パレットの色の四角をクリックした順に、色の並びになる（2 つ以上）",
+        "care": "点滅は最初の色のドットが動く。回すは並びのどの色のドットも動く",
+        "suits": "点滅＝明かりの色と壁の色。回す＝暗い色から明るい色への段",
+    },
+    "timing": {
+        "kind": "value", "cli": "時間（ms）・長さ（len）",
+        "lead": "時間は 1 回の入れ替えのミリ秒（10 単位）。長さは色ごとに何回分見せるか",
+        "care": "全部の効果が 1 周してそろうまでが GIF の長さ。240 コマを超えると作らない",
+        "suits": "瞬き＝150・長さ 6,1。流れ＝100 前後で全部 1",
+    },
+}
+
+
 def lines(entry: dict, lead_label: str) -> list[list[str]]:
     """3 行（[見出し, 文] の組）。"""
     return [[lead_label, entry["lead"]], [LINE_LABELS["care"], entry["care"]], [LINE_LABELS["suits"], entry["suits"]]]
@@ -171,7 +218,8 @@ def spec() -> dict:
     return {"modes": {k: {"lines": lines(v, LEAD_LABELS["select"])} for k, v in MODES.items()},
             "mode_order": list(MODES),   # 埋め込む JSON はキーを並べ替えるので、並びは別に持つ
             "items": {k: {"lines": lines(v, LEAD_LABELS[v["kind"]]), "cli": v["cli"]} for k, v in ITEMS.items()},
-            "extras": {k: {"lines": lines(v, LEAD_LABELS[v["kind"]]), "cli": v["cli"]} for k, v in EXTRAS.items()}}
+            "extras": {k: {"lines": lines(v, LEAD_LABELS[v["kind"]]), "cli": v["cli"]} for k, v in EXTRAS.items()},
+            "animate": {k: {"lines": lines(v, LEAD_LABELS[v["kind"]]), "cli": v["cli"]} for k, v in ANIMATE.items()}}
 
 
 def cli_help(item: str, note: str = "") -> str:
@@ -183,6 +231,12 @@ def cli_help(item: str, note: str = "") -> str:
 def extra_help(item: str, note: str = "") -> str:
     """CLI の --help の説明（項目でないもの。`EXTRAS`）。"""
     text = EXTRAS[item]["lead"]
+    return (f"{text}。{note}" if note else text).replace("%", "%%")
+
+
+def animate_help(item: str, note: str = "") -> str:
+    """CLI の animate の --help の説明（`ANIMATE`）。"""
+    text = ANIMATE[item]["lead"]
     return (f"{text}。{note}" if note else text).replace("%", "%%")
 
 
