@@ -8,6 +8,7 @@
     python -m apps.still 写真.jpg --mode photo --smooth strong --outline     # 写真の下書き（横 320）。輪郭の線も引く
     python -m apps.still 写真.jpg --mode photo --width 640 --colors 16 --4bit --dither 2x2   # 空などに 2×2 の網目
     python -m apps.still 写真.jpg --mode photo --aspect 16:9 --anchor 50,20  # 16:9（320×180）に切り抜く（上寄り）
+    python -m apps.still 写真.jpg --mode photo --crop 800,300,1200,900       # 写真の一部（X,Y,幅,高さ）だけを横 320 マスに
     python -m apps.still 部屋.png --save-palette out/still/部屋.gpl           # 使った色を保存（PNG の番号の順）
     python -m apps.still 廊下.png --palette out/still/部屋.gpl                # その色だけで描く（番号がそろう）
 
@@ -26,6 +27,7 @@ from pathlib import Path
 from retrocore.sprite.palette import WRITE_FORMATS, PaletteError, load_palette
 from retrocore.still import aspect as aspect_mod
 from retrocore.still import convert as convert_mod
+from retrocore.still import crop as crop_mod
 from retrocore.still import guide
 from retrocore.still.convert import (DEFAULT_MODE, DITHER_CHOICES, MODES, SMOOTH_CHOICES, StillError, StillSettings,
                                      parse_size)
@@ -40,13 +42,17 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--mode", choices=list(MODES), default=DEFAULT_MODE,
                    help="初めの設定（項目の値の組み合わせ）。下の項目で 1 つずつ変えられる。pc98（既定）: " + guide.mode_help("pc98")
                    + "。modern: " + guide.mode_help("modern") + "。photo: " + guide.mode_help("photo"))
-    # ここから下は工程の順（向き → マス目 → 色の塊 → 減色 → 似た色 → ディザ → 孤立したドット → 模様 → 輪郭 → 余白）。
+    # ここから下は工程の順（向き → 切り抜き → マス目 → 色の塊 → 減色 → 似た色 → ディザ → 孤立したドット → 模様 → 輪郭 → 余白）。
     # どれも初めの設定（--mode）の値を 1 つずつ変える
     g = p.add_argument_group("項目（初めの設定の値を 1 つずつ変える。工程の順）")
     g.add_argument("--orient", dest="orient", action="store_const", const=True, default=None,
                    help=guide.cli_help("orient", "写真の下書きでは既定で入"))
     g.add_argument("--no-orient", dest="orient", action="store_const", const=False,
                    help="写真の向き（EXIF）を直さない")
+    g.add_argument("--crop", default=None, metavar="X,Y,幅,高さ",
+                   help=guide.cli_help("crop", "数は元の画像の画素（--orient のときは向きを直した後の座標）の整数。"
+                                       "マス目を探す・縮める・--aspect の前に切り抜き、--width は切り抜いた部分に効く。"
+                                       "はみ出す四角はエラー。切り抜く幅は仕上がりの横のマス数の 3 倍以上が目安"))
     g.add_argument("--grid", dest="find_grid", action="store_const", const=True, default=None,
                    help="ドットのマス目を自動で見つける（98・今風の既定。写真の下書きで使うとき。--width とは一緒に使えない）")
     g.add_argument("--width", type=int, default=None,
@@ -98,7 +104,8 @@ def settings_from_args(args) -> StillSettings:
     if args.find_grid and args.width is not None:
         raise ValueError(f"--grid（マス目を探す）と --width {args.width}（横のマス数で分ける）は一緒に使えません")
     s = StillSettings.from_mode(
-        args.mode, orient=args.orient, find_grid=args.find_grid, width=args.width,
+        args.mode, orient=args.orient, crop=None if args.crop is None else crop_mod.parse_crop(args.crop),
+        find_grid=args.find_grid, width=args.width,
         max_size=None if args.max_size is None else parse_size(args.max_size, "大きさの上限"),
         aspect=None if args.aspect is None else aspect_mod.parse_aspect(args.aspect),
         anchor=None if args.anchor is None else aspect_mod.parse_anchor(args.anchor),
@@ -166,6 +173,10 @@ def main(argv: list[str] | None = None) -> int:
             how = f"{name}（まとめの強さ {info['photo']['smooth']['level']}）、" + how
         print(f"{args.input.name}: {how} → {info['picture']['width']}×{info['picture']['height']} ドット、"
               f"{info['colors']['used']} 色" + (f"、キャンバス {info['width']}×{info['height']}" if info["canvas"] else ""))
+        if "crop" in info:
+            r = info["crop"]["rect"]
+            print(f"  四角く切り抜き（X {r[0]}・Y {r[1]}・幅 {r[2]}・高さ {r[3]}。元の画像は {info['input']['width']}×"
+                  f"{info['input']['height']}px）")
         if "aspect" in info:
             a, c = info["aspect"], info["aspect"]["cut"]
             where = "入力の段階" if a["stage"] == "input" else "マス単位"
