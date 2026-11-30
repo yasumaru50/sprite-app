@@ -70,6 +70,7 @@ from retrocore.sprite import edit as edit_mod
 from retrocore.sprite import canvas as canvas_mod
 from retrocore.sprite import fx as fx_mod
 from retrocore.sprite import compare as compare_mod
+from retrocore.sprite import guide
 
 IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif", ".tif", ".tiff"}
 DEFAULT_OUT = Path("out") / "sprite"
@@ -492,8 +493,8 @@ def build_parser() -> argparse.ArgumentParser:
                          "背景と同じ色の白い服なども消えるので注意")
     grid = p.add_argument_group("グリッド検出（--input-type pixel のとき）")
     grid.add_argument("--dot-size", type=_dot_size, metavar="W[xH]",
-                      help="ドットの大きさ（画素。例: 20 または 20x21、小数可）。省略時は自動で推定する。"
-                           "指定すると「グリッドが見つからない」の判定をせずに変換する")
+                      help=guide.cli_help("dot_size", "画素。20 または 20x21 のように縦横別にも書ける。"
+                                          "指定すると「グリッドが見つからない」の判定をせずに変換する"))
     grid.add_argument("--dot-shape", choices=list(DOT_SHAPES), default=None,
                       help=f"ドットの形。square = 正方形とみなし、縦横の情報を合わせて 1 つの大きさを推定する（既定）、"
                            "separate = 縦横の大きさを別々に推定する（横長・縦長のドットの画像向け）")
@@ -521,7 +522,7 @@ def build_parser() -> argparse.ArgumentParser:
                       help="似た色をまとめて色数を減らす（既定で有効。--no-simplify で無効）。"
                            "ディザは使わず、透明な部分はそのまま残す")
     simp.add_argument("--colors", type=_colors, default=None, metavar="N",
-                      help=f"残す色の数の上限（1〜{MAX_COLORS}、既定 {DEFAULT_COLORS}）。透明は数えない")
+                      help=guide.cli_help("colors"))
     simp.add_argument("--merge-distance", type=_merge_distance, default=None, metavar="D",
                       help="この距離（OKLab。色み a・b は 1.5 倍で測る。0.02 でほぼ同じ、0.05 で並べると分かる、"
                            "0.1 ではっきり違う）より近い色は、色数の上限に関係なく必ず 1 色にまとめる"
@@ -535,16 +536,16 @@ def build_parser() -> argparse.ArgumentParser:
                            "0 で以前の動き")
     clean = p.add_argument_group("クリーンアップ（単純化の後に、余計なドットをまわりの色に置き換える。新しい色は作らない）")
     clean.add_argument("--cleanup", choices=list(CLEANUP_LEVELS), default=None,
-                       help="強さ。" + "、".join(f"{k} = {v}" for k, v in CLEANUP_LEVELS.items())
-                            + f"。既定 {DEFAULT_CLEANUP}")
+                       help=guide.cli_help("cleanup", "、".join(f"{k} = {v}" for k, v in CLEANUP_LEVELS.items())
+                                           + f"。既定 {DEFAULT_CLEANUP}"))
     clean.add_argument("--no-cleanup", action="store_true", help="クリーンアップしない（--cleanup off と同じ）")
     ol = p.add_argument_group("縁取り（クリーンアップの後に、キャラクターの外側の輪郭（シルエットの縁）を整える）")
     ol.add_argument("--outline", choices=list(outline_mod.MODES), default=None,
-                    help="動き方。auto = シルエットの縁にすでに暗い輪郭があれば切れ目（1〜2 ドット）だけを輪郭の色で埋め、"
+                    help=guide.cli_help("outline", "auto = シルエットの縁にすでに暗い輪郭があれば切れ目（1〜2 ドット）だけを輪郭の色で埋め、"
                          "無ければ add と同じ、add = 外側（透明の部分）に 1 ドットの輪郭を付ける、"
                          "thin = auto に加えて、2 ドットの太さの外側の輪郭を 1 ドットにする（輪郭が無ければ、"
                          "暗くない縁の外側にだけ付ける。--outline-shape とは別）、off = しない。"
-                         f"既定 {outline_mod.DEFAULT_MODE}")
+                         f"既定 {outline_mod.DEFAULT_MODE}"))
     ol.add_argument("--no-outline", action="store_true", help="縁取りしない（--outline off と同じ）")
     ol.add_argument("--outline-color", type=_outline_color, default=None, metavar="darken|single|COLOR",
                     help="外側に付ける輪郭の色。darken = すぐ内側の色を暗くした色（色みを少し残す。場所ごとに変わる）、"
@@ -561,26 +562,26 @@ def build_parser() -> argparse.ArgumentParser:
                          "（既定で有効。--no-outline-pad では大きさを変えず、はみ出す分は付けない）")
     pal = p.add_argument_group("パレット（複数のキャラクターの色をそろえる）")
     pal.add_argument("--palette", type=Path, metavar="FILE",
-                     help="このパレットの色だけで出力する（" + " / ".join(palette_mod.READ_FORMATS)
-                          + "。.png は画像に含まれる色を読む）。単純化の直後にパレットの最も近い色にし（OKLab、ディザなし、"
-                          "透明はそのまま）、縁取りの色もパレットから選ぶ。別の色だった部品がパレットの同じ色になったら警告する")
+                     help=guide.cli_help("palette", "読める形は " + " / ".join(palette_mod.READ_FORMATS)
+                                         + "。単純化の直後にパレットの最も近い色にし（OKLab、ディザなし、"
+                                         "透明はそのまま）、縁取りの色もパレットから選ぶ"))
     pal.add_argument("--save-palette", type=Path, action="append", metavar="FILE",
                      help="最終結果で使った色（透明は含めない）をパレットファイルに保存する（拡張子で "
                           + " / ".join(palette_mod.WRITE_FORMATS) + " を決める。何度でも指定できる）。"
                           "入力が複数のときは <名前>_<入力の名前>.<拡張子> に保存する")
     cv = p.add_argument_group("キャンバスを倍数にそろえる（保存の直前に透明な余白を足すだけ。絵は拡大・縮小しない）")
     cv.add_argument("--canvas-multiple", type=_canvas_multiple, default=None, metavar="N",
-                    help="1 枚の絵（<出力名>.png。JSON <出力名>.json も書く）と、シート（動き・コマ・まとめたシート・しゃべり。"
+                    help=guide.cli_help("canvas", "1 枚の絵（<出力名>.png。JSON <出力名>.json も書く）と、シート（動き・コマ・まとめたシート・しゃべり。"
                          "コマのシートは 1 コマの大きさ）の幅と高さを N の倍数にする（1〜256。8・16・32 など。0 か指定なしでそろえない）。"
-                         "JSON の pivot・ground_y を余白の分ずらし、canvas に足した余白を書く。エフェクトのシートは大きさを変えず position をずらす")
+                         "JSON の pivot・ground_y を余白の分ずらし、canvas に足した余白を書く。エフェクトのシートは大きさを変えず position をずらす"))
     cv.add_argument("--canvas-align", choices=list(canvas_mod.ALIGNS), default=None,
                     help="余白の足し方。" + "、".join(f"{k} = {v}" for k, v in canvas_mod.ALIGNS.items())
                          + f"（既定 {canvas_mod.DEFAULT_ALIGN}）。余りが奇数なら右（center では下も）に 1 ドット多く足す")
     mo = p.add_argument_group("動き（変換の結果を材料にして、アニメーションのスプライトシートも書く。変換の結果は変わらない）")
     mo.add_argument("--motion", choices=list(motion_mod.MOTIONS), default=None,
-                    help="付ける動き。" + "、".join(f"{k} = {v}" for k, v in motion_mod.MOTIONS.items())
+                    help=guide.cli_help("motion", "、".join(f"{k} = {v}" for k, v in motion_mod.MOTIONS.items())
                          + "。横に並べたシート <出力名>_<動き>_sheet.png（透明、拡大なし）と、フレームの大きさ・枚数・"
-                           "表示時間を書いた <出力名>_<動き>_sheet.json を保存する。うまく作れない形なら付けずに警告する")
+                           "表示時間を書いた <出力名>_<動き>_sheet.json を保存する"))
     mo.add_argument("--motion-frames", type=_motion_frames, default=None, metavar="N",
                     help=f"フレーム数（2〜{breathe_mod.MAX_FRAMES}。既定は呼吸 {breathe_mod.DEFAULT_FRAMES}、"
                          f"横揺れ {sway_mod.DEFAULT_FRAMES}、浮遊 {float_mod.DEFAULT_FRAMES}"
@@ -636,13 +637,14 @@ def build_parser() -> argparse.ArgumentParser:
                          "（--breathe-split と同じ数え方）、35.0%% のような割合ならキャラの高さに対する下からの割合。"
                          "その近くで伸ばせなければ付けずに警告し、近くで伸ばせる高さを表示する")
     mo.add_argument("--keep-small-parts", action="store_const", const=True, default=None,
-                    help="縮める・伸ばすときに、目・頬などの小さな部品（同じ色の塊で縦 3 ドット以下・面積 24 ドット以下）の"
-                         "長さを変えない（継ぎ目を通さず、形のまま動かす）。--motion breathe / nod / stretch で使える。"
-                         "表では範囲の \"keep_small_parts\": true")
+                    help=guide.cli_help("keep_small_parts",
+                                        f"小さな部品は同じ色の塊で縦 {breathe_mod.SMALL_PART_HEIGHT} ドット以下・"
+                                        f"面積 {breathe_mod.SMALL_PART_AREA} ドット以下（継ぎ目を通さず、形のまま動かす）。"
+                                        "--motion breathe / nod / stretch で使える。表では範囲の \"keep_small_parts\": true"))
     mo.add_argument("--motion-spec", type=Path, default=None, metavar="FILE",
-                    help="動きの表（sprite-motion の JSON。行 = フレーム、列 = 動かし方）で動きを作る。--motion とは一緒に使えない"
-                         "（--motion-frames などの設定も表に書く）。シートは <出力名>_<表の name>_sheet.png / .json。"
-                         "作れない行が 1 つでもあればシートは書かず、全部の行の問題を警告する（行の番号は 1 から）")
+                    help=guide.cli_help("motion_spec", "sprite-motion の JSON。--motion とは一緒に使えない"
+                                        "（--motion-frames などの設定も表に書く）。シートは <出力名>_<表の name>_sheet.png / .json。"
+                                        "作れない行が 1 つでもあればシートは書かず、全部の行の問題を警告する（行の番号は 1 から）"))
     mo.add_argument("--write-motion-spec", type=Path, default=None, metavar="FILE",
                     help="使った動きの表を書き出す（--motion ならプリセットが埋めた表。--motion-spec なら読んだ表）。"
                          "作れたときは、範囲ごとに実際に使った高さと線を \"used\" に書く。--motion-spec で読み直せる。"
@@ -674,67 +676,66 @@ def build_parser() -> argparse.ArgumentParser:
         "重ね（--fx。！・汗・ハート・Zzz・？・怒りマーク・キラキラなど 14 種の漫画的エフェクトを、キャラのシートとは別の小さなシートにして重ねる。"
         "--motion・--motion-spec・--frames と一緒に使う）")
     fx.add_argument("--fx", choices=fx_mod.effect_names(), default=None,
-                    help="重ねるエフェクト（1 つ）。" + "、".join(f"{e['name']} = {e['label']}（{e['anchor_label']}・"
+                    help=guide.cli_help("fx", "1 つだけ。" + "、".join(f"{e['name']} = {e['label']}（{e['anchor_label']}・"
                                                          f"{'くり返し' if e['loop'] else '1 回'}）" for e in fx_mod.fx_spec()["effects"])
                          + "。キャラのシートは今までと同じで、エフェクトのシート <キャラのシートの名前>_fx_<名前>.png / .json を書く"
                          "（--frames はさらに _<幅>x<高さ>_<N>f。--mirror なら左右反転のキャラ用も）。"
                          "JSON の position は、キャラのコマの左上から見たエフェクトのコマの左上（ドット）。"
                          "--gif なら重ねた見た目の GIF <…>_fx_<名前>.gif、--frames --piskel ならレイヤー「キャラ」「エフェクト」に分けた "
-                         "<…>_fx_<名前>.piskel も書く")
+                         "<…>_fx_<名前>.piskel も書く"))
     fx.add_argument("--fx-offset", type=_fx_offset, default=None, metavar="X,Y",
-                    help="自動で決めた置く場所（頭の上・頭の横・顔・顔の上半分・体のまわり）からずらす量（ドット。右と下が +）。− で始まるときは "
-                         "--fx-offset=-1,2 のように = でつなぐ。左右反転のシートでは左右も反転する")
+                    help=guide.cli_help("fx_offset", "自動の場所は頭の上・頭の横・顔・顔の上半分・体のまわり。− で始まるときは "
+                                        "--fx-offset=-1,2 のように = でつなぐ。左右反転のシートでは左右も反転する"))
     fx.add_argument("--fx-end", choices=list(fx_mod.ENDS), default=None,
-                    help="1 回で終わるエフェクト（" + "・".join(e["name"] for e in fx_mod.fx_spec()["effects"] if not e["loop"]) + "）の終わり方。"
-                         + "、".join(f"{k} = {v}" for k, v in fx_mod.ENDS.items()) + f"（既定 {fx_mod.DEFAULT_END}）")
+                    help=guide.cli_help("fx_end", "1 回で終わるエフェクトは " + "・".join(e["name"] for e in fx_mod.fx_spec()["effects"] if not e["loop"]) + "。"
+                                        + "、".join(f"{k} = {v}" for k, v in fx_mod.ENDS.items()) + f"（既定 {fx_mod.DEFAULT_END}）"))
     fr = p.add_argument_group(
         "コマを切り分けてそろえる（--frames。何コマも横に並んだ 1 枚の絵（AI が描いた歩き・走りなど）を、"
         "同じグリッド・同じパレット・同じ大きさ・同じ足元にそろえて 1 枚のシートにする）")
     fr.add_argument("--frames", action="store_const", const=True, default=None,
-                    help="背景を除いたあと、透明な列のすき間でコマに分け（縦にも何段も並んだ絵は、先に背景だけの行で段に分け、"
+                    help=guide.cli_help("frames", "背景を除いたあと、透明な列のすき間でコマに分け（縦にも何段も並んだ絵は、先に背景だけの行で段に分け、"
                          "段ごとに列で分ける。コマは左から右、上の段から下の段の順）、全部のコマを 1 つのキャラとして変換する"
                          "（ドットの大きさは絵全体で 1 つ。線の位置はコマごとに合わせるか全部のコマで共通（--frame-grid）。"
                          "パレットは全部のコマで共通）。"
                          "<出力名>.png にそろえたコマを元の順に並べた絵、<出力名>_<名前>_<幅>x<高さ>_<N>f.png / .json にシートを書く"
                          "（幅・高さは 1 コマの大きさ、N はコマの数。エディタで読み込むときに入れる数）。"
-                         "ドット絵風の入力（--input-type pixel）だけ。--motion とは一緒に使えない")
+                         "ドット絵風の入力（--input-type pixel）だけ。--motion とは一緒に使えない"))
     fr.add_argument("--join", action="store_const", const=True, default=None,
-                    help="入力のファイル（何枚でも。フォルダなら中の画像を名前の順に）を、書いた順につなげて 1 つの動きにする"
-                         "（長い動きを AI に何枚かに分けて描かせたとき）。1 枚の中のコマは 1 つでも何コマでもよい。"
-                         "グリッドはファイルごとに見つけ、パレットは全部のファイルで 1 つ、大きさと足元は全部のコマでそろえる。"
-                         "出力名は 1 つ目のファイルの名前（-o で変えられる）。--join が無いときは、今までどおり 1 枚ずつ別々に変換する")
+                    help=guide.cli_help("join", "入力のファイルは何枚でも（フォルダなら中の画像を名前の順に）。書いた順につなげる。"
+                                        "グリッドはファイルごとに見つけ、パレットは全部のファイルで 1 つ、大きさと足元は全部のコマでそろえる。"
+                         "出力名は 1 つ目のファイルの名前（-o で変えられる）。--join が無いときは、今までどおり 1 枚ずつ別々に変換する"))
     fr.add_argument("--join-match-height", action="store_const", const=True, default=None,
-                    help="--join で、キャラの高さ（ファイルの中でいちばん高いコマ）をいちばん小さいファイルに合わせる"
-                         f"（違いが {round(join_mod.HEIGHT_MAX_RATIO * 100)}%% までのとき。ドット絵に戻すときの格子の大きさを"
-                         "ファイルごとに少し変える。完成したドット絵の拡大・縮小はしない）。既定は合わせず、高さの違いを警告するだけ"
-                         "（しゃがみ・ジャンプのコマだけのファイルが混ざっても、ほかのファイルを小さくしないため）")
+                    help=guide.cli_help("join_match_height", "--join で使う。キャラの高さはファイルの中でいちばん高いコマ。"
+                                        f"違いが {round(join_mod.HEIGHT_MAX_RATIO * 100)}% までのとき、ドット絵に戻すときの格子の大きさを"
+                                        "ファイルごとに少し変える（完成したドット絵の拡大・縮小はしない）。既定は合わせず、高さの違いを警告するだけ"
+                                        "（しゃがみ・ジャンプのコマだけのファイルが混ざっても、ほかのファイルを小さくしないため）"))
     fr.add_argument("--frame-count", type=_frame_count, default=None, metavar="N",
-                    help="コマの数。見つかった数が違えば作らずに警告し、理由を <出力名>_<名前>_skipped.json に書く。"
-                         "段に分けた数と合うときは段に分け、合わなければ段に分けない（列のすき間だけで数える。今までどおり）")
+                    help=guide.cli_help("frame_count", "見つかった数が違えば作らずに警告し、理由を <出力名>_<名前>_skipped.json に書く。"
+                                        "段に分けた数と合うときは段に分け、合わなければ段に分けない（列のすき間だけで数える。今までどおり）"))
     fr.add_argument("--align", choices=list(frames_mod.ALIGNS), default=None,
-                    help="横のそろえ方。" + "、".join(f"{k} = {v}" for k, v in frames_mod.ALIGNS.items()))
+                    help=guide.cli_help("align", "、".join(f"{k} = {v}" for k, v in frames_mod.ALIGNS.items())))
     fr.add_argument("--align-y", choices=list(frames_mod.ALIGNS_Y), default=None,
-                    help="縦のそろえ方。" + "、".join(f"{k} = {v}" for k, v in frames_mod.ALIGNS_Y.items()))
+                    help=guide.cli_help("align_y", "、".join(f"{k} = {v}" for k, v in frames_mod.ALIGNS_Y.items())))
     fr.add_argument("--frame-grid", choices=list(frames_mod.GRID_MODES), default=None,
                     help="グリッドの線の並び。" + "、".join(f"{k} = {v}" for k, v in frames_mod.GRID_MODES.items()))
     fr.add_argument("--frame-order", type=_frame_order, default=None, metavar="1,2,3,2",
-                    help="シートに並べるコマの順番（元の絵の左から 1, 2, …。縦にも並んだ絵は、上の段の左から右、次の段の左から右の順。同じコマを何度使ってもよい）。既定は 1, 2, …。"
-                         "番号の後に r を付けると、そのコマを左右に裏返して使う（1,2,3,2r。回る動きなど。そろえた基準を軸に裏返すので"
-                         "キャラは横にずれない。左右で違う物は反対側に移る）")
+                    help=guide.cli_help("frame_order", "縦にも並んだ絵は、上の段の左から右、次の段の左から右の順。同じコマを何度使ってもよい。"
+                                        "番号の後に r を付けると、そのコマを左右に裏返して使う（1,2,3,2r。回る動きなど。そろえた基準を軸に裏返すので"
+                                        "キャラは横にずれない。左右で違う物は反対側に移る）"))
     fr.add_argument("--frame-duration", type=_durations, default=None, metavar="MS[,MS...]",
-                    help=f"各フレームの表示時間（ミリ秒。既定 {frames_mod.DEFAULT_DURATION}。走りは 100 前後が目安）。"
-                         "フレームごとに 150,100,150,100 のようにも書ける（数は --frame-order の数と同じにする）")
+                    help=guide.cli_help("frame_duration", "歩きは 150、走りは 100 くらいが目安。"
+                                        "フレームごとに書くときは、数を --frame-order の数と同じにする"))
     fr.add_argument("--frame-name", type=_frame_name, default=None, metavar="NAME",
                     help=f"シート・GIF のファイル名と JSON の motion に使う名前（既定 {frames_mod.DEFAULT_NAME}。walk・run など）")
     fr.add_argument("--frame-root-y", type=_int_list, default=None, metavar="DY,DY,...",
-                    help="フレームごとに体全体を上下にずらす（ドット。− が上。動きの表の root_y と同じ）。数は並べるフレームの数と同じ。"
-                         "走りを跳ねて見せるときなど。− で始まるときは --frame-root-y=-1,0,-1,0 のように = でつなぐ。"
-                         "はみ出す分は上下に透明の行を足し、JSON の padding と offset_y に書く")
+                    help=guide.cli_help("frame_root_y", "動きの表の root_y と同じ。数は並べるフレームの数と同じ。"
+                                        "走りを跳ねて見せるときなど。− で始まるときは --frame-root-y=-1,0,-1,0 のように = でつなぐ。"
+                                        "はみ出す分は上下に透明の行を足し、JSON の padding と offset_y に書く"))
     fr.add_argument("--frame-shift-y", type=_int_list, default=None, metavar="DY,DY,...",
-                    help="元のコマごとに、そろえた位置から上げ下げする（ドット。− が上）。数は元のコマの数と同じ"
-                         "（--join では全部のファイルの合計）。--align-y keep（元の絵の高さを保つ）でジャンプの高さがうまく出ないときなど。"
+                    help=guide.cli_help("frame_shift_y", "数は元のコマの数と同じ"
+                                        "（--join では全部のファイルの合計）。--align-y keep（元の絵の高さを保つ）でジャンプの高さがうまく出ないときなど。"
                          "− で始まるときは --frame-shift-y=0,-3,-6,0 のように = でつなぐ。キャンバスは全部のコマが入る高さに広がり、"
-                         "JSON に地面の線（ground_y）と、フレームごとの足元の高さ（frames[].air）を書く")
+                         "JSON に地面の線（ground_y）と、フレームごとの足元の高さ（frames[].air）を書く"))
     fr.add_argument("--mirror", action="store_const", const=True, default=None,
                     help="左右を反転したシート <出力名>_<名前>_mirror_<幅>x<高さ>_<N>f.png / .json も書く（--gif なら GIF も）。"
                          "--frame-order の r（裏返したコマ）も含めて全部のフレームを反転する（r のコマは元の向きに戻る）")
@@ -745,11 +746,11 @@ def build_parser() -> argparse.ArgumentParser:
     fr.add_argument("--flicker-rows", type=_positive_int, default=None, metavar="N",
                     help="ちらつきを数える範囲（そろえたキャンバスの上から N 行。既定は高さの半分）")
     fr.add_argument("--steady", choices=list(steady_mod.MODES), default=None,
-                    help="ちらつきを減らす（そろえた後、シートを書く前）。" + "、".join(f"{k} = {v}" for k, v in steady_mod.MODES.items())
+                    help=guide.cli_help("steady", "そろえた後、シートを書く前に行う。" + "、".join(f"{k} = {v}" for k, v in steady_mod.MODES.items())
                          + "。on では、上の方（既定は高さの半分）で 1 コマ目と違うドットのうち、小さな点（--steady-size 以下）と"
                          "短い細い線だけを 1 コマ目の色に戻す。腕・脚などの大きな違いとそのすぐ近く、位置が決まらない所、"
                          "目・口などの小さな部品が 1 コマ目と同じ形にならない所、穴・輪郭の切れ目・足元が動く所は戻さない"
-                         "（迷ったら何もしない）。戻したドットの数はシートの JSON の steady に書く")
+                         "（迷ったら何もしない）。戻したドットの数はシートの JSON の steady に書く"))
     fr.add_argument("--steady-size", type=_steady_size, default=None, metavar="N",
                     help=f"--steady on で「小さい」とみなす最大のドット数（{steady_mod.MIN_SIZE}〜{steady_mod.MAX_SIZE}、"
                          f"既定 {steady_mod.DEFAULT_SIZE}）。細い線は N の {steady_mod.LINE_FACTOR} 倍の長さまで")
@@ -757,11 +758,11 @@ def build_parser() -> argparse.ArgumentParser:
                     help="--steady on で戻す範囲（そろえたキャンバスの上から N 行。既定は高さの半分。ちらつきを数える範囲と同じ）")
     fr.add_argument("--same-as-first", dest="same_ranges", action="append", type=_same_rect, default=None,
                     metavar="X,Y,W,H",
-                    help="この範囲は 1 コマ目と同じにする（そろえたコマの 1 コマ目の上の四角。左上が 0,0、W・H は幅と高さのドット。"
+                    help=guide.cli_help("same", "範囲はそろえたコマの 1 コマ目の上の四角（左上が 0,0、W・H は幅と高さのドット。"
                          "何回でも指定できる）。2 コマ目以降で範囲の中身がいちばんよく合う位置（上下左右 --same-search ドット以内）を探し、"
                          "そこに 1 コマ目のドットをそのまま写す（目・口は 1 コマ目とまったく同じになるか、そのコマのまま）。"
                          "合い方が低い・境目で段差や輪郭の途切れができる・目や口に腕などが入ってくるコマは写さずに警告し、次に試せる範囲を添える。"
-                         "結果はシートの JSON の same_as_first と、図 <出力名>_<名前>_same.png。--steady on と一緒なら、写した後にちらつきを減らす")
+                         "結果はシートの JSON の same_as_first と、図 <出力名>_<名前>_same.png。--steady on と一緒なら、写した後にちらつきを減らす"))
     fr.add_argument("--same-band", dest="same_ranges", action="append", type=_same_band, default=None, metavar="Y0,Y1",
                     help="1 コマ目と同じにする帯（上から Y0 行目〜Y1 行目。0 から数え、両端を含む。横いっぱい）。--same-as-first と同じ扱い")
     fr.add_argument("--same-search", type=_same_search, default=None, metavar="N",
@@ -778,42 +779,41 @@ def build_parser() -> argparse.ArgumentParser:
                     help="シートと同じ名前の .piskel（ブラウザのドット絵エディタ Piskel の「Open」で開ける形。コマ・大きさ・速さが入る）も書く。"
                          "Piskel は速さを 1 つしか持てないので、いちばん多い時間から決める（1〜24 FPS）。--frames か --readback と一緒に使う")
     fr.add_argument("--items", action="store_const", const=True, default=None,
-                    help="素材ごとに別の PNG で保存する（家具・小物などを 2×2 などに並べて 1 枚で描かせ、格子とパレットを共通に変換したとき）。"
+                    help=guide.cli_help("items", "格子とパレットは全部の素材で共通。"
                          "今までのシートなどはそのまま書き、切り分けたコマごとに透明な余白を切り詰めた絵を <出力名>_item01.png、_item02.png… "
                          "（番号は切り分けの順。--join では全部のファイルで通し）と、一覧 <出力名>_items.json（ファイル名・幅・高さ・pivot・"
                          "元の画像のどこから切ったか・canvas）に書く。手の直し（--edits）は入り、--canvas-multiple は素材ごとに効く。"
-                         "順番・r・上げ下げ・縦横のそろえ方・左右反転は使わない。--anims では使えない")
+                         "順番・r・上げ下げ・縦横のそろえ方・左右反転は使わない。--anims では使えない"))
     am = p.add_argument_group(
         "動きに名前を付けてまとめる（--anims。「立ち」「歩き」「走り」「ジャンプ」などを 1 つのシート（1 つの動き = 1 行）にまとめ、"
         "JSON の animations に動きの名前とフレームの範囲を書く。ゲームのエンジンで 1 つのキャラに idle・walk などを持たせるとき）")
     am.add_argument("--anims", type=Path, default=None, metavar="JSON",
-                    help="動きをまとめる設定のファイル（ブラウザ版で保存した <出力名>_<名前>.anims.json か、自分で書いたもの。"
+                    help=guide.cli_help("anims", "設定のファイル（ブラウザ版で保存した <出力名>_<名前>.anims.json か、自分で書いたもの。"
                          "ファイル名・動きの名前・動きごとの順番・時間・くり返すか・縦のそろえ方・上げ下げと、共通の設定が入る）。"
                          "入力の画像は名前で探す（入力を書かなければ設定のファイルのあるフォルダから）。"
                          "<出力名>_<名前>_<幅>x<高さ>_<N>f.png / .json にまとめたシートを書く（--gif なら動きごとの GIF "
                          "<出力名>_<動き>.gif、--piskel なら動きごとの <出力名>_<動き>.piskel も）。"
-                         "まばたき・口パク（--swaps）・重ね（--fx）・範囲・ちらつきを減らす・--flicker・--frame-root-y は警告して無視する")
+                         "まばたき・口パク（--swaps）・重ね（--fx）・範囲・ちらつきを減らす・--flicker・--frame-root-y は警告して無視する"))
     rb = p.add_argument_group(
         "手直しの読み戻し（--readback。Piskel などで直したシート（PNG か .piskel）を入力にして、元の JSON から時間・順番・足元を引き継ぎ、"
         "JSON・GIF・左右反転のシート・横 1 列に並べ直したシートを作り直す。直したドットはそのまま使う）")
     rb.add_argument("--readback", type=Path, default=None, metavar="JSON",
-                    help="直す前のシートの情報（Sprite App が書いた、シートと同じ名前の .json）。入力は直したシート 1 つ（PNG か .piskel）。"
+                    help=guide.cli_help("readback", "JSON は直す前のシートの情報（Sprite App が書いた、シートと同じ名前の .json）。入力は直したシート 1 つ（PNG か .piskel）。"
                          "<元のシートの名前>_edited.png / .json と確かめた結果 <…>_edited_check.png / .json を書く"
                          "（--gif・--mirror・--piskel で GIF・左右反転・.piskel も）。-o は書くフォルダ（既定 out/sprite）。"
                          "大きさ・コマの数が合わない、透明だけのコマがあるときは作らずに理由を表示する。"
-                         "新しい色・半透明・同じコマの食い違いは作って警告し、場所を _check.png に描く")
+                         "新しい色・半透明・同じコマの食い違いは作って警告し、場所を _check.png に描く"))
     rb.add_argument("--original", type=Path, default=None, metavar="PNG",
-                    help="直す前のシート（PNG）。直したドットに印を付けた <…>_edited_changes.png を書く。JSON に色の一覧（palette）が無い"
-                         "古い JSON では、新しい色をこのシートの色と比べて調べる")
+                    help=guide.cli_help("original", "PNG。印を付けた画像は <…>_edited_changes.png。JSON に色の一覧（palette）が無い"
+                                        "古い JSON では、新しい色をこのシートの色と比べて調べる"))
     rb.add_argument("--same-frames", choices=list(edit_mod.SAME_FRAMES), default=None,
-                    help="同じ元のコマを何度も使う順番（1,2,3,2 など）で、直した結果が違うときの扱い。"
-                         + "、".join(f"{k} = {v}" for k, v in edit_mod.SAME_FRAMES.items()) + f"（既定 {edit_mod.DEFAULT_SAME_FRAMES}）")
+                    help=guide.cli_help("same_frames", "、".join(f"{k} = {v}" for k, v in edit_mod.SAME_FRAMES.items())
+                                        + f"（既定 {edit_mod.DEFAULT_SAME_FRAMES}）"))
     rb.add_argument("--anim", type=str, default=None, metavar="NAME",
-                    help="（動きをまとめたシートのとき）直した動きの名前。省くと直したファイルの名前（<出力名>_<動き>.piskel など）から決める。"
-                         "まとめたシートの読み戻しには、直す前のまとめたシート（--original）も要る")
+                    help=guide.cli_help("anim", "省くと直したファイルの名前（<出力名>_<動き>.piskel など）から決める。"
+                                        "まとめたシートの読み戻しには、直す前のまとめたシート（--original）も要る"))
     rb.add_argument("--fix-colors", action="store_const", const=True, default=None,
-                    help="おかしな色を直す: 元のパレットに無い色をいちばん近い元の色に、半透明を透明か不透明（α 128 が境）にする"
-                         "（既定は直さずに警告だけ）")
+                    help=guide.cli_help("fix_colors", "半透明は α 128 が境。既定は直さずに警告だけ"))
     p.add_argument("--transparent-ratio", type=_ratio, default=DEFAULT_TRANSPARENT_RATIO,
                    help=f"透過画素がこの割合以上のマス（グリッド検出）・ブロック（縮小）を透過にする"
                         f"（既定 {DEFAULT_TRANSPARENT_RATIO}）")
@@ -1949,13 +1949,12 @@ def preview_path(output: Path, factor: int) -> Path:
 def build_compare_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="python -m apps.sprite compare",
-        description="変換した素材の大きさをくらべる画像を作る（余白を切り詰め、足元をそろえて同じ倍率で横に並べる）。"
-                    "シートの PNG と同じ名前の JSON も渡すと 1 コマ目だけを使う")
+        description=guide.ITEMS["compare"]["lead"] + "。シートの PNG と同じ名前の JSON も渡すと 1 コマ目だけを使う")
     p.add_argument("files", nargs="+", type=Path, help="くらべる PNG（並べる順）と、シートの JSON")
     p.add_argument("--scale", type=int, default=compare_mod.DEFAULT_SCALE,
-                   help=f"全体の拡大（{compare_mod.MIN_SCALE}〜{compare_mod.MAX_SCALE}。既定 {compare_mod.DEFAULT_SCALE}）")
+                   help=guide.cli_help("compare_scale"))
     p.add_argument("--grid", type=int, default=compare_mod.DEFAULT_GRID,
-                   help=f"マス目の大きさ（ドット。{compare_mod.MIN_GRID}〜{compare_mod.MAX_GRID}。既定 {compare_mod.DEFAULT_GRID}）")
+                   help=guide.cli_help("compare_grid"))
     p.add_argument("--gap", type=int, default=compare_mod.DEFAULT_GAP,
                    help=f"絵と絵の間（ドット。{compare_mod.MIN_GAP}〜{compare_mod.MAX_GAP}。既定 {compare_mod.DEFAULT_GAP}）")
     p.add_argument("-o", "--output", "--out", type=Path, default=DEFAULT_OUT / compare_mod.OUTPUT_NAME,

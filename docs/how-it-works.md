@@ -392,6 +392,7 @@ AI が描いたドット絵風の画像は、ドット 1 個が約 20px で、�
 | `items.py` | 素材ごとに別の PNG `make_items()`（コマを切り詰める・倍数にそろえる・一覧の 1 行）・`items_json()`（`<出力名>_items.json`） |
 | `canvas.py` | キャンバスを倍数にそろえる `pads()`（足す余白）・`pad_result()`（シートの全部のコマ）・`pad_still()`（1 枚の絵と JSON）。保存の直前に透明な余白を足すだけ |
 | `edit.py` / `piskel.py` | 手直しの読み戻し / .piskel の読み書き（`piskel_layers_text()` は重ねの 2 レイヤー） |
+| `guide.py` | 画面の「？」と CLI の `--help` で共通の説明の文（`ITEMS`。項目ごとに 3 行と CLI のオプション）・`spec()`（画面に埋め込む）・`cli_help()`。出力には関わらない |
 | `fx/` | 重ね（漫画的エフェクト）。`art.py`（絵と動きの文字の表）、`__init__.py`（`make_fx()`・置く場所・`composite()`・`fx_json()`・`fx_for_web()`） |
 | `motion/` | 動き。`make_motion()`、`spec.py`（表の形）・`timeline.py`（表からフレーム）・`base.py`（`check_rules()`・`split_limits()`）・`breathe.py`・`sway.py`・`floating.py`・`bouncing.py`・`nod.py`・`stretch.py`・`region.py`・`report.py`（skipped）・`sheet.py`（`save_sheet()`）・`gif.py` |
 

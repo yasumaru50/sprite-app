@@ -29,6 +29,7 @@ from retrocore.sprite.convert import MAX_COLORS, SpriteSettings, motion_spec  # 
 from retrocore.sprite.motion import gif as gif_mod  # noqa: E402
 from retrocore.sprite.fx import fx_spec  # noqa: E402
 from retrocore.sprite import compare as compare_mod  # noqa: E402
+from retrocore.sprite import guide as guide_mod  # noqa: E402
 
 WEB = ROOT / "apps" / "sprite" / "web"
 TEMPLATE = WEB / "template.html"
@@ -71,6 +72,8 @@ def settings_spec() -> dict:
         # 動きに名前を付けてまとめる（--anims）。名前の候補・決まり・まとめている間は使えないものの理由
         "anims": {"name": anims_mod.DEFAULT_NAME, "suggested": list(anims_mod.SUGGESTED), "name_max": anims_mod.NAME_MAX,
                   "max_anims": anims_mod.MAX_ANIMS, "unsupported": dict(anims_mod.UNSUPPORTED)},
+        # 「？」の説明の 3 行と CLI のオプション（retrocore/sprite/guide.py。CLI の --help と共通）
+        "guide": guide_mod.spec(),
     }
 
 

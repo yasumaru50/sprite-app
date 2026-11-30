@@ -254,6 +254,14 @@
   .help.choices div { margin: 1px 0; }
   .field .help { max-width: 22em; }
   .lead.help { margin-top: -6px; }
+  /* 「？」の説明の 3 行（文は retrocore/sprite/guide.py。CLI の --help と共通。Still App と同じ見た目） */
+  .guide { display: block; max-width: 26em; color: var(--text); background: var(--bg); border: 1px solid var(--line);
+           border-radius: 6px; padding: 6px 8px; line-height: 1.5; font-size: 0.82em; margin-top: 4px; }
+  .field small.guide, #frames-settings .field small.guide, details.fold .field small.guide { max-width: 26em; color: var(--text); }
+  .guide .guide-line { display: block; }
+  .guide .guide-line b { color: var(--accent); font-weight: 600; }
+  .guide .guide-cli { display: block; color: var(--muted); margin-top: 2px; }
+  .guide .choices { margin-top: 4px; }
   /* 動きに名前を付けてまとめる（anims）: まとめている間は使えない欄を隠す */
   body.anims-mode .anims-hidden { display: none !important; }
   #anims-list .anim-row { border: 1px solid var(--line, #ccc); border-radius: 6px; padding: 6px 10px; margin: 6px 0; }
@@ -300,31 +308,27 @@
       <label class="check"><input type="radio" name="input-kind" value="single" id="kind-single" checked>
         <span><b>1 枚の絵</b><small class="help" data-help-at="kind-help">キャラが 1 人だけ描かれた絵（呼吸などの動きも付けられます）</small></span></label>
       <label class="check"><input type="radio" name="input-kind" value="frames" id="kind-frames">
-        <span><b>コマが並んだ絵</b><small class="help" data-help-at="kind-help">歩き・走りなど、同じキャラが横に何コマも並んだ絵（コマの間に背景だけのすき間があること）。縦にも何段も並んだ絵（3 段 × 4 列など）は、背景だけの行で段に分けて、上の段から順に 1 本の動きにします</small></span></label>
+        <span><b>コマが並んだ絵</b><small class="help guide" data-help-at="kind-help" data-guide="frames"></small></span></label>
       <span id="kind-help" data-help-name="入力の種類"></span>
     </div>
     <div id="frames-settings" hidden>
       <div id="join-box" hidden>
         <h3 id="join-title">つなげるファイル</h3>
-        <div class="note help" data-help-at="join-title">長い動き（ダンスなど）を AI に何枚かに分けて描かせたときは、ファイルを全部選ぶと、上から順につなげて 1 つの動きにします
-          （1 枚の中のコマは 1 つでも何コマでもかまいません）。▲▼ で並び順を入れ替え、「外す」で一覧から外せます。変えたら「② 変換する」をもう一度押します。
-          ドットの大きさはファイルごとに見つけ、色（パレット）は全部のファイルで 1 つにします。つなぎ目のコマは自動では混ぜません。
-          CLI では <code>python -m apps.sprite dance1.png dance2.png --frames --join</code>。</div>
+        <div class="note help guide" data-help-at="join-title" data-guide="join"></div>
+        <div class="note help" data-help-at="join-title">ファイルを全部選ぶと、上から順につなげます。▲▼ で並び順を入れ替え、「外す」で一覧から外せます。
+          変えたら「② 変換する」をもう一度押します。CLI では <code>python -m apps.sprite dance1.png dance2.png --frames --join</code>。</div>
         <ol id="join-list"></ol>
         <div class="actions">
           <button type="button" class="secondary" id="join-add-button">＋ ファイルを足す</button>
           <input type="file" id="join-add" multiple hidden accept="image/png,image/jpeg,image/webp,image/bmp,image/gif">
-          <label class="check"><input type="checkbox" id="join-height">
-            <span>キャラの高さを合わせる<small class="help" data-help-at="join-title">ファイルごとにキャラの高さ（ファイルの中でいちばん高いコマ）が違うとき、ドット絵に戻すときの格子の大きさを少し変えて、
-              いちばん小さいファイルに合わせます（完成したドット絵は拡大・縮小しません）。最初は印なし（合わせない）です。しゃがみ・ジャンプのコマだけのファイルが混ざると、
-              ほかのファイルが小さくされてしまうためです。印なしでも、高さの違うファイルがあれば注意を出します。違いが 1 割より大きいときは、印を付けても合わせません（AI に描き直させてください）</small></span></label>
+          <label class="check" id="join-height-label"><input type="checkbox" id="join-height">
+            <span>キャラの高さを合わせる</span></label>
+          <small class="help guide" data-help-at="join-height-label" data-guide="join_match_height"></small>
         </div>
         <div class="note" id="join-note" role="status" aria-live="polite"></div>
         <label class="check" id="anims-on-label"><input type="checkbox" id="anims-on">
-          <span><b>動きに名前を付けてまとめる</b><small class="help" data-help-at="join-title">「立ち」「歩き」「走り」「ジャンプ」などのファイルを全部選び、上の一覧の各行に動きの名前（idle・walk・run・jump など）を入れると、
-            1 つのシート（1 つの動き = 1 行）にまとめます。シートの情報（JSON）の animations に、動きの名前とフレームの番号・時間・くり返すかが入ります
-            （ゲームのエンジンで 1 つのキャラに idle・walk などを持たせて切り替えるとき）。同じ名前のファイルが続けば 1 つの動きとしてつなげます。
-            色・コマの大きさ・地面の高さは全部の動きで同じにします。印を付けていないときは、1 つの動きのシートです。CLI では <code>--anims 設定.anims.json</code></small></span></label>
+          <span><b>動きに名前を付けてまとめる</b></span></label>
+        <small class="help guide" data-help-at="anims-on-label" data-guide="anims"></small>
         <datalist id="anim-names"></datalist>
         <div id="anims-box" hidden>
           <h3 id="anims-title">動きごとの設定</h3>
@@ -343,13 +347,12 @@
           <label for="frame-order">順番</label>
           <div class="inline"><input type="text" id="frame-order" spellcheck="false" placeholder="1,2,3,4">
             <button type="button" class="secondary" id="order-pingpong" style="padding:4px 10px;font-size:0.85em">行って戻る</button></div>
-          <small id="frame-order-help" class="help">左のコマから 1, 2, … （縦にも並んだ絵は、上の段の左から右、次の段の左から右の順）。空なら左から順。同じコマを何度使っても OK（例 1,2,3,2）。
-            番号の後に r を付けると、そのコマを左右に裏返して使います（例 1,2,3,2r。回る動きなど。キャラは横にずれません）</small>
+          <small id="frame-order-help" class="help guide" data-guide="frame_order"></small>
         </div>
         <div class="field">
           <label for="frame-duration">1 コマの時間</label>
           <input type="text" id="frame-duration" inputmode="numeric" spellcheck="false">
-          <small id="frame-duration-help" class="help"></small>
+          <small id="frame-duration-help" class="help guide" data-guide="frame_duration"></small>
         </div>
         <div class="field">
           <label for="frame-name">名前</label>
@@ -366,16 +369,15 @@
       <!-- 呼吸・横揺れ・浮遊・弾む・うなずく・伸びの選択肢は、Python の動きの一覧（MOTIONS）から足す -->
       <label class="check" id="motion-table-label" hidden><input type="radio" name="motion" value="table" id="motion-table"> 表（自分で編集）</label>
     </div>
-    <div class="note help choices" id="motion-choice-help" data-help-at="motion-pick-title"></div>
+    <div class="note help choices guide" id="motion-choice-help" data-help-at="motion-pick-title" data-guide="motion"></div>
     <div class="table-entry" id="table-entry">
       <button type="button" class="secondary" id="table-open" disabled>表で編集</button>
       <button type="button" class="secondary" id="table-load-btn">表を読み込む（.motion.json）</button>
       <input type="file" id="table-file" accept=".json,application/json" hidden>
-      <span class="note help" id="table-entry-note" data-help-at="table-entry" data-help-name="表で編集">「表で編集」は、選んでいる動き（呼吸など）を、フレームごとの数の表にして細かく直せます（慣れてから使う機能です）。</span>
+      <span class="note help guide" id="table-entry-note" data-help-at="table-entry" data-help-name="表で編集" data-guide="motion_spec"></span>
     </div>
     <div id="table-load-error" class="message error" role="alert" hidden><div id="table-load-error-text" style="white-space:pre-wrap"></div></div>
-    <div class="note help" id="motion-off-note" data-help-at="motion-pick-title">動きを選ぶと、変換結果から動きを作って再生し、スプライトシート（PNG と JSON）を保存できます。
-      「なし」のときは変換結果の 1 枚の PNG（③）だけです。</div>
+    <div class="note help" id="motion-off-note" data-help-at="motion-pick-title">「なし」のときは変換結果の 1 枚の PNG（③）だけです。</div>
     <div id="motion-body" hidden>
       <div id="table-editor" hidden>
         <div class="table-head">
@@ -485,18 +487,18 @@
           <div class="field">
             <label for="fx-name">エフェクト</label>
             <select id="fx-name"></select>
-            <small class="help" id="fx-name-help">！・汗・ハート・Zzz・？・怒りマーク・キラキラなどを、頭の上・頭の横・顔の上半分・体のまわりに重ねます。キャラのシートは変わりません（エフェクトは別のシートになります）</small>
+            <small class="help guide" id="fx-name-help" data-guide="fx"></small>
           </div>
           <div class="field">
             <label for="fx-x" id="fx-offset-label">置く場所をずらす</label>
             <div class="inline">横 <input type="number" id="fx-x" step="1" value="0" style="width:4.5em" aria-label="横にずらす（ドット。右が +）">
               縦 <input type="number" id="fx-y" step="1" value="0" style="width:4.5em" aria-label="縦にずらす（ドット。下が +）"></div>
-            <small class="help" id="fx-offset-help">ドット。右と下が +。自動の場所（頭の上・頭の横・顔など）からずらします。顔の上半分（青ざめ）はおおよその位置なので、ここで合わせてください。左右反転のシートでは左右も反転します</small>
+            <small class="help guide" id="fx-offset-help" data-guide="fx_offset"></small>
           </div>
           <div class="field" id="fx-end-field">
             <label for="fx-end">終わり方</label>
             <select id="fx-end"></select>
-            <small class="help" id="fx-end-help">1 回で終わるエフェクト（！・汗・電球・…）だけ</small>
+            <small class="help guide" id="fx-end-help" data-guide="fx_end"></small>
           </div>
         </div>
         <div class="meta" id="fx-meta"></div>
@@ -515,32 +517,30 @@
       <div class="field">
         <label for="dot-size">ドットの大きさ</label>
         <input type="text" id="dot-size" inputmode="decimal" spellcheck="false" placeholder="自動">
-        <small id="dot-size-help" class="help">元の絵のドット 1 個が何画素か（小数も可。例 6.5）。空なら自動（CLI の --dot-size）。
-          自動で見つからないときは候補が出ます。つなげる・まとめるときは全部のファイルに同じ大きさを使います</small>
+        <small id="dot-size-help" class="help guide" data-guide="dot_size"></small>
       </div>
       <div class="field">
         <label for="colors">色数</label>
         <input type="number" id="colors" step="1">
-        <small id="colors-help" class="help"></small>
+        <small id="colors-help" class="help guide" data-guide="colors"></small>
       </div>
       <div class="field">
         <label for="cleanup">クリーンアップ</label>
         <select id="cleanup"></select>
-        <small class="help" id="cleanup-help">余計なドットを片付ける強さ</small>
+        <small class="help guide" id="cleanup-help" data-guide="cleanup"></small>
       </div>
       <div class="field">
         <label for="outline">縁取り</label>
         <select id="outline"></select>
-        <small class="help" id="outline-help">キャラクターの外側の輪郭（「細く」は、コマの絵などで 2 ドットの太さになった外側の輪郭を 1 ドットにします）</small>
+        <small class="help guide" id="outline-help" data-guide="outline"></small>
       </div>
       <div class="field">
         <label for="palette-file">パレット（色をそろえる）</label>
         <input type="file" id="palette-file" accept=".hex,.gpl,.png">
         <span class="note" id="palette-status" role="status" aria-live="polite">なし（自動で色を選びます）</span>
         <button type="button" class="secondary" id="palette-clear" hidden>パレットを外す</button>
-        <small class="help" id="palette-help">前に保存したパレット（.hex・.gpl。.png は絵の中の色）を選ぶと、その色だけで描きます（CLI の --palette）。
-          別のキャラや素材と色をそろえるときに使います。色は「保存」の「1 つずつ保存」の「使った色をパレットで保存」で保存できます（CLI の --save-palette）。
-          選んだら「② 変換する」をもう一度押します。別の色だった部品がパレットの同じ色になったときは知らせます</small>
+        <small class="help guide" id="palette-help" data-guide="palette"></small>
+        <small class="help">選んだら「② 変換する」をもう一度押します。色は「保存」の「1 つずつ保存」の「使った色をパレットで保存」で保存できます（CLI の --save-palette）</small>
       </div>
       </div>
       <div id="frames-cut-box" hidden>
@@ -550,24 +550,23 @@
         <div class="field anims-hidden">
           <label for="frame-count">コマの数</label>
           <input type="number" id="frame-count" step="1" placeholder="自動">
-          <small id="frame-count-help" class="help">絵に並んでいるコマの数。空なら自動で数えます（数が違えば作らずに知らせます）。入れた数が段に分けた数と合うときは段に分け、合わなければ段に分けずに横の列のすき間だけで数えます（今までどおり）</small>
+          <small id="frame-count-help" class="help guide" data-guide="frame_count"></small>
         </div>
         <div class="field">
           <label for="frame-align">横のそろえ方</label>
           <select id="frame-align"></select>
-          <small class="help" id="frame-align-help">コマごとの左右の位置を、何に合わせるか</small>
+          <small class="help guide" id="frame-align-help" data-guide="align"></small>
         </div>
         <div class="field anims-hidden">
           <label for="frame-align-y">縦のそろえ方</label>
           <select id="frame-align-y"></select>
-          <small class="help" id="frame-align-y-help">歩きは「足元」、足が地面から離れる走り・跳びは「頭の高さ」、ジャンプで宙に浮くコマがあるときは「元の絵の高さを保つ」</small>
+          <small class="help guide" id="frame-align-y-help" data-guide="align_y"></small>
         </div>
         <div class="field anims-hidden">
           <label for="frame-shift-y">コマごとの上げ下げ</label>
           <input type="text" id="frame-shift-y" inputmode="numeric" spellcheck="false" placeholder="なし（例 0,-3,-6,0）">
-          <small class="help" id="frame-shift-y-help">元のコマごとに、そろえた位置から何ドット上げる・下げるか（− が上）。数は元のコマの数と同じ。空ならなし。
-            ジャンプの高さが自動でうまく出ないときに使います（CLI の --frame-shift-y）。−256〜256 ドット（シートはそのぶん広がります）。
-            直したドットがあっても、上げ下げ・そろえ方だけを変えたときは、キャラの同じ所に付け直します</small>
+          <small class="help guide" id="frame-shift-y-help" data-guide="frame_shift_y"></small>
+          <small class="help">直したドットがあっても、上げ下げ・そろえ方だけを変えたときは、キャラの同じ所に付け直します</small>
         </div>
       </div>
       </div>
@@ -603,13 +602,13 @@
             <option value="custom">自分で入れる…</option>
           </select>
           <input type="text" id="frame-root-y" inputmode="numeric" spellcheck="false" placeholder="0,-1,0,-1" hidden aria-label="体の上下（ドット。− が上）">
-          <small class="help">走りで体ごと跳ねて見せるとき。− が上（ドット）。数は順番の数と同じ。
-            「あり（0,-1,0,-1）」は 2・4… コマ目で、「あり（-1,0,-1,0）」は 1・3… コマ目で 1 ドット上がります</small>
+          <small class="help guide" data-guide="frame_root_y"></small>
+          <small class="help">「あり（0,-1,0,-1）」は 2・4… コマ目で、「あり（-1,0,-1,0）」は 1・3… コマ目で 1 ドット上がります</small>
         </div>
         <div class="field anims-hidden">
           <label for="frame-steady">ちらつきを減らす</label>
           <select id="frame-steady"></select>
-          <small class="help" id="frame-steady-help">「あり」は、上の方（頭のあたり）で 1 コマ目と違う小さな点・短い線だけを 1 コマ目の色に戻します（腕・脚・目や口の形の違いは戻しません）</small>
+          <small class="help guide" id="frame-steady-help" data-guide="steady"></small>
         </div>
       </div>
       <div class="actions" id="flicker-row">
@@ -622,18 +621,16 @@
       <div class="controls">
         <div class="field" id="keep-field" hidden>
           <label class="check"><input type="checkbox" id="keep-small-parts"> 小さな部品を守る</label>
-          <small class="help">縮める・伸ばすときに、目・頬など（同じ色の塊で縦 3 ドット以下）の長さを変えない（CLI の --keep-small-parts）</small>
+          <small class="help guide" data-guide="keep_small_parts"></small>
         </div>
       </div>
       </div>
       <div class="motion-part">
       <div id="same-box" class="anims-hidden" hidden>
         <h3 id="same-title">1 コマ目と同じにする範囲</h3>
-        <div class="note help" data-help-at="same-title">頭など。変えるとすぐ写し直します。変換はやり直しません。
-          下の 1 コマ目の上を<b>マウスでドラッグ</b>すると、四角い範囲を描けます（何個でも足せます）。2 コマ目以降で、
-          範囲の中身がいちばんよく合う位置（上下左右「位置を探す幅」ドット以内）を探し、そこに 1 コマ目のドットをそのまま写します。
-          目・口は 1 コマ目とまったく同じになるか、そのコマのままです（混ざりません）。合い方が低い・境目で段差や輪郭の途切れができる・
-          目や口に腕などが入ってくるコマは写さずに理由を出します。写した結果は、そのまま再生と保存（シート・JSON・GIF・反転・.piskel）に入ります。</div>
+        <div class="note help guide" data-help-at="same-title" data-guide="same"></div>
+        <div class="note help" data-help-at="same-title">変えるとすぐ写し直します（変換はやり直しません）。下の 1 コマ目の上を<b>マウスでドラッグ</b>すると、
+          四角い範囲を描けます（何個でも足せます）。写した結果は、そのまま再生と保存（シート・JSON・GIF・反転・.piskel）に入ります。</div>
         <div class="actions" style="margin-top:6px">
           <label for="same-kind">描く形</label>
           <select id="same-kind" data-fold-ignore><option value="rect" selected>四角</option><option value="band">帯（横いっぱい）</option></select>
@@ -891,23 +888,19 @@
       </select>
     </div>
     <div class="note" id="canvas-status" role="status" aria-live="polite"></div>
-    <div class="note help" data-help-at="canvas-controls" data-help-name="キャンバスを倍数にそろえる">保存する絵の幅と高さを、選んだ数の倍数にします（ゲームのエンジンで扱いやすい大きさに）。
-      絵は拡大・縮小せず、透明な余白を足すだけです。余りが奇数のときは右（上下左右中央では下も）に 1 ドット多く足します。
-      1 枚の絵は ③ の PNG（と ③ の情報の JSON）、コマの絵・まとめたシートは 1 コマの大きさをそろえます（全部のコマに同じ余白）。
-      JSON の pivot・ground_y は余白の分ずれ、canvas に足した余白が入ります。直したドット・差し替えは余白を足す前の位置のままです。
-      CLI では <code>--canvas-multiple 16</code>（<code>--canvas-align center</code>）。</div>
+    <div class="note help guide" data-help-at="canvas-controls" data-help-name="キャンバスを倍数にそろえる" data-guide="canvas"></div>
+    <div class="note help" data-help-at="canvas-controls">1 枚の絵は ③ の PNG（と ③ の情報の JSON）、コマの絵・まとめたシートは 1 コマの大きさをそろえます（全部のコマに同じ余白）。
+      直したドット・差し替えは余白を足す前の位置のままです。</div>
     <div class="actions" id="items-controls" data-help-name="素材ごとに別の PNG で保存" hidden>
       <label class="check"><input type="checkbox" id="items-on"> 素材ごとに別の PNG で保存</label>
     </div>
     <div class="note" id="items-status" role="status" aria-live="polite" hidden></div>
-    <div class="note help" data-help-at="items-controls">家具・小物などを 2×2 などに並べて 1 枚で描かせたとき用です。今までのシートなどはそのまま保存し、
-      切り分けたコマを 1 つずつ、透明な余白を切り詰めた PNG（<code>&lt;出力名&gt;_item01.png</code>、<code>_item02.png</code>…）にします。
-      番号は切り分けの順（左→右、上の段→下の段。ファイルをつなげたときは全部のファイルで通し）です。
-      格子とパレットは全部の素材で共通です。「ドットを直す」で直したドットは入り、「キャンバスを倍数にそろえる」は素材ごとに効きます。
-      再生の順番・r・コマごとの上げ下げ・縦横のそろえ方・左右反転は使いません。素材の一覧（<code>&lt;出力名&gt;_items.json</code>）に、
+    <div class="note help guide" data-help-at="items-controls" data-guide="items"></div>
+    <div class="note help" data-help-at="items-controls">PNG は <code>&lt;出力名&gt;_item01.png</code>、<code>_item02.png</code>…（番号は切り分けの順。左→右、上の段→下の段。
+      ファイルをつなげたときは全部のファイルで通し）。格子とパレットは全部の素材で共通で、「ドットを直す」で直したドットは入り、
+      「キャンバスを倍数にそろえる」は素材ごとに効きます。素材の一覧（<code>&lt;出力名&gt;_items.json</code>）に、
       ファイル名・幅・高さ・pivot（足元）・元の画像のどこから切ったか・canvas が入ります。「まとめて保存（ZIP）」に入り、
-      「大きさをくらべる」の「今の結果を足す」では全部の素材を 1 つずつ足します（名前は item01…）。
-      動きに名前を付けてまとめるときは使えません（素材ではなく、動きのコマとして並べるため）。CLI では <code>--items</code>。</div>
+      「大きさをくらべる」の「今の結果を足す」では全部の素材を 1 つずつ足します（名前は item01…）。</div>
     <div class="actions">
       <button type="button" id="dl-zip" class="big" disabled>まとめて保存（ZIP）</button>
       <span class="note" id="zip-status" role="status" aria-live="polite"></span>
@@ -1002,9 +995,9 @@
     <div class="message info" id="piskel-hint" hidden></div>
   <div id="edit-panel">
     <h2 class="title" id="edit-title">直したシートを読み戻す</h2>
-    <div class="note help" data-help-at="edit-title">Piskel などで手直ししたあとに使います。Piskel で直したシートと、Sprite App で保存したシートの情報（JSON）を選ぶと、時間・順番・足元は JSON のまま、
-      直したドットはそのまま使って、JSON・GIF・左右反転のシート・横 1 列に並べ直したシートを作り直します。
-      新しい色・半透明のドットなどがあれば知らせて、場所の画像を出します（勝手には直しません）。変換の準備（上の Python の読み込み）ができてから使えます。</div>
+    <div class="note help guide" data-help-at="edit-title" data-guide="readback"></div>
+    <div class="note help" data-help-at="edit-title">Piskel で直したシートと、Sprite App で保存したシートの情報（JSON）を選びます。時間・順番・足元は JSON のままです。
+      変換の準備（上の Python の読み込み）ができてから使えます。</div>
     <div class="controls" style="margin-top:10px">
       <div class="field">
         <label for="edit-file">A. 直したファイル（.piskel か PNG）</label>
@@ -1021,25 +1014,24 @@
       <div class="field">
         <label for="edit-orig">C. 直す前のシート（PNG・なくてもよい）</label>
         <input type="file" id="edit-orig" accept=".png,image/png">
-        <small class="help">選ぶと、直したドットに印を付けた画像も作ります（前の版の JSON では、色を比べるのにも使います）。
-          動きをまとめたシートのときは要ります（ほかの動きのコマはここから使います）</small>
+        <small class="help guide" data-guide="original"></small>
         <span class="file-name" id="edit-orig-name"></span>
       </div>
       <div class="field" id="edit-anim-field" hidden>
         <label for="edit-anim">D. 直した動き（まとめたシートのとき）</label>
         <select id="edit-anim" data-fold-ignore></select>
-        <small class="help">直したファイルの名前（<出力名>_walk.piskel など）から決めます。分からないときは選んでください</small>
+        <small class="help guide" data-guide="anim"></small>
       </div>
     </div>
     <div class="controls" style="margin-top:6px">
       <div class="field">
         <label for="edit-same">同じコマを 2 回使う順番（1,2,3,2 など）</label>
         <select id="edit-same"></select>
-        <small class="help" id="edit-same-help">シートには再生する順に 1 コマずつ並んでいます。直した結果が違えば知らせます</small>
+        <small class="help guide" id="edit-same-help" data-guide="same_frames"></small>
       </div>
       <div class="field">
         <label class="check" style="font-weight:600"><input type="checkbox" id="edit-fix"> おかしな色を直す</label>
-        <small class="help">元のパレットに無い色をいちばん近い元の色に、半透明を透明か不透明にします（ふだんは切）</small>
+        <small class="help guide" data-guide="fix_colors"></small>
       </div>
       <div class="field">
         <label for="edit-gif-scale">GIF の拡大</label>
@@ -1071,9 +1063,7 @@
     <summary><span class="fold-name">大きさをくらべる</span><small class="fold-what">変換した素材を足元をそろえて並べ、大きさ・線の太さを 1 枚の画像で確かめる</small></summary>
     <div class="fold-body">
     <h2 class="title" id="cmp-title">大きさをくらべる</h2>
-    <div class="note help" data-help-at="cmp-title">AI は絵ごとに格子の細かさを決めるので、変換した素材どうしの大きさや線の太さがそろっているかを確かめます。
-      透明な余白を切り詰め、足元を同じ地面の線（赤）にそろえて、同じ倍率で横に並べます（絵そのものは拡大・縮小しません）。
-      マス目は地面の線から数えるので、高さが何マス分か読めます。シートの PNG は、同じ名前の JSON も選ぶと 1 コマ目だけを使います。</div>
+    <div class="note help guide" data-help-at="cmp-title" data-guide="compare"></div>
     <div class="note help" data-help-at="cmp-title">1 枚目に主人公などの基準のキャラを置くと、その頭の高さに青い点線が引かれ、ほかの絵と比べやすくなります。</div>
     <div class="controls" style="margin-top:10px">
       <div class="field">
@@ -1084,12 +1074,12 @@
       <div class="field">
         <label for="cmp-scale">倍率</label>
         <input type="number" id="cmp-scale" step="1">
-        <small class="help" id="cmp-scale-help"></small>
+        <small class="help guide" id="cmp-scale-help" data-guide="compare_scale"></small>
       </div>
       <div class="field">
         <label for="cmp-grid">マス目の大きさ</label>
         <input type="number" id="cmp-grid" step="1">
-        <small class="help" id="cmp-grid-help"></small>
+        <small class="help guide" id="cmp-grid-help" data-guide="compare_grid"></small>
       </div>
     </div>
     <ol id="cmp-list"></ol>
@@ -1405,6 +1395,22 @@ function setHelpAll(open) {
   $("help-all").textContent = open ? "説明をすべて隠す" : "説明をすべて表示";
   $("help-all").setAttribute("aria-pressed", String(open));
 }
+// 項目ごとの 3 行と CLI のオプション（Python の retrocore/sprite/guide.py から埋め込み、CLI の --help と共通。Still App と同じ形）
+for (const el of document.querySelectorAll("[data-guide]")) {
+  const g = SPEC.guide.items[el.dataset.guide];
+  for (const [head, text] of g.lines) {
+    const line = document.createElement("span");
+    line.className = "guide-line";
+    const b = document.createElement("b");
+    b.textContent = `${head}：`;
+    line.append(b, text);
+    el.appendChild(line);
+  }
+  const cli = document.createElement("span");
+  cli.className = "guide-cli";
+  cli.textContent = `CLI の ${g.cli}`;
+  el.appendChild(cli);
+}
 for (const el of document.querySelectorAll(".help")) {
   const anchor = helpAnchor(el);
   if (anchor) addHelp(el, anchor); else el.classList.add("open");   // 置き場所が無い説明は隠さない
@@ -1443,7 +1449,6 @@ fillSelect($("cleanup"), SPEC.cleanup, $("cleanup-help"), true);
 fillSelect($("outline"), SPEC.outline, $("outline-help"), true);
 $("colors").min = SPEC.colors.min;
 $("colors").max = SPEC.colors.max;
-$("colors-help").textContent = `${SPEC.colors.min}〜${SPEC.colors.max}（既定 ${SPEC.colors.default}）。透明は数えない`;
 function resetSettings() {
   $("dot-size").value = "";
   $("colors").value = SPEC.colors.default;
@@ -4283,7 +4288,6 @@ fillSelect($("frame-align-y"), FSPEC.align_y, $("frame-align-y-help"));
 fillSelect($("frame-steady"), FSPEC.steady, $("frame-steady-help"));
 $("frame-count").min = 1;
 $("frame-count").max = FSPEC.max_frames;
-$("frame-duration-help").textContent = `ミリ秒（既定 ${FSPEC.duration}）。歩きは 150、走りは 100 くらいが目安。150,100,150,100 のようにコマごとにも書ける`;
 function resetFrameSettings() {
   $("frame-count").value = "";
   $("frame-align").value = FSPEC.align.default;
@@ -7101,9 +7105,6 @@ var cmp = { items: [], running: false, url: null };   // var: 上の updateButto
 for (const [id, key] of [["cmp-scale", "scale"], ["cmp-grid", "grid"]]) {
   const sp = SPEC.compare[key];
   $(id).min = sp.min; $(id).max = sp.max; $(id).value = sp.default;
-  $(`${id}-help`).textContent = key === "scale"
-    ? `全体を何倍で表示するか（${sp.min}〜${sp.max}。絵そのものは拡大しません）`
-    : `ドット（${sp.min}〜${sp.max}）。横の線は地面の線から数えます`;
 }
 function cmpStem(name) { const i = name.lastIndexOf("."); return i > 0 ? name.slice(0, i) : name; }
 function cmpButtons() {
