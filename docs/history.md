@@ -357,3 +357,6 @@ PR ごとの詳しい記録（数・試したこと）は [archive/TODO-full.md]
   使わない色も残して使う（`colors.fixed_palette()`。色を選ぶ・4096 色に丸める・似た色をまとめるは飛ばす）。輪郭の線・余白・守る色はパレットのいちばん暗い色
   （`outline.draw_outline(line=)`・`StillResult.fill`）。保存は PNG の番号の順（並べ替えない）。読み書きは Sprite App と同じ `retrocore/sprite/palette.py`。
   説明の文は `guide.py` の `EXTRAS`（項目ではないので `ITEMS` とは別）。パレットを使わないときの出力は前と同じ。CLI と画面の一致は `tests/test_still_palette.py`
+- 文書だけの直し（コード・出力は変えていない）: `docs/TODO.md` の「作らないと決めたこと」に、背景色のにじみ除去（灰色 #808080 の背景で描かせれば目立たない）と
+  別のファイルの絵を重ねる（重ねのエフェクトと「差し替えを描く」で代わりがきく）を足し、PC-98 のプリセットは Still App に移したと書いた（「困ったら足す」の背景除去の縁の項は消した）。
+  `apps/sprite/README.md` に、AI に描かせるときの背景は無地の灰色 #808080 がよいと足した
