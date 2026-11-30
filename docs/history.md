@@ -340,3 +340,7 @@ PR ごとの詳しい記録（数・試したこと）は [archive/TODO-full.md]
   動きのテスト 21 個（`test_sprite_timeline.py` 18・`test_sprite_region.py` 2・`test_sprite_stretch.py` の `test_nod_is_unchanged` 1）の期待値を、
   今の `ai-input/` の画像で作り直した（ai05 は前と同じで、そのまま）。画像の SHA-256 を `tests/local_ai.py` に書き、置いた画像がそれと違うときは
   失敗にせず飛ばす（理由を表示）。今の ai04 では、呼吸の `--breathe-split 12` は分けられずシートを作らない（前の画像では作れていた）。処理は変えていない
+- Godot 4 のサンプルのプロジェクト（`apps/sprite/godot_sample/`）: README の設定（Nearest・Snap 2D Transforms to Pixel・320×180・viewport・integer）の
+  `project.godot`、まとめたシートの JSON から SpriteFrames を作ってスペースで動きを切り替える `hero.gd`（README の GDScript の例に切り替えを足したもの）、
+  `_items.json` を読んで素材を地面の線に並べる `items.gd`。絵と JSON はコードで合成した絵を CLI で変換したもの（`tools/make_godot_sample.py`。`--check` で古くないか確かめる。
+  `tests/test_godot_sample.py`）。本物の Godot ではまだ確かめていない

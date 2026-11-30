@@ -1,0 +1,83 @@
+{
+  "version": 1,
+  "kind": "sprite_items",
+  "count": 4,
+  "dot_size": {
+    "x": 20.556,
+    "y": 20.556
+  },
+  "items": [
+    {
+      "name": "item01",
+      "image": "props_item01.png",
+      "width": 20,
+      "height": 22,
+      "pivot": {
+        "x": 10.0,
+        "y": 22
+      },
+      "ground_y": 22,
+      "source": {
+        "frame": 1,
+        "x": 153,
+        "y": 64,
+        "width": 416,
+        "height": 443
+      }
+    },
+    {
+      "name": "item02",
+      "image": "props_item02.png",
+      "width": 20,
+      "height": 22,
+      "pivot": {
+        "x": 10.0,
+        "y": 22
+      },
+      "ground_y": 22,
+      "source": {
+        "frame": 2,
+        "x": 841,
+        "y": 84,
+        "width": 412,
+        "height": 454
+      }
+    },
+    {
+      "name": "item03",
+      "image": "props_item03.png",
+      "width": 20,
+      "height": 22,
+      "pivot": {
+        "x": 10.0,
+        "y": 22
+      },
+      "ground_y": 22,
+      "source": {
+        "frame": 3,
+        "x": 152,
+        "y": 763,
+        "width": 417,
+        "height": 459
+      }
+    },
+    {
+      "name": "item04",
+      "image": "props_item04.png",
+      "width": 20,
+      "height": 22,
+      "pivot": {
+        "x": 10.0,
+        "y": 22
+      },
+      "ground_y": 22,
+      "source": {
+        "frame": 4,
+        "x": 843,
+        "y": 782,
+        "width": 412,
+        "height": 456
+      }
+    }
+  ]
+}
