@@ -46,7 +46,7 @@ def test_cli_help_uses_same_text():
     text = cli.build_parser().format_help()
     flat = re.sub(r"\s+", "", text)
     for key in ("orient", "width", "aspect", "smooth", "colors", "four_bit", "merge_similar", "dither", "tidy_dots",
-                "tidy_pattern", "outline", "canvas"):
+                "tidy_pattern", "outline", "canvas", "clear"):
         assert re.sub(r"\s+", "", guide.ITEMS[key]["lead"]) in flat, key
     for key in MODES:
         assert re.sub(r"\s+", "", guide.MODES[key]["lead"]) in flat, key

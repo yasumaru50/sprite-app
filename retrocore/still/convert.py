@@ -4,7 +4,7 @@
 → 四角く切り抜く（`crop`。`crop.py`）→ ドットに戻す（`find_grid` ならグリッド検出、でなければ横 `width` マス）→ 色の塊をまとめる（`smooth` が off でないとき。`photo.py`）
 → 大きさの上限を確かめる → 減色（4 ビットの丸め・いちばん暗い色を取っておく）→ 似た色をまとめる（`merge_similar`）
 → ディザを作る（`dither`。`dither.py`）→ 孤立したドットをそろえる（`tidy_dots`）→ 模様を整える（`tidy_pattern`）→ 輪郭の線（`outline`）→ キャンバス（`canvas`）
-→ PNG（インデックスカラー）と JSON。
+→ 選んだ色を透明にする（`clear`。`clear.py`）→ PNG（インデックスカラー。透明にしたときは tRNS つき）と JSON。
 
 `--mode`（`MODES`）は初めの設定（項目の値の組み合わせ）で、強制ではない。どの項目も個別に変えられ、変えたときは
 JSON に `preset`（名前・変えた項目・項目の値すべて）が入る（変えていなければ入れず、前の版と同じバイト列）。
@@ -31,6 +31,7 @@ from PIL import Image
 from ..sprite.image import to_rgba
 from ..sprite.palette import check_palette, palette_colors
 from . import aspect as aspect_mod
+from . import clear as clear_mod
 from . import colors as colors_mod
 from . import crop as crop_mod
 from . import dither as dither_mod
@@ -45,13 +46,15 @@ APP = "still"
 FORMAT_VERSION = 1
 # 項目（工程の順）。初めの設定（MODES）は、この項目の値の組み合わせ。JSON の `preset.values` もこの順
 ITEMS = ("orient", "crop", "find_grid", "width", "aspect", "anchor", "max_size", "smooth", "colors", "four_bit", "keep_darkest", "merge_similar",
-         "dither", "tidy_dots", "tidy_pattern", "outline", "canvas")
+         "dither", "tidy_dots", "tidy_pattern", "outline", "canvas", "clear")
 _OFF = {"crop": None, "aspect": None, "anchor": aspect_mod.DEFAULT_ANCHOR, "dither": "off", "tidy_pattern": False, "outline": False,
-        "canvas": None}
+        "canvas": None, "clear": None}
 # 比率に合わせて切り抜く（aspect）が「元のまま」のときは、JSON の `preset.values` に aspect・anchor を書かない（前と同じバイト列）
 _ASPECT_ITEMS = ("aspect", "anchor")
 # 四角く切り抜く（crop）も、切り抜かないときは `preset.values` に書かない（比率と同じ考え方。前と同じバイト列）
 _CROP_ITEMS = ("crop",)
+# 選んだ色を透明にする（clear）も、使わないときは `preset.values` に書かない（前と同じバイト列）
+_CLEAR_ITEMS = ("clear",)
 # 初めの設定（プリセット）。値を変えると出力が変わる（足すのはよい）。どの値も、項目（CLI のオプション・画面の
 # 「必要なときに開く」）で 1 つずつ変えられる
 MODES = {
@@ -107,6 +110,8 @@ def parse_size(text, name: str = "大きさ") -> tuple[int, int]:
 
 
 def _json_value(v):
+    if isinstance(v, clear_mod.Clear):
+        return v.to_json()
     return list(v) if isinstance(v, tuple) else v
 
 
@@ -132,6 +137,7 @@ class StillSettings:
     aspect: tuple[int, int] | None = None    # 比率に合わせて切り抜く（幅:高さ。None は元のまま）
     anchor: tuple[int, int] = aspect_mod.DEFAULT_ANCHOR   # 切る位置（横・縦の%。比率が元のままのときは使わない）
     crop: tuple[int, int, int, int] | None = None   # 四角く切り抜く（X, Y, 幅, 高さ。元の画像の画素。None は切り抜かない）
+    clear: clear_mod.Clear | None = None     # 選んだ色を透明にする（工程のいちばん最後。None は使わない）
     # 読み込んだパレット（k×3 の uint8。ファイルの順。CLI の --palette・画面の「パレットを読む」）。None は今までどおり色を選ぶ。
     # 項目（ITEMS）ではない（初めの設定の値ではなく、ほかの絵と色をそろえるためのもの）
     palette: np.ndarray | None = field(default=None, repr=False, compare=False)
@@ -181,6 +187,8 @@ class StillSettings:
             v["anchor"] = aspect_mod.parse_anchor(v["anchor"])
         if v["crop"] is not None:
             v["crop"] = crop_mod.parse_crop(v["crop"])
+        if v["clear"] is not None:
+            v["clear"] = clear_mod.parse_clear(v["clear"])
         for k in ("colors", "width"):
             if v[k] is not None:
                 if isinstance(v[k], bool) or not isinstance(v[k], (int, float)) or int(v[k]) != v[k]:
@@ -229,6 +237,7 @@ class StillSettings:
             if len(self.palette) > colors_mod.MAX_COLORS:
                 raise ValueError(f"パレットの色が多すぎます（{len(self.palette)} 色。{colors_mod.MAX_COLORS} 色まで）")
         self.crop = crop_mod.parse_crop(self.crop)
+        self.clear = clear_mod.parse_clear(self.clear)
         self.aspect = aspect_mod.parse_aspect(self.aspect)
         # 比率が元のままなら切る位置は使わないので、既定に戻す（「変えた項目」にも数えない）
         self.anchor = aspect_mod.parse_anchor(self.anchor) if self.aspect is not None else aspect_mod.DEFAULT_ANCHOR
@@ -245,6 +254,9 @@ class StillSettings:
                 v.pop(k)
         if self.crop is None:
             for k in _CROP_ITEMS:
+                v.pop(k)
+        if self.clear is None:
+            for k in _CLEAR_ITEMS:
                 v.pop(k)
         return v
 
@@ -290,6 +302,8 @@ class StillSettings:
             out["crop"] = list(self.crop)
         if self.palette is not None:   # 読み込んだパレット（無いときは書かない。前と同じバイト列にするため）
             out["palette"] = [_hex(c) for c in self.palette]
+        if self.clear is not None:   # 透明にしないときは書かない（前と同じバイト列にするため）
+            out["clear"] = self.clear.to_json()
         return out
 
 
@@ -314,6 +328,7 @@ class StillResult:
     aspect: dict | None = None                 # 比率に合わせて切り抜いたときだけ（JSON の `aspect`）
     crop: dict | None = None                   # 四角く切り抜いたときだけ（JSON の `crop`）
     fill: int = 0                              # 余白の色の番号（いちばん暗い色。読み込んだパレットでは 0 番とは限らない）
+    cleared: clear_mod.Cleared | None = None   # 選んだ色を透明にしたときだけ（透明のドットの番号は len(palette)）
 
     def overlay(self) -> np.ndarray:
         """整えた範囲の見える化（出力の大きさの RGBA。表示だけに使う）。整えていなければ全部透明。"""
@@ -361,8 +376,16 @@ class StillResult:
     def size(self) -> tuple[int, int]:
         return int(self.index.shape[1]), int(self.index.shape[0])
 
+    @property
+    def transparent(self) -> int | None:
+        """透明の番号（パレットの終わりに足す番号。透明にしていなければ None）。"""
+        return None if self.cleared is None else self.cleared.transparent
+
     def rgb(self) -> np.ndarray:
-        return self.palette[self.index]
+        """色の絵（H×W×3）。透明にしたドットは黒。"""
+        if self.cleared is None:
+            return self.palette[self.index]
+        return np.concatenate([self.palette, np.zeros((1, 3), np.uint8)])[self.index]
 
 
 def _hex(c) -> str:
@@ -389,6 +412,26 @@ def convert_still(rgba: np.ndarray, settings: StillSettings | None = None) -> St
     """RGBA（か RGB）の配列を変換する。止めるときは `StillError`。"""
     s = settings or StillSettings()
     s.validate()
+    return clear_step(_convert_body(rgba, s))
+
+
+def clear_step(res: StillResult) -> StillResult:
+    """工程のいちばん最後: 選んだ色を透明にする（`settings.clear` が None なら res のまま）。res は書き換えない。"""
+    c = res.settings.clear
+    if c is None:
+        return res
+    try:
+        done = clear_mod.clear_dots(res.index, len(res.palette), c)
+    except clear_mod.ClearError as e:
+        raise StillError(str(e), [], "clear") from e
+    # 透明にして使われなくなった色もパレットに残す（番号をそろえるため）。数は数え直す
+    counts = colors_mod.count_indices(done.index[~done.mask], len(res.palette))
+    return dataclasses.replace(res, index=done.index, counts=counts, cleared=done,
+                               warnings=list(res.warnings) + done.warnings)
+
+
+def _convert_body(rgba: np.ndarray, s: StillSettings) -> StillResult:
+    """変換の工程（選んだ色を透明にする、の前まで）。s は確かめた設定。"""
     a = np.asarray(rgba)
     photo = None
     if a.ndim == 3 and a.shape[2] == 3 and a.dtype == np.uint8:
@@ -580,14 +623,22 @@ def png_bit_depth(colors: int) -> int:
     return 1 if colors <= 2 else 2 if colors <= 4 else 4 if colors <= 16 else 8
 
 
-def encode_indexed_png(index: np.ndarray, palette: np.ndarray) -> bytes:
+def encode_indexed_png(index: np.ndarray, palette: np.ndarray, transparent: int | None = None) -> bytes:
     """インデックスカラーの PNG（パレットは palette の色だけ。ビット深度は色数に合わせて 1・2・4・8）。
 
     Pillow で書くと、Pillow の版で圧縮のしかたが変わり（手元の 13.0 と Pyodide の 10.2 で IDAT が違った）、
     CLI とブラウザ版でバイトがそろわないので、標準ライブラリの zlib で自分で書く（行のフィルタはなし、圧縮は 9）。
+
+    `transparent`（= len(palette)）を渡すと、パレットの終わりに透明の番号を 1 つ足し（色は黒）、tRNS でその番号だけを透明にする。
     """
     idx = np.ascontiguousarray(index, dtype=np.uint8)
     pal = np.asarray(palette, np.uint8).reshape(-1, 3)
+    trns = b""
+    if transparent is not None:
+        if transparent != len(pal):
+            raise ValueError("透明の番号はパレットの終わり（色の数）です")
+        pal = np.concatenate([pal, np.zeros((1, 3), np.uint8)])
+        trns = _png_chunk(b"tRNS", b"\xff" * transparent + b"\x00")
     h, w = idx.shape
     if not 1 <= len(pal) <= 256:
         raise ValueError(f"パレットの色数は 1〜256 です（{len(pal)}）")
@@ -602,7 +653,7 @@ def encode_indexed_png(index: np.ndarray, palette: np.ndarray) -> bytes:
     packed = (rows << shifts).sum(axis=-1).astype(np.uint8)
     raw = np.concatenate([np.zeros((h, 1), np.uint8), packed], axis=1).tobytes()   # 各行の先頭はフィルタ 0
     ihdr = struct.pack(">IIBBBBB", w, h, depth, 3, 0, 0, 0)
-    return (b"\x89PNG\r\n\x1a\n" + _png_chunk(b"IHDR", ihdr) + _png_chunk(b"PLTE", pal.tobytes())
+    return (b"\x89PNG\r\n\x1a\n" + _png_chunk(b"IHDR", ihdr) + _png_chunk(b"PLTE", pal.tobytes()) + trns
             + _png_chunk(b"IDAT", zlib.compress(raw, 9)) + _png_chunk(b"IEND", b""))
 
 
@@ -643,6 +694,7 @@ def result_info(res: StillResult, source: str = "") -> dict:
         **({} if res.lone is None else {"tidy_dots": {"changed": res.lone.count, "settings": res.lone.settings}}),
         **({} if res.tidied is None else {"pattern": pattern_info(res.tidied)}),
         **({} if res.outline is None else {"outline": {"drawn": res.outline.count, "settings": res.outline.settings}}),
+        **({} if res.cleared is None else {"clear": res.cleared.describe(res.palette)}),
         "settings": s.to_json(),
         **({} if (preset := s.preset_info()) is None else {"preset": preset}),
         "warnings": list(res.warnings),
@@ -684,24 +736,38 @@ def decode_image(data: bytes) -> np.ndarray:
         return to_rgba(img)
 
 
-def convert_still_bytes(data: bytes, source: str = "", settings: StillSettings | dict | None = None) -> dict:
-    """画像ファイルのバイト列から、PNG と JSON のバイト列を作る（CLI とブラウザ版で共通。例外は投げる）。
-
-    戻り値: {"png": bytes, "json": str, "info": dict, "result": StillResult}
-    """
-    if not isinstance(settings, StillSettings):
-        settings = StillSettings.from_dict(dict(settings or {}))
+def _convert_body_bytes(data: bytes, settings: StillSettings) -> StillResult:
+    """画像ファイルのバイト列を、透明にする前まで変換する。"""
     if photo_mod.is_heif(data):
         raise StillError(HEIF_MESSAGE, kind="format")
     if settings.orient:   # 写真の向き（EXIF）を直して読む（切のときの読み方は前のまま）
         rgb, orientation = photo_mod.decode_photo(data)
-        res = convert_still(rgb, settings)
+        settings.validate()
+        res = _convert_body(rgb, settings)
         res.orientation = orientation
     else:
-        res = convert_still(decode_image(data), settings)
+        settings.validate()
+        res = _convert_body(decode_image(data), settings)
+    return res
+
+
+def convert_still_bytes(data: bytes, source: str = "", settings: StillSettings | dict | None = None,
+                        base: StillResult | None = None) -> dict:
+    """画像ファイルのバイト列から、PNG と JSON のバイト列を作る（CLI とブラウザ版で共通。例外は投げる）。
+
+    `base` は同じ画像・透明にする所のほかは同じ設定で、透明にする前まで変換した結果（画面で、ドットを指すたびに
+    変換し直さないため。結果は base が無いときと同じバイト列）。
+    戻り値: {"png": bytes, "json": str, "info": dict, "result": StillResult, "base": StillResult（透明にする前）}
+    """
+    if not isinstance(settings, StillSettings):
+        settings = StillSettings.from_dict(dict(settings or {}))
+    settings.validate()
+    if base is None:
+        base = _convert_body_bytes(data, dataclasses.replace(settings, clear=None))
+    res = clear_step(dataclasses.replace(base, settings=settings))
     info = result_info(res, source)
-    return {"png": encode_indexed_png(res.index, res.palette), "json": info_json_text(info), "info": info,
-            "result": res}
+    return {"png": encode_indexed_png(res.index, res.palette, res.transparent), "json": info_json_text(info),
+            "info": info, "result": res, "base": base}
 
 
 def palette_text(palette: np.ndarray, name: str) -> str:
@@ -734,13 +800,32 @@ def error_detail(exc: BaseException) -> str:
     return f"{env}\n{tb}".rstrip()
 
 
+# 画面の「選んだ色を透明にする」: 透明にする前までの変換の結果を 1 つ取っておく（ドットを指すたびに変換し直さない）。
+# 鍵は画像のバイト列の SHA-256 と、透明にする所を除いた設定（同じなら、変換し直しても同じ結果になる）
+_WEB_BASE: dict = {"key": None, "base": None}
+
+
+def _web_key(data: bytes, settings: StillSettings) -> tuple:
+    import hashlib
+    s = dataclasses.replace(settings, clear=None)
+    return (hashlib.sha256(bytes(data)).hexdigest(), json.dumps(s.to_json(), sort_keys=True),
+            json.dumps(s._all_values(), sort_keys=True))
+
+
 def still_for_web(data: bytes, name: str = "", settings_json: str = "{}") -> str:
     """画面から呼ぶ形。結果は JSON 文字列（PNG は base64、JSON ファイルの中身は文字列のまま）。例外は投げない。"""
     try:
         values = json.loads(settings_json or "{}")
         if not isinstance(values, dict):
             raise ValueError("設定は {\"colors\": 16} のような形で渡してください")
-        out = convert_still_bytes(data, name, values)
+        settings = StillSettings.from_dict(values)
+        key = _web_key(data, settings)
+        base = _WEB_BASE["base"] if _WEB_BASE["key"] == key else None
+        if base is None:
+            _WEB_BASE.update(key=None, base=None)
+            base = _convert_body_bytes(data, dataclasses.replace(settings, clear=None))
+            _WEB_BASE.update(key=key, base=base)
+        out = convert_still_bytes(data, name, settings, base=base)
     except Exception as e:  # 画面にそのまま出すので、どんなエラーでも言葉にして返す
         res = {"ok": False, "error": friendly_error(e), "kind": getattr(e, "kind", "error"),
                "candidates": list(getattr(e, "candidates", []) or [])}
@@ -771,10 +856,25 @@ def still_for_web(data: bytes, name: str = "", settings_json: str = "{}") -> str
         extra["aspect"] = info["aspect"]
     if out["result"].crop is not None:
         extra["crop"] = info["crop"]
+    if out["result"].cleared is not None:
+        extra["clear"] = info["clear"]
     return json.dumps({"ok": True, "png_base64": base64.b64encode(out["png"]).decode("ascii"), "json_text": out["json"],
                        "width": info["width"], "height": info["height"], "palette": info["palette"],
                        "dots": info["dots"], "colors": info["colors"], "canvas": info["canvas"],
                        "warnings": info["warnings"], **extra}, ensure_ascii=False)
+
+
+def clear_pick_for_web(x: int, y: int) -> str:
+    """画面の「その色を全部」: 結果の絵の (x, y) のドットの、透明にする前の色の番号（最後に変換した絵から）。"""
+    base = _WEB_BASE["base"]
+    if base is None:
+        return json.dumps({"ok": False, "error": "先に変換してください"}, ensure_ascii=False)
+    h, w = base.index.shape
+    x, y = int(x), int(y)
+    if not (0 <= x < w and 0 <= y < h):
+        return json.dumps({"ok": False, "error": f"{x},{y} は絵（{w}×{h} ドット）の外です"}, ensure_ascii=False)
+    i = int(base.index[y, x])
+    return json.dumps({"ok": True, "index": i, "hex": _hex(base.palette[i])}, ensure_ascii=False)
 
 
 def palette_read_for_web(data: bytes, name: str) -> str:
