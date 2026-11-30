@@ -904,3 +904,41 @@ JSON（`<出力名>.json`）の形:
   `input` は向きを直した後の大きさ
 - `--outline` のときは `settings` に `"outline": true` と、`outline`: `{"drawn": 線を引いたドット数, "settings": {"min_diff": 0.25, "space": "OKLab L", "neighbors": 4, "side": "darker", "color": "darkest"}}` が入る。
   98・今風モードで使わないときの出力（JSON も）は前とバイト単位で同じ（`tests/test_still_photo.py`）
+
+### 色を入れ替えて動かす（`python -m apps.still animate`）
+
+変換した PNG（仕上げた PNG でもよい）の、選んだ場所の色だけを一定の間隔で入れ替えて GIF にする（`retrocore/still/animate.py`。使い方は
+[apps/still/README.md](../apps/still/README.md) の「色を入れ替えて動かす」）。変換はし直さず、変換の CLI のオプション・出力は変わらない。
+ブラウザ版の「色を入れ替えて動かす（GIF）」と同じ関数で、同じ PNG と設定なら GIF と JSON はバイト単位で同じ（`tests/test_still_animate.py`）。
+
+```bash
+python -m apps.still animate 夜景.png --effect "点滅 5,1 長さ 6,1 時間 150 四角 10,20,80,30 ずらす" --out out/still/夜景
+python -m apps.still animate 滝.png -e "cycle 8,9,10,11 ms 100 rect 40,0,20,90 reverse" --scale 2
+python -m apps.still animate 夜景.png --effects 夜景.effects.json
+```
+
+| オプション | 内容 |
+| --- | --- |
+| `input` | PNG。インデックスカラーなら色の番号は PNG のパレットの順、そうでなければ使っている色を暗い順に並べた番号（256 色まで） |
+| `--effect` / `-e` | 効果を 1 行で（何度でも。4 つまで）。下の書き方 |
+| `--effects FILE` | 効果の設定の JSON（`{"effects": [...], "scale": 1}`。画面の「効果の設定を保存」や出力の JSON）。`--effect` はその後ろに足す |
+| `--scale N` | GIF の拡大（1〜4。既定 1） |
+| `--out` / `-o` | 出力名（拡張子なし）。`<出力名>.gif` と `<出力名>.json`。既定 `out/still/<入力の名前>_anim` |
+| `-q` | 結果の表示を減らす |
+
+効果の 1 行の書き方（日本語と英字のキーのどちらでも。空白で区切る）:
+
+| 書き方 | 内容 |
+| --- | --- |
+| `点滅`・`blink` / `回す`・`cycle` | 動き方（必ず書く）。すぐ後の数の並び（`5,1`）が色の並び（`色 5,1`・`colors 5,1` でも） |
+| `長さ 6,1`・`len 6,1` | 色ごとの回数（既定は全部 1）。数は色の並びと同じ |
+| `時間 150`・`ms 150` | 1 回の入れ替えのミリ秒（10〜60000、10 単位。既定 150） |
+| `四角 X,Y,幅,高さ`・`rect …` | 場所（ドットの単位。何度でも。省けば絵の全体）。絵からはみ出すとエラー |
+| `ずらす`・`stagger`、`種 3`・`seed 3` | 点滅のときだけ。塊ごとに始まりをずらす（種の既定 0） |
+| `順`・`forward` / `逆`・`reverse`・`backward` | 回すの向き（既定は順） |
+
+出力の JSON: `app`（`"still-animate"`）・`version`・`source`・`width`・`height`・`indexed_png`・`palette`（`index`・`hex`・`count`、透明・半透明の色は `alpha`）・
+`effects`（設定の値と、`moving` 動かしたドット数・`in_area`／`outside` 場所の中／外の並びの色ごとのドット数・`period_ms` 1 周・ずらしたときは `blobs` 塊の数）・
+`scale`・`loop_ms`（すべてがそろう長さ）・`frames`（まとめる前のコマ数）・`gif`（Sprite の `make_gif` の `durations`・`frames_of`・`merged`・`colors` など）・`warnings`。
+止めるとき（日本語のエラー）: 効果が無い・5 つ以上・色の番号がパレットに無い・並びが 1 色か同じ番号が 2 回・時間が 10 単位でない・四角がはみ出す・
+2 つの効果が同じドットを動かす・240 コマを超える

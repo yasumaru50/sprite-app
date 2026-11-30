@@ -840,4 +840,10 @@ def spec() -> dict:
             "default_anchor": list(aspect_mod.DEFAULT_ANCHOR),
             "items": list(ITEMS),
             "max_side": MAX_SIDE,
+            "animate": _animate_spec(),   # 色を入れ替えて動かす（GIF）の上限・既定（retrocore/still/animate.py）
             "guide": guide_mod.spec()}   # 「？」の説明の文（CLI の --help と共通。retrocore/still/guide.py）
+
+
+def _animate_spec() -> dict:
+    from .animate import spec as animate_spec
+    return animate_spec()
