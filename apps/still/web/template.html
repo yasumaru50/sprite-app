@@ -241,6 +241,15 @@
             <small class="help guide" data-help-at="canvas-label" data-guide="canvas"></small>
           </div>
         </div>
+        <div class="controls" style="margin-top:10px">
+          <div class="field">
+            <span class="label" id="palette-label">パレット（ほかの絵と色をそろえる）</span>
+            <input type="file" id="palette-file" accept=".hex,.gpl,.png" aria-labelledby="palette-label">
+            <span class="note" id="palette-status" role="status" aria-live="polite">なし（自動で色を選びます）</span>
+            <button type="button" class="secondary" id="palette-clear" hidden>パレットを外す</button>
+            <small class="help guide" data-help-at="palette-label" data-guide-extra="palette"></small>
+          </div>
+        </div>
       </div>
     </details>
 
@@ -284,12 +293,16 @@
         <div class="meta" id="out-meta"></div></div>
     </div>
     <h2 style="font-size:1em;margin:14px 0 0" id="pal-title">パレット</h2>
-    <div class="note help" data-help-at="pal-title">左から暗い順（0 番がいちばん暗い色）。上が番号と色、下が RGB 各 0〜15（4096 色に丸めたとき）と使ったドット数</div>
+    <div class="note help" data-help-at="pal-title">左から暗い順（0 番がいちばん暗い色。パレットを読んだときはファイルの順のまま）。上が番号と色、下が RGB 各 0〜15（4096 色に丸めたとき）と使ったドット数</div>
     <div class="swatches" id="swatches"></div>
     <div class="actions">
       <a class="button" id="dl-png" aria-disabled="true">PNG を保存</a>
       <a class="button secondary" id="dl-json" aria-disabled="true">JSON を保存</a>
+      <button type="button" class="secondary" id="dl-palette-gpl" disabled>パレットを保存（.gpl）</button>
+      <button type="button" class="secondary" id="dl-palette-hex" disabled>（.hex）</button>
+      <span class="note" id="palette-save-status" role="status" aria-live="polite"></span>
     </div>
+    <small class="help guide" id="palette-save-help" data-guide-extra="save_palette"></small>
   </section>
 
   <footer>
@@ -305,7 +318,7 @@
 <script id="worker-src" type="text/plain">
 // ---- Web Worker（変換中も画面が固まらないよう、Python は別のスレッドで動かす） ----
 let pyodide = null;
-let stillForWeb = null;
+let stillForWeb = null, paletteReadForWeb = null, paletteSaveForWeb = null;
 async function init(indexURL, sources) {
   importScripts(indexURL + "pyodide.js");
   pyodide = await loadPyodide({ indexURL });
@@ -319,11 +332,15 @@ async function init(indexURL, sources) {
   pyodide.runPython([
     "import sys",
     `sys.path.insert(0, "${root}")`,
-    "from retrocore.still.convert import still_for_web",
+    "from retrocore.still.convert import still_for_web, palette_read_for_web, palette_save_for_web",
     "def still_app_convert(js_bytes, name, settings_json):",
     "    return still_for_web(js_bytes.to_bytes(), name, settings_json)",
+    "def still_app_palette_read(js_bytes, name):",
+    "    return palette_read_for_web(js_bytes.to_bytes(), name)",
   ].join("\n"));
   stillForWeb = pyodide.globals.get("still_app_convert");
+  paletteReadForWeb = pyodide.globals.get("still_app_palette_read");
+  paletteSaveForWeb = pyodide.globals.get("palette_save_for_web");
 }
 self.onmessage = async (ev) => {
   const msg = ev.data;
@@ -333,6 +350,14 @@ self.onmessage = async (ev) => {
       self.postMessage({ type: "ready", id: msg.id });
     } else if (msg.type === "convert") {
       const json = stillForWeb(new Uint8Array(msg.bytes), msg.name, JSON.stringify(msg.settings));
+      self.postMessage({ type: "result", id: msg.id, result: JSON.parse(json) });
+    } else if (msg.type === "palette-read") {
+      // パレットを読む: CLI の --palette と同じ読み方
+      const json = paletteReadForWeb(new Uint8Array(msg.bytes), msg.name);
+      self.postMessage({ type: "result", id: msg.id, result: JSON.parse(json) });
+    } else if (msg.type === "palette-save") {
+      // パレットを保存: CLI の --save-palette と同じ中身（PNG の番号の順）
+      const json = paletteSaveForWeb(JSON.stringify(msg.colors), msg.name);
       self.postMessage({ type: "result", id: msg.id, result: JSON.parse(json) });
     }
   } catch (e) {
@@ -360,6 +385,14 @@ function guideLines(box, lines) {
 }
 for (const el of document.querySelectorAll("[data-guide]")) {
   const g = SPEC.guide.items[el.dataset.guide];
+  guideLines(el, g.lines);
+  const cli = document.createElement("span");
+  cli.className = "guide-cli";
+  cli.textContent = `CLI の ${g.cli}`;
+  el.appendChild(cli);
+}
+for (const el of document.querySelectorAll("[data-guide-extra]")) {   // 項目でないもの（パレット）
+  const g = SPEC.guide.extras[el.dataset.guideExtra];
   guideLines(el, g.lines);
   const cli = document.createElement("span");
   cli.className = "guide-cli";
@@ -546,6 +579,8 @@ $("find-grid").addEventListener("change", () => {
 // ---- 折りたたむ欄: 選んだ初めの設定の値から変えた項目があれば、見出しと初めの設定の横に「（変更あり）」 ----
 const foldDefaults = new Map();
 function ctlValue(el) { return el.type === "checkbox" ? el.checked : el.value; }
+// 読み込んだパレット（CLI の --palette。"#rrggbb" の並び）と、いまの結果のパレット（保存用。PNG の番号の順）
+const stillPalette = { colors: null, name: "", result: null };
 function foldControls() { return [...$("fold-need").querySelectorAll("input, select")]; }
 function foldRefresh() {
   // 横のマス数は「横のマス数で分ける」のときだけ数える（マス目を探すときは使わない）
@@ -553,8 +588,9 @@ function foldRefresh() {
   const changed = foldControls().some((el) => foldDefaults.has(el) && !el.disabled
                                                && !(el.closest("[hidden]"))
                                                && ctlValue(el) !== foldDefaults.get(el));
-  $("fold-need").querySelector(".fold-mark").hidden = !changed;
-  $("mode-mark").hidden = !changed;
+  const marked = changed || !!stillPalette.colors;   // パレットを選んでいるときも「変更あり」
+  $("fold-need").querySelector(".fold-mark").hidden = !marked;
+  $("mode-mark").hidden = !marked;
 }
 $("fold-need").addEventListener("input", foldRefresh);
 $("fold-need").addEventListener("change", foldRefresh);
@@ -604,6 +640,7 @@ function currentSettings() {
     tidy_pattern: $("tidy-pattern").checked,
     outline: $("outline").checked,
     canvas: cw === "" ? null : [intField("canvas-w", "キャンバスの幅"), intField("canvas-h", "キャンバスの高さ")],
+    ...(stillPalette.colors ? { palette: stillPalette.colors } : {}),   // 選んだときだけ送る（無いときは前と同じ）
   };
 }
 
@@ -729,6 +766,9 @@ function clearResult(text) {
   $("swatches").innerHTML = "";
   setLink("dl-png", null);
   setLink("dl-json", null);
+  stillPalette.result = null;
+  $("dl-palette-gpl").disabled = $("dl-palette-hex").disabled = true;
+  $("palette-save-status").textContent = "";
   showWarnings([]);
   render();
 }
@@ -864,6 +904,8 @@ async function runConvert() {
       el.title = `${p.index} 番 ${p.hex}（RGB ${p.rgb.join(", ")}${p.rgb4 ? ` ／ 各 0〜15: ${p.rgb4.join(", ")}` : ""}）${p.count} ドット`;
       $("swatches").appendChild(el);
     }
+    stillPalette.result = result.palette.map((p) => p.hex);
+    $("dl-palette-gpl").disabled = $("dl-palette-hex").disabled = false;
     showWarnings(result.warnings);
     render();
     setStatus(`変換しました（${((performance.now() - t0) / 1000).toFixed(1)} 秒）。`, false);
@@ -877,6 +919,47 @@ async function runConvert() {
   }
 }
 $("run").addEventListener("click", runConvert);
+
+// ---- パレット（CLI の --palette・--save-palette と同じ関数） ----
+function paletteShow(text) {
+  $("palette-status").textContent = text || (stillPalette.colors
+    ? `${stillPalette.name}（${stillPalette.colors.length} 色）の色だけで描きます` : "なし（自動で色を選びます）");
+  $("palette-clear").hidden = !stillPalette.colors;
+  foldRefresh();
+}
+$("palette-file").addEventListener("change", async () => {
+  const f = $("palette-file").files[0];
+  $("palette-file").value = "";
+  if (!f) return;
+  if (!ready) { paletteShow("準備ができてから選んでください"); return; }
+  const bytes = new Uint8Array(await f.arrayBuffer());
+  const { result } = await call({ type: "palette-read", bytes: bytes.buffer, name: f.name });
+  if (!result.ok) { paletteShow(`読めませんでした: ${result.error}`); return; }
+  stillPalette.colors = result.colors;
+  stillPalette.name = f.name;
+  paletteShow();
+  if (srcBytes) runConvert();
+});
+$("palette-clear").addEventListener("click", () => {
+  stillPalette.colors = null;
+  stillPalette.name = "";
+  paletteShow();
+  if (srcBytes) runConvert();
+});
+async function paletteSave(ext) {
+  if (!stillPalette.result || busy) return;
+  const name = `${outName()}.${ext}`;
+  const { result } = await call({ type: "palette-save", colors: stillPalette.result, name });
+  if (!result.ok) { $("palette-save-status").textContent = result.error; return; }
+  const url = URL.createObjectURL(new Blob([result.text], { type: "text/plain" }));
+  const a = document.createElement("a");
+  a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  $("palette-save-status").textContent = `${name}（${result.count} 色）を保存しました`;
+}
+$("dl-palette-gpl").addEventListener("click", () => paletteSave("gpl"));
+$("dl-palette-hex").addEventListener("click", () => paletteSave("hex"));
 
 async function boot() {
   setStatus("準備中です。Python（Pyodide）を読み込んでいます（初回は 10〜30 秒ほどかかります）…", true);

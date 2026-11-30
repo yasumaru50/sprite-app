@@ -234,3 +234,25 @@ def merge_similar(index: np.ndarray, palette: np.ndarray, counts: np.ndarray, ke
     remap[used] = np.arange(len(used))
     lut = remap[target].astype(np.uint8)
     return Similar(lut[np.asarray(index)], pal[used].copy(), n[used], pairs)
+
+
+def count_indices(index: np.ndarray, n: int) -> np.ndarray:
+    """番号ごとのドット数（長さ n。使っていない番号は 0。np.bincount は 32 ビットで型のエラーになりやすいので np.unique で数える）。"""
+    used, c = np.unique(np.asarray(index).reshape(-1), return_counts=True)
+    out = np.zeros(n, np.int64)
+    out[used.astype(np.int64)] = c
+    return out
+
+
+def fixed_palette(rgb: np.ndarray, palette: np.ndarray) -> Reduced:
+    """読み込んだパレット（CLI の --palette・画面の「パレットを読む」）の色だけにする。
+
+    色を選ぶ・4 ビットに丸める・使わない色を外す、はしない（パレットはファイルの順のまま。番号がほかの絵とそろう）。
+    全部のドットを、パレットの中でいちばん近い色（OKLab の距離。同じ距離なら番号の小さい方）にする。
+    `darkest` はパレットの中でいちばん暗い色（輪郭の線・余白・ディザで守る色）。
+    """
+    pal = np.asarray(palette, np.uint8).reshape(-1, 3)
+    index = nearest_index(rgb, pal).astype(np.uint8)
+    counts = count_indices(index, len(pal))
+    darkest = pal[int(dark_order(pal)[0])].copy()
+    return Reduced(index, pal.copy(), counts, darkest, len(pal), 0)

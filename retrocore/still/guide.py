@@ -138,6 +138,23 @@ ITEMS = {
 }
 
 
+# 項目（初めの設定の値）ではないもの。ほかの絵と色をそろえる（CLI と画面のパレットの欄）
+EXTRAS = {
+    "palette": {
+        "kind": "value", "cli": "--palette",
+        "lead": "選んだパレットの色だけで描く（ファイルの順のまま、使わない色も残すので、ほかの絵と色の番号がそろう）",
+        "care": "色を選ぶ・4096 色に丸める・似た色をまとめるはしない。輪郭の線と余白は、パレットのいちばん暗い色",
+        "suits": "背景どうし・背景とキャラの色をそろえたいとき。前に保存したパレット（.hex・.gpl）か、色の見本の .png",
+    },
+    "save_palette": {
+        "kind": "value", "cli": "--save-palette",
+        "lead": "結果の色を、PNG の番号の順のままパレットのファイル（.gpl・.hex）に保存する",
+        "care": "並べ替えないので、読み直すと同じ番号になる。Aseprite・Pixelorama でも読める",
+        "suits": "1 枚目の色を、2 枚目からの絵に使いたいとき",
+    },
+}
+
+
 def lines(entry: dict, lead_label: str) -> list[list[str]]:
     """3 行（[見出し, 文] の組）。"""
     return [[lead_label, entry["lead"]], [LINE_LABELS["care"], entry["care"]], [LINE_LABELS["suits"], entry["suits"]]]
@@ -147,13 +164,20 @@ def spec() -> dict:
     """ブラウザ版に埋め込む説明（項目・初めの設定ごとの 3 行と CLI のオプション）。"""
     return {"modes": {k: {"lines": lines(v, LEAD_LABELS["select"])} for k, v in MODES.items()},
             "mode_order": list(MODES),   # 埋め込む JSON はキーを並べ替えるので、並びは別に持つ
-            "items": {k: {"lines": lines(v, LEAD_LABELS[v["kind"]]), "cli": v["cli"]} for k, v in ITEMS.items()}}
+            "items": {k: {"lines": lines(v, LEAD_LABELS[v["kind"]]), "cli": v["cli"]} for k, v in ITEMS.items()},
+            "extras": {k: {"lines": lines(v, LEAD_LABELS[v["kind"]]), "cli": v["cli"]} for k, v in EXTRAS.items()}}
 
 
 def cli_help(item: str, note: str = "") -> str:
     """CLI の --help の説明（1 行目の文のあとに、CLI だけの補足 note を足す）。"""
     text = ITEMS[item]["lead"]
     return (f"{text}。{note}" if note else text).replace("%", "%%")   # argparse は % を書式に使う
+
+
+def extra_help(item: str, note: str = "") -> str:
+    """CLI の --help の説明（項目でないもの。`EXTRAS`）。"""
+    text = EXTRAS[item]["lead"]
+    return (f"{text}。{note}" if note else text).replace("%", "%%")
 
 
 def mode_help(mode: str) -> str:
