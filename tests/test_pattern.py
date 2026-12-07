@@ -74,7 +74,9 @@ def test_hires_tile_is_seamless(key):
     two = render.raster_tile(w2, h2, prims2, COLORS, 256).astype(int)
     assert two.shape[:2] == (one.shape[0] * 2, one.shape[1] * 2)
     diff = np.abs(np.tile(one, (2, 2, 1)) - two)
-    assert diff.mean() < 0.5 and np.mean(diff.max(axis=2) > 8) < 0.005
+    # 毘沙門亀甲はタイルの縦横の比が無理数で、PNG の高さを整数に丸めたぶん縦に少し伸び縮みし、斜めの線が多いので縁の違いが少し多い
+    tol = 0.012 if key == "bishamon" else 0.005
+    assert diff.mean() < 0.5 and np.mean(diff.max(axis=2) > 8) < tol
 
 
 # ---- 小さくして形が残るか ----
@@ -82,7 +84,8 @@ def test_hires_tile_is_seamless(key):
 @pytest.mark.parametrize("key,size", CASES)
 def test_both_colors_used(key, size):
     frac = _tile(key, size).mean()
-    assert 0.1 < frac < 0.9
+    lo = 0.03 if key == "bishamon" else 0.1          # 毘沙門亀甲は 1 ドットの線だけ
+    assert lo < frac < 0.9
 
 
 def test_ichimatsu_is_checkerboard():
@@ -398,10 +401,83 @@ def test_argyle_lines(size):
     assert t.mean() == 0.5
 
 
-@pytest.mark.parametrize("key", ["argyle", "octagon"])
+@pytest.mark.parametrize("key", ["argyle", "octagon", "tasuki", "bishamon", "same"])
 def test_new_16_is_skipped_with_warning(key):
     res = make_pattern(PatternSettings(key, png_width=64), "a")
     assert 16 not in res.pixel_tiles and any("16 px" in w for w in res.warnings)
+
+
+@pytest.mark.parametrize("size", [48, 96])
+def test_bishamon_trios(size):
+    """線は全部つながり、線で区切られた地（Ｙの字の形）は 1 つのタイルに 4 つ（六角形 12 個を 3 つずつ）。"""
+    t = _tile("bishamon", size)
+    assert _components(t == 1, eight=True) == 1 and _components(t == 0) == 4
+
+
+def test_bishamon_small_sizes_skipped():
+    res = make_pattern(PatternSettings("bishamon", png_width=64), "b")
+    assert sorted(res.pixel_tiles) == [48]
+    assert sum("px のドット絵" in w for w in res.warnings) == 2           # 16・32 px は割り切れなくても止めずに警告
+
+
+@pytest.mark.parametrize("size", [32, 48])
+def test_tasuki_double_lines(size):
+    """2 本ずつの斜めの線が全部つながり、線に囲まれた地は大きなひし形 8 つと、2 本の線のあいだの小さな地。"""
+    t = _tile("tasuki", size)
+    assert _components(t == 1) == 1 and _components(t == 0) == 32
+    big = [n for n in [_components(t == 0, min_size=size * size // 32)]]
+    assert big == [8]
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_stripes(size):
+    """滝縞は 4 本の縞が細くなっていく・よろけ縞は 2 本の縞が行ごとに横にずれる・山道は 4 本の山の形の縞。"""
+    t = _tile("takijima", size)
+    widths = [int(w) for w in np.diff(np.flatnonzero(np.diff(np.r_[0, t[0], 0])))[::2]]
+    assert widths == [4 * size // 16, 3 * size // 16, 2 * size // 16, size // 16] and (t == t[:1]).all()
+    t = _tile("yoroke", size)
+    assert _components(t == 1) == 2 and t.mean() == 0.5
+    assert not (t == t[:1]).all()                                        # 揺れている
+    t = _tile("yamamichi", size)
+    assert _components(t == 1) == 4 and _components(t == 0) == 4 and np.array_equal(t, t[:, ::-1])
+
+
+@pytest.mark.parametrize("size", [48, 96])
+def test_same_dots(size):
+    """点は 48 個が離れて並び（欠けた点を作らない: どの点も同じ大きさ）、地は全部つながる。"""
+    t = _tile("same", size)
+    assert _components(t == 1, eight=True) == 48 and _components(t == 0) == 1
+    assert np.array_equal(t, t[:, ::-1])
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_kasuri(size):
+    """井桁は 4 つで、真ん中に地の四角が残る。十字絣は 4 つ。どちらも 1 段おきに半分ずれる。"""
+    t = _tile("igeta", size)
+    C = size // 2
+    assert _components(t == 1) == 4 and _components(t == 0) == 1 + 4
+    assert np.array_equal(t[C:], np.roll(t[:C], C // 2, axis=1))
+    t = _tile("juji", size)
+    assert _components(t == 1) == 4 and _components(t == 0) == 1
+    assert np.array_equal(t[C:], np.roll(t[:C], C // 2, axis=1))
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_gingham_plain_weave(size):
+    """同じ色の糸が交わる所は無地、違う色が交わる所は 1 本ずつの市松。"""
+    t = _tile("gingham", size)
+    c = size // 16
+    cells = t[::c, ::c]
+    assert cells[:8, :8].all() and not cells[8:, 8:].any()
+    mixed = cells[:8, 8:]
+    assert np.array_equal(mixed, (np.add.outer(np.arange(8), np.arange(8, 16)) % 2 == 1).astype(np.uint8))
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_diamond_twill(size):
+    t = _tile("diamond_twill", size)
+    assert t.mean() == 0.5 and _components(t == 1) == 2 and _components(t == 0) == 2
+    assert np.array_equal(t, t.T) and np.array_equal(t, t[::-1]) and np.array_equal(t, t[:, ::-1])
 
 
 CHIDORI_KEY = ("####..##", "#####..#", "######..", "####.##.", "##......", ".##.....", "..##....", "#..#....")
@@ -417,7 +493,9 @@ def test_chidori_houndstooth(size):
 
 @pytest.mark.parametrize("key", ["ichimatsu", "meander", "shippo", "star", "celtic", "tatewaku", "yagasuri", "ajiro",
                                  "higaki", "komochi", "chidori", "amime", "wachigai", "spiral", "mimasu", "sankuzushi",
-                                 "matsukawabishi", "fundo", "gyogi", "kakudoshi", "octagon", "herringbone"])
+                                 "matsukawabishi", "fundo", "gyogi", "kakudoshi", "octagon", "herringbone",
+                                 "tasuki", "takijima", "yoroke", "yamamichi", "same", "igeta", "juji", "gingham",
+                                 "diamond_twill"])
 def test_pixel_and_vector_agree(key):
     """塗り分けの文様は、ドット絵と高解像度の絵がほぼ同じ形（同じ元から描いている）。"""
     m = MOTIFS[key]

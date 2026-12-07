@@ -153,8 +153,10 @@ def make_pattern(s: PatternSettings, out_name: str = "pattern") -> PatternResult
         warnings = []
         for size in s.pixel_sizes:
             d = pixel_density(s.motif, size, s.density)
-            tile = motif.pixel(size, s.dot_line, d)         # 割り切れない大きさはここで止まる
-            if size < motif.min_pixel:
+            small = size < motif.min_pixel
+            if not (small and size in DEFAULT_PIXEL_SIZES):  # 既定の大きさが小さすぎるときは、割り切れなくても止めずに警告だけ
+                tile = motif.pixel(size, s.dot_line, d)     # 割り切れない大きさはここで止まる
+            if small:
                 warnings.append(f"{meta['name']}の {size} px のドット絵は、線が混み合って形が残らないので作りませんでした"
                                 f"（{motif.min_pixel} px から）")
                 continue

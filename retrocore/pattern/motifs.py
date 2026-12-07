@@ -12,9 +12,10 @@
 **ドット絵**（`pixel(size, dot_line, density, reps)`）: size × size のタイルを、縮めるのではなくドット単位で直接描く
 （番号の配列。uint8）。`reps` は確かめ用で、同じ格子のまま size × reps の広さを描く（`reps=2` の絵は、
 `reps=1` のタイルを 2 × 2 に並べた物と同じになるはず。テストでつなぎ目を確かめるのに使う）。
-- 地と柄のどちらかで塗り分ける文様（市松・メアンダー・青海波・七宝・鱗・立涌・矢絣・網代・檜垣・輪違い・子持ち格子・網目・千鳥格子・六芒星・八芒星・ケルトの組紐・三枡・算崩し・松皮菱・分銅つなぎ・行儀・鹿の子・角通し・八角形と四角形・ヘリンボーン）は、
+- 地と柄のどちらかで塗り分ける文様（市松・メアンダー・青海波・七宝・鱗・立涌・矢絣・網代・檜垣・輪違い・子持ち格子・網目・千鳥格子・六芒星・八芒星・ケルトの組紐・三枡・算崩し・松皮菱・分銅つなぎ・行儀・鹿の子・角通し・八角形と四角形・ヘリンボーン・
+  襷・滝縞・よろけ縞・山道・鮫・井桁・十字絣・ギンガムチェック・ダイヤモンド・ツイル）は、
   ドットの中心で形の内か外かを決める
-- 線の文様（麻の葉・亀甲・籠目・菱）は、整数の格子の上に、ドット絵で崩れない傾き（1:2・2:1・縦・横）の線を引く
+- 線の文様（麻の葉・亀甲・籠目・菱・毘沙門亀甲）は、整数の格子の上に、ドット絵で崩れない傾き（1:2・2:1・縦・横）の線を引く
 - アーガイルは、塗り分けたひし形の上に、2:1 の傾きの線を色を入れ替えて引く
 
 文様を足すときは `Motif` を 1 つ作って `MOTIFS` に足し、`catalog.json` に名前・意味・元の資料を書く。
@@ -1247,6 +1248,336 @@ def argyle_pixel(size: int, dot_line: int, density: int, reps: int = 1):
     return (fill ^ (lines == FG)).astype(np.uint8)
 
 
+# ---------------------------------------------------------------- 毘沙門亀甲
+# 亀甲（左右の辺が縦の六角形）を 3 つ、1 つの角で触れ合うようにまとめて、内側の線を取ったＹの字の形をすき間なく並べる。
+# 六角形の位置は斜めの座標 (q, r)（r が段・中心は x = 2w(q + r/2)・y = r(2hl + dy)）。色 (q − r) mod 3 が 0 の六角形 A に、
+# 右のとなり A + (1, 0) と右下のとなり A + (0, 1) を足した 3 つを 1 組にする（どの六角形もちょうど 1 つの組に入る）。
+# 組の違う六角形のあいだの辺だけを描く。くり返しは横に六角形 3 つ・縦に 2 段。
+# ベクターは正六角形（辺 s: w = s√3/2・dy = hl = s/2。タイルは横 3√3 s・縦 6s（縦に 2 回）で、正方形にはならない）。
+# ドット絵は斜めの辺を 2:1 の傾きに置き換える（w = 2m・dy = m・hl = m。タイルは 12m の正方形 = 横 1 回・縦 2 回。m = size / (12 × 密度)）。
+# 48 px より小さいと六角形が小さすぎるので、ドット絵は 48 px から（`min_pixel`）。
+HEX_DIRS = ((1, -1), (1, 0), (0, 1), (-1, 1), (-1, 0), (0, -1))     # 辺 k（上から時計回り）の向こうのとなり
+
+
+def _trio(q: int, r: int):
+    c = (q - r) % 3
+    return (q, r) if c == 0 else (q - 1, r) if c == 1 else (q, r - 1)
+
+
+def _bishamon_segments(w: float, dy: float, hl: float, ncol: int, nrow: int):
+    segs, seen = [], set()
+    for r in range(-2, nrow + 3):
+        for qq in range(-ncol - 4, ncol + 4):
+            q = qq - r // 2
+            cx, cy = 2 * w * (q + r / 2), r * (2 * hl + dy)
+            if not (-3 * w <= cx <= 2 * w * ncol + 3 * w):
+                continue
+            edges = _edges(_hexagon(cx, cy, w, dy, hl))
+            for k, (dq, dr) in enumerate(HEX_DIRS):
+                if _trio(q, r) == _trio(q + dq, r + dr):
+                    continue
+                e = edges[k]
+                a0, a1 = (round(e[0], 6), round(e[1], 6)), (round(e[2], 6), round(e[3], 6))
+                key = (a0, a1) if a0 <= a1 else (a1, a0)
+                if key not in seen:
+                    seen.add(key)
+                    segs.append(e)
+    return segs
+
+
+def bishamon_vector(width: float, line: float, density: int):
+    s = width / (3 * math.sqrt(3) * density)
+    w = s * math.sqrt(3) / 2
+    segs = _bishamon_segments(w, s / 2, s / 2, 3 * density, 4 * density)
+    return width, 6 * s * density, [("line", *e, line, FG) for e in segs]
+
+
+def bishamon_pixel(size: int, dot_line: int, density: int, reps: int = 1):
+    _check_step(size, 12 * density, "毘沙門亀甲")
+    m = size // (12 * density)
+    out = np.zeros((size * reps, size * reps), np.uint8)
+    n = 3 * density * reps
+    for x0, y0, x1, y1 in _bishamon_segments(2 * m, m, m, n, 4 * density * reps):
+        _draw_line(out, int(x0) + m, int(y0) + m, int(x1) + m, int(y1) + m)
+    return out
+
+
+# ---------------------------------------------------------------- 襷（二重の菱格子）
+# 45° の斜めの線を交差させた格子（襷・菱格子）。線は 2 本ずつ（太さ t・あいだ t。t = P/8）。
+# u = x − y・v = x + y で、線は u・v が P の倍数の所から始まる（ドットの中心では u・v が整数なので、境を 0.5 ずらす）。
+# タイルは P の正方形を 2 × 2（P = 幅 / (2 × 密度)）。16 px（P = 8）では 2 本の線がつぶれるので、ドット絵は 32 px から（`min_pixel`）。
+TASUKI_BANDS = ((0, 1), (2, 3))       # P/8 を単位にした (始め, 終わり)
+
+
+def tasuki_vector(width: float, line: float, density: int):
+    P = width / (2 * density)
+    t = P / 8
+    n = 2 * density
+    lo, hi = -2 * P * (n + 2), 2 * P * (2 * n + 2)
+    prims = []
+    for k in range(-n - 2, 2 * n + 3):
+        for a, b in TASUKI_BANDS:
+            u0 = 0.5 + k * P + a * t
+            prims.append(("poly", _uv_rect(u0, u0 + (b - a) * t, lo, hi), FG))
+            prims.append(("poly", _uv_rect(lo, hi, u0, u0 + (b - a) * t), FG))
+    return width, width, prims
+
+
+def tasuki_pixel(size: int, dot_line: int, density: int, reps: int = 1):
+    _check_step(size, 16 * density, "襷")
+    P = size // (2 * density)
+    t = P / 8
+    x, y = _grid(size, reps)
+    out = np.zeros(x.shape, bool)
+    for w in (x - y - 0.5, x + y - 0.5):
+        f = np.mod(w, P) / t
+        for a, b in TASUKI_BANDS:
+            out |= (f >= a) & (f < b)
+    return out.astype(np.uint8)
+
+
+# ---------------------------------------------------------------- 滝縞・よろけ縞・山道
+# 滝縞: 太さを 4・3・2・1 と細くしていく縦の縞（流れ落ちる滝に見立てる）。u = C/16（C = 幅 / 密度）を単位に、
+# 縞は 0〜4・5〜8・9〜11・12〜13、残りは地。
+# よろけ縞: ゆらゆらと揺れる縦の縞。縞の真ん中が x = kS + A sin(2π y / (2S))（A = S/6）、太さ S/2。S = 幅 / (2 × 密度)。
+# 山道: 山の形（45°）に折れ曲がる横の縞。横に P ごとに山と谷、縦に P/2 ごとに縞と地（太さ P/4 ずつ）。P = 幅 / (2 × 密度)。
+TAKIJIMA_BANDS = ((0, 4), (5, 8), (9, 11), (12, 13))
+YOROKE_A = 1 / 6
+
+
+def takijima_vector(width: float, line: float, density: int):
+    C = width / density
+    u = C / 16
+    return width, width, [("rect", k * C + a * u, 0, (b - a) * u, width, FG)
+                          for k in range(density) for a, b in TAKIJIMA_BANDS]
+
+
+def takijima_pixel(size: int, dot_line: int, density: int, reps: int = 1):
+    _check_step(size, 16 * density, "滝縞")
+    C = size // density
+    x, y = _grid(size, reps)
+    f = np.mod(x, C) / (C / 16)
+    out = np.zeros(x.shape, bool)
+    for a, b in TAKIJIMA_BANDS:
+        out |= (f >= a) & (f < b)
+    return out.astype(np.uint8)
+
+
+def _yoroke_center(y, S: float):
+    return S * YOROKE_A * np.sin(math.pi * y / S)
+
+
+def yoroke_vector(width: float, line: float, density: int):
+    S = width / (2 * density)
+    ys = -S + np.arange(24 * (2 * density + 2) + 1) * (S / 12)
+    off = _yoroke_center(ys, S)
+    prims = []
+    for k in range(-1, 2 * density + 1):
+        left = [(float(k * S + o), float(y)) for y, o in zip(ys, off)]
+        right = [(float(k * S + S / 2 + o), float(y)) for y, o in zip(ys[::-1], off[::-1])]
+        prims.append(("poly", left + right, FG))
+    return width, width, prims
+
+
+def yoroke_pixel(size: int, dot_line: int, density: int, reps: int = 1):
+    _check_step(size, 4 * density, "よろけ縞")
+    S = size / (2 * density)
+    x, y = _grid(size, reps)
+    return (np.mod(x - _yoroke_center(y, S), S) < S / 2).astype(np.uint8)
+
+
+def yamamichi_vector(width: float, line: float, density: int):
+    P = width / (2 * density)
+    H = P / 2
+    n = 2 * density
+    prims = []
+    for j in range(-2, 2 * n + 2):
+        top = j * H
+        pts = []
+        for i in range(-1, n + 2):          # 山の頂（x = iP + P/2・上）と谷（x = iP・下）を結ぶ
+            pts += [(i * P, top + P / 2), (i * P + P / 2, top)]
+        bottom = [(x, y + H / 2) for x, y in pts[::-1]]
+        prims.append(("poly", pts + bottom, FG))
+    return width, width, prims
+
+
+def yamamichi_pixel(size: int, dot_line: int, density: int, reps: int = 1):
+    _check_step(size, 8 * density, "山道")
+    P = size / (2 * density)
+    H = P / 2
+    x, y = _grid(size, reps)
+    hill = np.abs(np.mod(x, P) - P / 2)          # 頂からの横の距離（頂で 0・谷で P/2）
+    return (np.mod(y - hill, H) < H / 2).astype(np.uint8)
+
+
+# ---------------------------------------------------------------- 鮫（江戸小紋）
+# 細かい点を、重なった扇の形（青海波と同じ円の並び）の弧に沿って並べた江戸小紋。輪の線は描かず、点の並びだけで扇の形が見える。
+# 円の半径 R = 幅 / 2（タイルは青海波と同じ横 2R・縦 2R）。1 つの円に点の輪を SAME_RINGS 個（半径 R (k + 0.5) / 輪の数）、
+# 輪の上の点は、点どうしの間隔が輪と輪の間隔に近くなる数だけ等しく並べる。点の半径は輪の間隔の SAME_DOT 倍。
+# 下の段の円に少しでも隠れる点は描かない（どの円でも同じ点が残る。欠けた点を作らない）。
+# 点が細かいので、ドット絵は 48 px から（`min_pixel`）。
+SAME_RINGS = 4
+SAME_DOT = 0.3
+
+
+def _same_dots(R: float):
+    """1 つの円の中で見える点の位置（円の中心から）と点の半径。"""
+    g = R / SAME_RINGS
+    rd = SAME_DOT * g
+    lower = [(dx, dy) for dy, dxs in ((R / 2, (-R, R)), (R, (-2 * R, 0, 2 * R)), (1.5 * R, (-3 * R, -R, R, 3 * R)))
+             for dx in dxs]                                    # 後から描く（下の段の）円の中心
+    out = []
+    for k in range(SAME_RINGS):
+        r = g * (k + 0.5)
+        n = max(3, int(round(2 * math.pi * r / g)))
+        for a in range(n):
+            t = 2 * math.pi * (a + 0.5) / n - math.pi / 2
+            px, py = r * math.cos(t), r * math.sin(t)
+            if all(math.hypot(px - dx, py - dy) >= R + rd for dx, dy in lower):
+                out.append((px, py))
+    return out, rd
+
+
+def same_vector(width: float, line: float, density: int, reps: int = 1):
+    R = width / 2
+    dots, rd = _same_dots(R)
+    prims = []
+    rows = int(math.ceil(width * reps / (R / 2)))
+    for j in range(-2, rows + 3):
+        y = j * R / 2
+        off = R if j % 2 else 0.0
+        for i in range(-1, reps + 2):
+            cx = i * 2 * R + off
+            prims += [("circle", cx + px, y + py, rd, FG) for px, py in dots]
+    return width * reps, width * reps, prims
+
+
+def same_pixel(size: int, dot_line: int, density: int, reps: int = 1):
+    _check_step(size, 4, "鮫")
+    R = size / 2
+    dots, rd = _same_dots(R)
+    x, y = _grid(size, reps)
+    out = np.zeros(x.shape, bool)
+    for px, py in dots:
+        # この点を持つ円のうち、いちばん近い物（円は横 2R・縦 R ごと、それを (R, R/2) ずらした物も）
+        for ox, oy in ((0.0, 0.0), (R, R / 2)):
+            dx = np.mod(x - px - ox + R, 2 * R) - R
+            dy = np.mod(y - py - oy + R / 2, R) - R / 2
+            out |= np.hypot(dx, dy) < rd
+    return out.astype(np.uint8)
+
+
+# ---------------------------------------------------------------- 井桁・十字絣
+# 井桁: 井戸の枠の「井」の形。十字絣: 小さな十字。どちらも絣（かすり）の柄として、マス C に 1 つずつ置き、1 段おきに横に C/2 ずらす。
+# u = C/8 を単位に、井桁は縦の棒 2〜3・5〜6（上下 1〜7）と横の棒 2〜3・5〜6（左右 1〜7）、十字は 3〜5 の太さで 1〜7 の長さ。
+# C = 幅 / (2 × 密度)。タイルは 2C の正方形。
+IGETA_BARS = ((2, 3), (5, 6))
+JUJI_BARS = ((3, 5),)
+
+
+def _kasuri_vector(width: float, density: int, bars):
+    C = width / (2 * density)
+    u = C / 8
+    prims = []
+    for j in range(2 * density):
+        off = C / 2 if j % 2 else 0.0
+        for i in range(-1, 2 * density + 1):
+            x, y = i * C + off, j * C
+            for a, b in bars:
+                prims.append(("rect", x + a * u, y + u, (b - a) * u, 6 * u, FG))
+                prims.append(("rect", x + u, y + a * u, 6 * u, (b - a) * u, FG))
+    return width, width, prims
+
+
+def _kasuri_pixel(size: int, density: int, reps: int, bars, name: str):
+    _check_step(size, 16 * density, name)
+    C = size // (2 * density)
+    u = C / 8
+    x, y = _grid(size, reps)
+    off = np.where(np.floor(y / C) % 2 == 1, C / 2, 0.0)
+    lx, ly = np.mod(x - off, C) / u, np.mod(y, C) / u
+    out = np.zeros(x.shape, bool)
+    for a, b in bars:
+        out |= (lx > a) & (lx < b) & (ly > 1) & (ly < 7)
+        out |= (ly > a) & (ly < b) & (lx > 1) & (lx < 7)
+    return out.astype(np.uint8)
+
+
+def igeta_vector(width: float, line: float, density: int):
+    return _kasuri_vector(width, density, IGETA_BARS)
+
+
+def igeta_pixel(size: int, dot_line: int, density: int, reps: int = 1):
+    return _kasuri_pixel(size, density, reps, IGETA_BARS, "井桁")
+
+
+def juji_vector(width: float, line: float, density: int):
+    return _kasuri_vector(width, density, JUJI_BARS)
+
+
+def juji_pixel(size: int, dot_line: int, density: int, reps: int = 1):
+    return _kasuri_pixel(size, density, reps, JUJI_BARS, "十字絣")
+
+
+# ---------------------------------------------------------------- ギンガムチェック・ダイヤモンド・ツイル（織物の組織）
+# ギンガム: 経糸と緯糸を 8 本ずつ 2 色にして、平織り（1 本ずつ交互に上下）で織った形。同じ色どうしが交わる所は無地、
+# 違う色が交わる所は 1 本ずつの市松（細かい網目）になる。16 × 16 本で 1 回分。
+# ダイヤモンド・ツイル: 2/2 の綾を、横と縦に 4 本ごとに折り返した組織（ひし形が並ぶ）。経糸は柄・緯糸は地。8 × 8 本で 1 回分。
+# 糸の太さ c = 幅 / (本数 × 密度)。
+def _gingham_cells(n: int) -> np.ndarray:
+    i = np.arange(n)
+    warp = ((i % 16) < 8).astype(np.uint8)[None, :]
+    weft = ((i % 16) < 8).astype(np.uint8)[:, None]
+    top = (i[None, :] + i[:, None]) % 2 == 0
+    return np.where(top, warp, weft).astype(np.uint8)
+
+
+def _diamond_twill_cells(n: int) -> np.ndarray:
+    i = np.arange(n)
+    m = np.where((i % 8) < 4, i % 8, 7 - i % 8)
+    return (np.mod(m[None, :] + m[:, None], 4) < 2).astype(np.uint8)
+
+
+def _cells_vector(width: float, cells: np.ndarray):
+    n = cells.shape[0]
+    c = width / n
+    prims = []
+    for yy in range(n):
+        x = 0
+        while x < n:
+            if cells[yy, x]:
+                e = x
+                while e < n and cells[yy, e]:
+                    e += 1
+                prims.append(("rect", x * c, yy * c, (e - x) * c, c, FG))
+                x = e
+            else:
+                x += 1
+    return width, width, prims
+
+
+def gingham_vector(width: float, line: float, density: int):
+    return _cells_vector(width, _gingham_cells(16 * density))
+
+
+def gingham_pixel(size: int, dot_line: int, density: int, reps: int = 1):
+    _check_step(size, 16 * density, "ギンガムチェック")
+    c = size // (16 * density)
+    cells = _gingham_cells(16 * density * reps)
+    return np.repeat(np.repeat(cells, c, axis=0), c, axis=1).astype(np.uint8)
+
+
+def diamond_twill_vector(width: float, line: float, density: int):
+    return _cells_vector(width, _diamond_twill_cells(8 * density))
+
+
+def diamond_twill_pixel(size: int, dot_line: int, density: int, reps: int = 1):
+    _check_step(size, 8 * density, "ダイヤモンド・ツイル")
+    c = size // (8 * density)
+    cells = _diamond_twill_cells(8 * density * reps)
+    return np.repeat(np.repeat(cells, c, axis=0), c, axis=1).astype(np.uint8)
+
+
 def _repeatable(fn):
     """密度が「くり返す回数」の文様は、幅と密度を reps 倍にすれば同じ格子のまま reps × reps 回分になる。"""
     def vector(width: float, line: float, density: int, reps: int = 1):
@@ -1293,4 +1624,16 @@ MOTIFS: dict[str, Motif] = {
     "herringbone": Motif("herringbone", _repeatable(herringbone_vector), herringbone_pixel, 1, None, "1 つのタイルに横・縦に何回くり返すか", 8),
     "argyle": Motif("argyle", _repeatable(argyle_vector), argyle_pixel, 1, 1.0, "1 つのタイルに横・縦に何回くり返すか", 4,
                     min_pixel=32),
+    "bishamon": Motif("bishamon", _repeatable(bishamon_vector), bishamon_pixel, 1, 1.5, "1 つのタイルに横・縦に何回くり返すか", 12, min_pixel=48),
+    "tasuki": Motif("tasuki", _repeatable(tasuki_vector), tasuki_pixel, 1, None, "1 つのタイルに横・縦に何回くり返すか", 16,
+                    min_pixel=32),
+    "takijima": Motif("takijima", _repeatable(takijima_vector), takijima_pixel, 1, None, "1 つのタイルに横・縦に何回くり返すか", 16),
+    "yoroke": Motif("yoroke", _repeatable(yoroke_vector), yoroke_pixel, 1, None, "1 つのタイルに横・縦に何回くり返すか", 4),
+    "yamamichi": Motif("yamamichi", _repeatable(yamamichi_vector), yamamichi_pixel, 1, None, "1 つのタイルに横・縦に何回くり返すか", 8),
+    "same": Motif("same", same_vector, same_pixel, 1, None, "密度は使わない（円の大きさはタイルの幅で決まる）", 4,
+                  density_is_count=True, min_pixel=48),
+    "igeta": Motif("igeta", _repeatable(igeta_vector), igeta_pixel, 1, None, "1 つのタイルに横・縦に何回くり返すか", 16),
+    "juji": Motif("juji", _repeatable(juji_vector), juji_pixel, 1, None, "1 つのタイルに横・縦に何回くり返すか", 16),
+    "gingham": Motif("gingham", _repeatable(gingham_vector), gingham_pixel, 1, None, "1 つのタイルに横・縦に何回くり返すか", 16),
+    "diamond_twill": Motif("diamond_twill", _repeatable(diamond_twill_vector), diamond_twill_pixel, 1, None, "1 つのタイルに横・縦に何回くり返すか", 8),
 }

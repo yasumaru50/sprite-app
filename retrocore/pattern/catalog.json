@@ -505,5 +505,175 @@
       }
     ],
     "design_note": "ひし形の比（横 1・縦 2）・線の太さ・線の色を下の色と入れ替える描き方・配色はこのプログラムで決めた"
+  },
+  "bishamon": {
+    "name": "毘沙門亀甲",
+    "reading": "びしゃもんきっこう",
+    "name_en": "Bishamon kikko (Bishamon tortoise shell)",
+    "region": "日本",
+    "meaning": "亀甲（六角形）を 3 つ、1 つの角で触れ合うようにつなぎ、内側の線を取ったＹの字の形を並べた文様。四天王の毘沙門天の鎧にこの文様が描かれることからこの名があるとされ、亀甲と同じく長寿の吉祥の意味に、守りの意味が重なる。",
+    "meaning_en": "Three hexagons joined at one corner, with the inner lines removed, form a Y shape that repeats across the surface. The name comes from Bishamonten, one of the Four Heavenly Kings, whose armour is said to bear this pattern. Like other tortoise-shell patterns it stands for long life, with a sense of protection added.",
+    "sources": [
+      {
+        "title": "日本の一般的な和柄（特定の作品・作家の図案ではない）",
+        "rights": "形そのものは伝統の文様",
+        "checked": false,
+        "note": "出品の前に、参考にした古い資料を 1 つ選び、番号と出典の書き方をここに書く"
+      }
+    ],
+    "design_note": "六角形の組み方（どの 3 つを 1 組にするか）・線の太さ・配色はこのプログラムで決めた。ドット絵は斜めの辺を 2:1 の傾きに置き換えて描き直した"
+  },
+  "tasuki": {
+    "name": "襷（二重の菱格子）",
+    "reading": "たすき",
+    "name_en": "Tasuki (double diagonal lattice)",
+    "region": "日本",
+    "meaning": "斜めの線を交差させた格子の文様。着物の袖をたくし上げる襷を交差させた形に見立てたもので、菱格子とも呼ばれ、平安時代から公家の装束に使われた有職文様の 1 つ。",
+    "meaning_en": "A lattice of crossing diagonal lines, likened to the crossed cords (tasuki) used to tie back kimono sleeves. Also called the diamond lattice, it has been used on court costume since the Heian period.",
+    "sources": [
+      {
+        "title": "日本の一般的な和柄（特定の作品・作家の図案ではない）",
+        "rights": "形そのものは伝統の文様",
+        "checked": false,
+        "note": "出品の前に、参考にした古い資料を 1 つ選び、番号と出典の書き方をここに書く"
+      }
+    ],
+    "design_note": "線を 2 本ずつにした形・線の太さ・間隔・配色はこのプログラムで決めた"
+  },
+  "takijima": {
+    "name": "滝縞",
+    "reading": "たきじま",
+    "name_en": "Takijima (waterfall stripes)",
+    "region": "日本",
+    "meaning": "太い縞から細い縞へと、太さを少しずつ変えて並べた縞。流れ落ちる滝の水の筋に見立てたもので、勢いよく流れる様子から、物事が滞りなく進む意味が込められるといわれる。",
+    "meaning_en": "Stripes that grow gradually thinner, likened to the streams of water in a waterfall. The vigorous flow is said to stand for things going smoothly.",
+    "sources": [
+      {
+        "title": "日本の一般的な和柄（特定の作品・作家の図案ではない）",
+        "rights": "形そのものは伝統の文様",
+        "checked": false,
+        "note": "出品の前に、参考にした古い資料を 1 つ選び、番号と出典の書き方をここに書く"
+      }
+    ],
+    "design_note": "縞の太さの並び（4・3・2・1）・あいだ・配色はこのプログラムで決めた"
+  },
+  "yoroke": {
+    "name": "よろけ縞",
+    "reading": "よろけじま",
+    "name_en": "Yoroke-jima (wavering stripes)",
+    "region": "日本",
+    "meaning": "まっすぐでなく、ゆらゆらと揺れる縦の縞。よろけるように曲がる線が、流れる水やそよぐ風を思わせ、江戸時代から浴衣や手ぬぐいの柄として親しまれた。",
+    "meaning_en": "Vertical stripes that sway instead of running straight. The wavering lines suggest flowing water or a breeze, and have been popular on yukata and tenugui cloths since the Edo period.",
+    "sources": [
+      {
+        "title": "日本の一般的な和柄（特定の作品・作家の図案ではない）",
+        "rights": "形そのものは伝統の文様",
+        "checked": false,
+        "note": "出品の前に、参考にした古い資料を 1 つ選び、番号と出典の書き方をここに書く"
+      }
+    ],
+    "design_note": "揺れの大きさ・縞の太さ・配色はこのプログラムで決めた"
+  },
+  "yamamichi": {
+    "name": "山道",
+    "reading": "やまみち",
+    "name_en": "Yamamichi (mountain path)",
+    "region": "日本",
+    "meaning": "山の形に折れ曲がる線を重ねた文様。山の道や連なる山並みに見立てたもので、縞の一種として着物や帯に使われる。上り下りを繰り返して続く道に、人生の歩みを重ねて見ることもある。",
+    "meaning_en": "Lines bent into peaks and valleys, likened to a winding mountain path or a range of mountains. A kind of stripe used on kimono and obi; the path that keeps rising and falling is sometimes read as the course of life.",
+    "sources": [
+      {
+        "title": "日本の一般的な和柄（特定の作品・作家の図案ではない）",
+        "rights": "形そのものは伝統の文様",
+        "checked": false,
+        "note": "出品の前に、参考にした古い資料を 1 つ選び、番号と出典の書き方をここに書く"
+      }
+    ],
+    "design_note": "山の角度（45°）・縞の太さ・配色はこのプログラムで決めた"
+  },
+  "same": {
+    "name": "鮫",
+    "reading": "さめ",
+    "name_en": "Same (sharkskin dots)",
+    "region": "日本",
+    "meaning": "細かい点を扇の形の弧に沿って重ねるように並べた江戸小紋。鮫の皮の細かな粒に見立てたもので、鮫の皮が硬いことから、鎧のように身を守る厄除けの意味があるとされる。遠目には無地に見えるほど細かく染めるのが特徴。",
+    "meaning_en": "Tiny dots set along overlapping fan-shaped arcs, one of the classic Edo komon patterns. It is likened to the fine grain of sharkskin; as sharkskin is tough, the pattern is said to protect the wearer like armour. From a distance it looks almost like a plain colour.",
+    "sources": [
+      {
+        "title": "日本の一般的な和柄（特定の作品・作家の図案ではない）",
+        "rights": "形そのものは伝統の文様",
+        "checked": false,
+        "note": "出品の前に、参考にした古い資料を 1 つ選び、番号と出典の書き方をここに書く"
+      }
+    ],
+    "design_note": "扇の並べ方（青海波と同じ円の並び）・点の輪の数・点の大きさ・配色はこのプログラムで決めた。下の扇に隠れる点は描かない"
+  },
+  "igeta": {
+    "name": "井桁",
+    "reading": "いげた",
+    "name_en": "Igeta (well curb)",
+    "region": "日本",
+    "meaning": "井戸の口を囲む木の枠を、上から見た「井」の字の形で表した文様。絣（かすり）の柄としてよく使われ、井桁絣は木綿の着物の代表的な柄の 1 つ。水が湧き続ける井戸にちなみ、尽きない豊かさの意味もあるとされる。",
+    "meaning_en": "The wooden curb around the mouth of a well, seen from above as the character 井. A common kasuri (ikat) motif and one of the classic patterns on cotton kimono. As a well keeps giving water, it is also read as a sign of lasting plenty.",
+    "sources": [
+      {
+        "title": "日本の一般的な和柄（特定の作品・作家の図案ではない）",
+        "rights": "形そのものは伝統の文様",
+        "checked": false,
+        "note": "出品の前に、参考にした古い資料を 1 つ選び、番号と出典の書き方をここに書く"
+      }
+    ],
+    "design_note": "「井」の形の太さ・大きさ・1 段おきにずらす並べ方・配色はこのプログラムで決めた"
+  },
+  "juji": {
+    "name": "十字絣",
+    "reading": "じゅうじがすり",
+    "name_en": "Juji-gasuri (cross ikat)",
+    "region": "日本",
+    "meaning": "小さな十字を規則正しく並べた絣（かすり）の柄。糸を染め分けてから織る絣の、いちばん基本的な形の 1 つで、木綿の普段着や野良着に広く使われた。",
+    "meaning_en": "Small crosses set in regular rows, one of the most basic kasuri (ikat) designs, made by dyeing the threads before weaving. It was widely used on everyday cotton clothes and work wear.",
+    "sources": [
+      {
+        "title": "日本の一般的な和柄（特定の作品・作家の図案ではない）",
+        "rights": "形そのものは伝統の文様",
+        "checked": false,
+        "note": "出品の前に、参考にした古い資料を 1 つ選び、番号と出典の書き方をここに書く"
+      }
+    ],
+    "design_note": "十字の太さ・大きさ・1 段おきにずらす並べ方・配色はこのプログラムで決めた"
+  },
+  "gingham": {
+    "name": "ギンガムチェック",
+    "reading": "ぎんがむちぇっく",
+    "name_en": "Gingham check",
+    "region": "ヨーロッパの織物",
+    "meaning": "2 色の糸を同じ本数ずつ並べて平織りにした格子。同じ色の糸が交わる所は濃い色と白の四角に、違う色が交わる所は混ざった色の四角になる。英語の名はマレー語の言葉に由来するといわれ、18 世紀からヨーロッパの綿織物として広まった。",
+    "meaning_en": "A check woven in plain weave with two colours of thread set in equal bands. Where same-coloured threads cross you get solid squares; where they differ you get a mixed, lighter square. The name is said to come from a Malay word, and it spread in Europe as a cotton cloth from the 18th century.",
+    "sources": [
+      {
+        "title": "一般的な織物の組織（平織りのギンガム。特定の作品・商品の柄ではない）",
+        "rights": "織物の組織そのもの",
+        "checked": false,
+        "note": "出品の前に、参考にした織物の組織の資料を 1 つ選び、出典の書き方をここに書く"
+      }
+    ],
+    "design_note": "組織（平織り・8 本ずつの 2 色）から計算して描いた。配色はこのプログラムで決めた"
+  },
+  "diamond_twill": {
+    "name": "ダイヤモンド・ツイル（菱綾）",
+    "reading": "だいやもんどついる",
+    "name_en": "Diamond twill",
+    "region": "ヨーロッパの織物",
+    "meaning": "綾織りの斜めの筋を、縦と横の両方で折り返して、ひし形が並ぶようにした織り方の柄。ヨーロッパの手織りの毛織物やリネンに古くから見られ、日本では菱綾とも呼ばれる。",
+    "meaning_en": "A twill whose diagonal ribs are reversed both across and along the cloth so that diamonds appear. It has long been found in hand-woven European wool and linen.",
+    "sources": [
+      {
+        "title": "一般的な織物の組織（2/2 の綾を縦横に折り返した物。特定の作品・商品の柄ではない）",
+        "rights": "織物の組織そのもの",
+        "checked": false,
+        "note": "出品の前に、参考にした織物の組織の資料を 1 つ選び、出典の書き方をここに書く"
+      }
+    ],
+    "design_note": "組織（2/2 の綾を縦横に 4 本ごとに折り返す）から計算して描いた。配色はこのプログラムで決めた"
   }
 }
