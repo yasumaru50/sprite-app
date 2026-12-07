@@ -63,5 +63,73 @@
        "note": "出品の前に、参考にした図版の番号をここに書く"}
     ],
     "design_note": "8 × 8 のマスの鍵の形・帯の重ね方・配色はこのプログラムで決めた"
+  },
+  "uroko": {
+    "name": "鱗",
+    "reading": "うろこ",
+    "name_en": "Uroko (fish scales)",
+    "region": "日本",
+    "meaning": "三角形を上下・左右に互い違いに並べた文様。蛇や竜の鱗に見立てたもので、脱皮して生まれ変わる蛇にちなみ、厄除け・魔除けの意味があるとされる。能や歌舞伎では、鬼や蛇の化身を表す装束に使われる。",
+    "meaning_en": "Triangles set alternately in rows, likened to the scales of a snake or dragon. Because snakes shed their skin and renew themselves, the pattern is said to ward off evil. In Noh and Kabuki it marks costumes of demons and serpent spirits.",
+    "sources": [
+      {
+        "title": "日本の一般的な和柄（特定の作品・作家の図案ではない）",
+        "rights": "形そのものは伝統の文様",
+        "checked": false,
+        "note": "出品の前に、参考にした古い資料を 1 つ選び、番号と出典の書き方をここに書く"
+      }
+    ],
+    "design_note": "ベクターは正三角形で作図した。ドット絵は斜めの辺を 2:1 の傾きにして、高さを底辺と同じにして描き直した"
+  },
+  "kikko": {
+    "name": "亀甲",
+    "reading": "きっこう",
+    "name_en": "Kikko (tortoise shell)",
+    "region": "日本",
+    "meaning": "正六角形をつなげた、亀の甲羅に見立てた文様。「鶴は千年、亀は万年」といわれるように、長寿を願う吉祥の文様とされる。六角形の中に小さな六角形を重ねた形（二重亀甲）もよく使われる。",
+    "meaning_en": "Linked hexagons likened to the shell of a tortoise. As the tortoise is said to live ten thousand years, the pattern is a lucky sign for long life. A smaller hexagon set inside each one (double kikko) is a common variation.",
+    "sources": [
+      {
+        "title": "日本の一般的な和柄（特定の作品・作家の図案ではない）",
+        "rights": "形そのものは伝統の文様",
+        "checked": false,
+        "note": "出品の前に、参考にした古い資料を 1 つ選び、番号と出典の書き方をここに書く"
+      }
+    ],
+    "design_note": "内側の六角形の大きさ（半分）・線の太さ・配色はこのプログラムで決めた。ドット絵は斜めの辺を 2:1 の傾きに置き換えて描き直した"
+  },
+  "star": {
+    "name": "八芒星（星と十字）",
+    "reading": "はちぼうせい",
+    "name_en": "Eight-pointed star and cross",
+    "region": "イスラム幾何学",
+    "meaning": "正方形と、それを 45° 回した正方形を重ねた 8 つの角の星を並べ、星のあいだに十字の形が現れる幾何学の文様。中世のイスラム建築のタイルなどに広く見られ、同じ形が果てしなく続くことで、秩序や調和を表すと説明されることが多い。",
+    "meaning_en": "Eight-pointed stars, each made of two overlapping squares, set so that cross shapes appear between them. It is found widely on tiles in medieval Islamic architecture, and its endless repetition is often explained as a sign of order and harmony.",
+    "sources": [
+      {
+        "title": "Owen Jones, The Grammar of Ornament (1856), Moresque ornament の章／J. Bourgoin, Les éléments de l'art arabe (1879)",
+        "rights": "パブリックドメイン",
+        "checked": false,
+        "note": "出品の前に、参考にした図版の番号をここに書く"
+      }
+    ],
+    "design_note": "星の大きさ（斜めのとなりの星と角の先で触れる大きさ）・並べ方・配色はこのプログラムで決めた"
+  },
+  "celtic": {
+    "name": "ケルトの組紐（プレイト）",
+    "reading": "けるとのくみひも",
+    "name_en": "Celtic plait (interlace)",
+    "region": "ケルト（中世初期）",
+    "meaning": "斜めの帯が交わる所で上と下を交互にくぐり、編んだように続く文様。ケルトの結び目（ノットワーク）の基になる形で、中世初期のアイルランドやブリテンの写本・石の十字架に多く見られる。始まりも終わりもない線が、永遠や命のつながりを表すと説明されることが多い。",
+    "meaning_en": "Diagonal bands that pass over and under each other in turn, as if woven. It is the basic form behind Celtic knotwork and appears often in early medieval manuscripts and stone crosses from Ireland and Britain. The line with no beginning or end is often read as a sign of eternity.",
+    "sources": [
+      {
+        "title": "J. Romilly Allen, Celtic Art in Pagan and Christian Times (1904)",
+        "rights": "パブリックドメイン",
+        "checked": false,
+        "note": "出品の前に、参考にした図版の番号をここに書く（1951 年の George Bain の本などはまだ権利が残るので使わない）"
+      }
+    ],
+    "design_note": "帯の太さ・隙間・交わり方（上下の順）・配色はこのプログラムで決めた。結び目の閉じた形ではなく、くり返して並べられる基本の組紐にした"
   }
 }

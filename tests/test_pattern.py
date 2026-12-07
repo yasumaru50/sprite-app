@@ -134,7 +134,64 @@ def test_shippo_petals(size):
     assert _components(t == 0, eight=True) == 1      # 星の形は、先が斜めにとなりの星とつながる
 
 
-@pytest.mark.parametrize("key", ["ichimatsu", "meander", "shippo"])
+@pytest.mark.parametrize("size", SIZES)
+def test_uroko_triangles(size):
+    """1 段に三角形が 2 つ（地も 2 つ）。三角形は下へ行くほど広がり、次の段は半分ずれる。"""
+    t = _tile("uroko", size)
+    c = size // 2
+    for y in range(1, c - 1):
+        line = t[y]
+        assert int(np.sum((line == 1) & (np.roll(line, 1) == 0))) == 2
+        assert line.sum() <= t[y + 1].sum()
+    assert t[c - 1].all() and not t[0].any()            # 段の下の端で三角形の底辺がつながる
+    assert np.array_equal(t[c:], np.roll(t[:c], c // 2, axis=1))
+    assert _components(t == 1) == 2                     # 段ごとに 1 つ
+
+
+@pytest.mark.parametrize("size", [s for s in SIZES if s >= MOTIFS["kikko"].min_pixel])
+def test_kikko_hexagons(size):
+    """六角形が横 2 つ × 縦 2 段。外の線は全部つながり、内の六角形は離れている。地は六角形ごとに輪と内の 2 つ。"""
+    t = _tile("kikko", size)
+    assert _components(t == 1, eight=True) == 1 + 4
+    assert _components(t == 0) == 4 * 2
+    assert (t[:, : size // 8 * 2 + 1] == 1).any(axis=0).all()
+
+
+def test_kikko_16_is_skipped_with_warning():
+    res = make_pattern(PatternSettings("kikko", png_width=64), "k")
+    assert 16 not in res.pixel_tiles and any("16 px" in w for w in res.warnings)
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_star_and_cross(size):
+    """星が 2 つ・十字の形の地が 2 つ（上下左右のつながりで）。星は斜めのとなりと角の先で触れる。"""
+    t = _tile("star", size)
+    assert _components(t == 1) == 2 and _components(t == 0) == 2
+    assert _components(t == 1, eight=True) == 1
+    assert np.array_equal(t, t.T) and np.array_equal(t, t[::-1, ::-1])      # 星も十字も対称
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_celtic_over_under(size):
+    """帯をたどると上・下が交互になる: 右下がりの帯（対角線）は (0, 0) の交わりで上・(q, q) で下（両側に地の切れ目）。
+    右上がりの帯はその逆。"""
+    t = _tile("celtic", size)
+    q = size // 2
+    diag = t[np.arange(size), np.arange(size)]
+    anti = t[np.arange(size), size - 1 - np.arange(size)]
+
+    def gaps(line):
+        return [int(i) for i in np.nonzero((line == 0) & (np.roll(line, 1) == 1))[0]]
+
+    g = gaps(diag)
+    assert len(g) == 2 and all(abs(i - q) < q // 2 for i in g)                 # (q, q) の近く
+    assert diag[q - 1:q + 1].all() and diag[:2].all() and diag[-2:].all()       # 交わりの真ん中は帯の色
+    g = gaps(anti)
+    assert len(g) == 2 and all(min(i, size - i) < q // 2 for i in g)           # タイルの角の近く
+    assert 0.4 < t.mean() < 0.8
+
+
+@pytest.mark.parametrize("key", ["ichimatsu", "meander", "shippo", "star", "celtic"])
 def test_pixel_and_vector_agree(key):
     """塗り分けの文様は、ドット絵と高解像度の絵がほぼ同じ形（同じ元から描いている）。"""
     m = MOTIFS[key]
@@ -227,7 +284,7 @@ def test_catalog_has_every_motif():
         for field in ("name", "reading", "name_en", "region", "meaning", "meaning_en", "sources", "design_note"):
             assert m[field], (key, field)
         assert m["sources"] and all({"title", "rights", "checked"} <= set(s) for s in m["sources"])
-        assert m["region"] in ("日本", "古代ギリシャ", "古代ケルト", "イスラム幾何学")   # 権利の問題が少ない地域だけ
+        assert m["region"] in ("日本", "古代ギリシャ", "古代ケルト", "ケルト（中世初期）", "イスラム幾何学")   # 権利の問題が少ない地域だけ
 
 
 # ---- CLI ----
