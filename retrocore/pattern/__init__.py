@@ -6,6 +6,7 @@
 - `render.py`: SVG（つなぎ目のない 1 枚のタイルと、並べた見本）・高解像度の PNG・インデックスカラーの PNG・並べた見本の画像
 - `catalog.py`: 文様ごとの名前・意味・元の資料（`catalog.json`）と、説明文の下書き
 - `convert.py`: 入口（設定・色・出力をまとめて作る）
+- `colorways.py`: 1 つの文様を配色を変えてまとめて出す（色違いのまとめ売り・デジタルペーパー。配色の一覧は `colorways.json`）
 
 Sprite App・Still App の処理は使うだけで、変えない（色のファイルは `retrocore.sprite.palette` で読む）。
 """

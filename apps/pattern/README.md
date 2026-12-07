@@ -5,7 +5,7 @@
 1. **ベクター**: つなぎ目のない SVG のタイルと、高解像度の PNG のタイル（Etsy などで売るベクター素材）
 2. **ドット絵のタイル**: 16・32・48 px。縮めるのではなく、ドット単位で直接描く（ツクールなどのマップの床・襖など）
 
-の両方を出します。今は CLI だけです（ブラウザ版は後で）。処理は `retrocore/pattern/`（NumPy と Pillow だけ）。
+の両方を出します。1 つの文様を何十通りもの配色でまとめて出す（色違いのまとめ売り・デジタルペーパー）こともできます。今は CLI だけです（ブラウザ版は後で）。処理は `retrocore/pattern/`（NumPy と Pillow だけ）。
 
 ## 文様
 
@@ -55,6 +55,39 @@ python -m apps.pattern meander --palette out/still/部屋.gpl --pick 0,5   # Sti
 `matsuba` 松葉色と砂色・`kin` 黒と金）か、2 色の直接の指定（`--colors 地,柄`）か、パレットのファイル（`--palette`。
 Still App・Sprite App の `--save-palette` で保存した `.gpl`・`.hex`、見本の `.png`）から選びます。`--pick` を書かないときは、
 パレットのいちばん暗い色を地、いちばん明るい色を柄にします。
+
+## 色違いをまとめて出す（色違いのまとめ売り・デジタルペーパー）
+
+`--colorways` か `--colorways-file` を付けると、1 つの文様を配色ごとにまとめて出します（`--out` はフォルダ。既定 `out/pattern/<文様>_colorways`）。
+
+```bash
+python -m apps.pattern seigaiha --colorways all --zip                  # 32 通り（→ out/pattern/seigaiha_colorways/ と .zip）
+python -m apps.pattern asanoha --colorways wa --swap --out out/pattern/麻の葉_和の色   # 和の色 18 通り＋地と柄を入れ替えた物で 36 通り
+python -m apps.pattern shippo --colorways ai,kin,ruri,navy_coral --paper 0          # 選んだ 4 通り（デジタルペーパーなし）
+python -m apps.pattern all --colorways modern --out out/pattern/今風/                # 全部の文様（文様ごとのフォルダ）
+python -m apps.pattern ichimatsu --colorways-file 配色.txt                          # 自分の配色（1 行 1 組で 地,柄[,名前]。// から後ろは注記）
+```
+
+配色の一覧は `retrocore/pattern/colorways.json` にあります（`python -m apps.pattern list` でも見られます）。
+`wa`（和の色。藍と生成り・臙脂と生成り・桜色と紅梅など 18 組）と `modern`（今風の色。紺とコーラル・ミントと緑・セージと白など 14 組）の
+2 つの組で、最初の 5 つは `--preset` と同じ色です。日本語と英語の色の名前は、出品の説明文の下書きに入ります。
+地と柄の明るさが近い配色（コントラスト比 2 未満）は、作りますが警告を出します（一覧の配色はどれも 2 以上）。
+
+できるフォルダ（中のファイルは `01_ai` のように番号と配色の名前。番号は見本の画像の番号と同じ）:
+
+| 場所 | 中身 |
+| --- | --- |
+| `paper/` | デジタルペーパー。タイルを横に 4 回（`--paper-repeat`）並べた 3600 × 3600 画素（`--paper`。300 dpi で 12 インチ角。Etsy などでいちばん多い大きさ）。既定は PNG（2 色の絵なので JPG より小さく、1 枚 0.1〜0.5 MB ほど）。`--paper-format jpg` で JPG（1 枚 2〜3 MB）。`--paper 0` で作らない |
+| `svg/`・`png/` | つなぎ目のないタイル（1 つの文様を `--colors` で出した物と同じ） |
+| `pixel/16/`・`pixel/32/`・`pixel/48/` | ドット絵のタイル |
+| `preview.png` | 全部の配色を番号付きで並べた見本（6 列。出品の 1 枚目の画像の下書き） |
+| `colorways.json` | 文様の名前・意味・設定と、番号ごとの配色（地・柄・名前・コントラスト比）とファイル |
+| `description.md` | まとめ売りの説明文の下書き（英語と日本語。何枚入りか・配色の一覧・元の資料） |
+
+`--zip` で、フォルダの横に同じ名前の ZIP も作ります（日時を固定。同じ設定なら同じ ZIP）。出品のサイトには 1 つのファイルの大きさの上限があるので、
+大きいときは `--colorways wa` と `modern` に分ける・`--paper 0` でタイルだけにするなどして分けてください。
+
+麻の葉・鱗・亀甲・籠目・六芒星はタイルが正方形でないので、デジタルペーパーは下の端でタイルの途中で切れます（横にはつながりますが、上下に並べるとつなぎ目が出ることがあります）。
 
 ほかのオプションと出力のファイルは [docs/cli.md](../../docs/cli.md) の「文様（Pattern App）」にあります。
 

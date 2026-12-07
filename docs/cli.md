@@ -1003,3 +1003,30 @@ python -m apps.pattern meander --palette out/still/部屋.gpl --pick 0,5
 
 麻の葉・亀甲・菱の 16 px のように、小さすぎて形が残らない大きさは作らずに警告する（`warnings`）。
 同じ設定なら出力はバイト単位で同じ（乱数なし）。
+
+### 色違いのまとめ（`--colorways`）
+
+```bash
+python -m apps.pattern seigaiha --colorways all --zip
+python -m apps.pattern asanoha --colorways wa --swap --out out/pattern/麻の葉_和の色
+python -m apps.pattern ichimatsu --colorways-file 配色.txt --paper 0
+```
+
+| オプション | 意味 |
+| --- | --- |
+| `--colorways` | 配色の一覧（`retrocore/pattern/colorways.json`）から選ぶ。`all`・`wa`（和の色 18 組）・`modern`（今風の色 14 組）・配色の名前（カンマ区切り。組と混ぜてよい。同じ物は 1 回） |
+| `--colorways-file` | 自分の配色のファイル（UTF-8。1 行 1 組で `地,柄[,名前]`。`//` から後ろと空の行は読まない）。キーは `c01`・`c02` …。`--colorways` と一緒なら後ろに足す |
+| `--swap` | それぞれの配色のすぐ後ろに、地と柄を入れ替えた物を足す（キーの後ろに `_r`） |
+| `--paper` | デジタルペーパーの一辺（画素。256〜8000）。既定 3600（300 dpi で 12 インチ）。0 で作らない |
+| `--paper-repeat` | デジタルペーパーの横にタイルを何回並べるか（1〜32）。既定 4 |
+| `--paper-format` | `png`（既定）か `jpg`（品質 90・色を間引かない）。どちらも 300 dpi と書く |
+| `--zip` | フォルダの横に `<フォルダ名>.zip` も作る（中は `<フォルダ名>/` の下。日時を 1980-01-01 に固定・圧縮しない） |
+
+`--preset`・`--colors`・`--palette` とは一緒に使えない（エラー）。配色は 99 組まで。`--out` はフォルダ（既定 `out/pattern/<文様>_colorways`。`all` のときは `<--out>/<文様>/`）。
+
+フォルダの中（`NN_キー`。NN は 01 からの番号）: `svg/NN_キー.svg`・`png/NN_キー.png`・`pixel/<大きさ>/NN_キー.png`（1 つの文様を `--colors` で出した `.svg`・`.png`・`_<大きさ>.png` とバイト単位で同じ）・
+`paper/NN_キー.png`（か `.jpg`）・`preview.png`（全部の配色を 6 列に並べ、番号と地・柄の色の四角を付けた見本。番号は 3 × 5 のドットの数字で描く）・
+`colorways.json`（`app`・`kind`（`"colorways"`）・`version`・`motif`・`name`・`reading`・`name_en`・`region`・`meaning`・`meaning_en`・`sources`・`design_note`・`tile`・
+`settings`（1 つの文様の JSON と同じ項目から配色を除き、`paper`（`size`・`repeat`・`format`・`dpi`）を足した物）・
+`colorways`（`no`・`key`・`name`・`name_en`・`ground`・`figure`・`contrast`（WCAG のコントラスト比）・`files`）・`files`・あれば `warnings`）・
+`description.md`（まとめ売りの説明文の下書き）。地と柄のコントラスト比が 2 未満の配色は作るが警告する。
