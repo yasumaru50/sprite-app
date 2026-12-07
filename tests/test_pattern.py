@@ -1,0 +1,268 @@
+"""Pattern App（文様）のテスト: つなぎ目が合うか・小さくして形が残るか・SVG・色・記録・CLI。"""
+
+import json
+import xml.etree.ElementTree as ET
+
+import numpy as np
+import pytest
+from PIL import Image
+
+from apps.pattern.cli import main as cli_main
+from int32_numpy import AVAILABLE, emulate_int32
+from retrocore.pattern import PatternError, PatternSettings, make_pattern
+from retrocore.pattern import catalog, render
+from retrocore.pattern.convert import COLOR_PRESETS, pick_from_palette, pixel_density
+from retrocore.pattern.motifs import MEANDER_CELLS, MOTIFS
+from retrocore.sprite.palette import palette_from_bytes
+
+SIZES = (16, 32, 48)
+CASES = [(k, s) for k in MOTIFS for s in SIZES if s >= MOTIFS[k].min_pixel]
+COLORS = ((31, 58, 95), (244, 239, 228))
+
+
+def _tile(key, size, reps=1):
+    m = MOTIFS[key]
+    return m.pixel(size, 1, pixel_density(key, size, None), reps=reps)
+
+
+def _components(mask: np.ndarray, eight: bool = False, min_size: int = 1) -> int:
+    """タイルを上下・左右につないだ（トーラスの）上での、つながりの数（上下左右。eight で斜めも）。
+    min_size より小さいつながりは数えない。"""
+    h, w = mask.shape
+    seen = np.zeros_like(mask, dtype=bool)
+    n = 0
+    for y0, x0 in zip(*np.nonzero(mask)):
+        if seen[y0, x0]:
+            continue
+        stack = [(y0, x0)]
+        seen[y0, x0] = True
+        size = 0
+        while stack:
+            y, x = stack.pop()
+            size += 1
+            for dy in (-1, 0, 1):
+                for dx in (-1, 0, 1):
+                    if not eight and dx and dy:
+                        continue
+                    yy, xx = (y + dy) % h, (x + dx) % w
+                    if mask[yy, xx] and not seen[yy, xx]:
+                        seen[yy, xx] = True
+                        stack.append((yy, xx))
+        n += size >= min_size
+    return n
+
+
+# ---- つなぎ目 ----
+
+@pytest.mark.parametrize("key,size", CASES)
+def test_pixel_tile_is_seamless(key, size):
+    """同じ格子で 2 倍の広さを直接描いた物と、タイルを 2 × 2 に並べた物が、1 ドットも違わない。"""
+    tile = _tile(key, size)
+    assert tile.shape == (size, size) and tile.dtype == np.uint8
+    assert np.array_equal(np.tile(tile, (2, 2)), _tile(key, size, reps=2))
+
+
+@pytest.mark.parametrize("key", list(MOTIFS))
+def test_hires_tile_is_seamless(key):
+    """同じ格子で 2 × 2 回分の図形を 1 度に描いた物と、タイルを 2 × 2 に並べた物がほぼ同じ（なめらかにする縁の丸めの違いだけ）。"""
+    m = MOTIFS[key]
+    line = (m.default_line or 0) * 2.56
+    w, h, prims = m.vector(256.0, line, m.default_density)
+    one = render.raster_tile(w, h, prims, COLORS, 128).astype(int)
+    w2, h2, prims2 = m.vector(256.0, line, m.default_density, reps=2)
+    assert (w2, h2) == pytest.approx((w * 2, h * 2))
+    two = render.raster_tile(w2, h2, prims2, COLORS, 256).astype(int)
+    assert two.shape[:2] == (one.shape[0] * 2, one.shape[1] * 2)
+    diff = np.abs(np.tile(one, (2, 2, 1)) - two)
+    assert diff.mean() < 0.5 and np.mean(diff.max(axis=2) > 8) < 0.005
+
+
+# ---- 小さくして形が残るか ----
+
+@pytest.mark.parametrize("key,size", CASES)
+def test_both_colors_used(key, size):
+    frac = _tile(key, size).mean()
+    assert 0.1 < frac < 0.9
+
+
+def test_ichimatsu_is_checkerboard():
+    for size in SIZES:
+        t = _tile("ichimatsu", size)
+        h = size // 2
+        assert (t[:h, :h] == 0).all() and (t[:h, h:] == 1).all() and (t[h:, :h] == 1).all() and (t[h:, h:] == 0).all()
+
+
+def test_meander_matches_key_cells():
+    for size in SIZES:
+        c = size // 8
+        assert np.array_equal(_tile("meander", size)[::c, ::c], MEANDER_CELLS)
+        assert _components(_tile("meander", size) == 1, eight=True) == 1     # 1 本の線がつながっている
+
+
+@pytest.mark.parametrize("size", [s for s in SIZES if s >= MOTIFS["asanoha"].min_pixel])
+def test_asanoha_lines(size):
+    t = _tile("asanoha", size)
+    assert _components(t == 1, eight=True) == 1            # 線は全部つながる
+    assert (t[:, 0] == 1).all() and (t[:, size // 2] == 1).all()   # 縦の線
+    # 線で区切られた地の数: 三角形（横 2 列 × 縦 2 段 × 右向き・左向き）が中心への線で 3 つずつに分かれる。
+    # 線が集まる頂点の近くにできる数ドットの隙間は数えない
+    assert _components(t == 0, min_size=size // 8) == 2 * 2 * 2 * 3
+
+
+def test_asanoha_16_is_skipped_with_warning():
+    res = make_pattern(PatternSettings("asanoha"), "a")
+    assert 16 not in res.pixel_tiles and "_16.png" not in res.files
+    assert any("16 px" in w for w in res.warnings)
+    assert res.info["warnings"] == res.warnings
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_seigaiha_rings_visible(size):
+    """円の中心の真上の列で、輪の数だけ柄の色の線が見える（線どうしがくっつかない）。"""
+    t = _tile("seigaiha", size)
+    rings = pixel_density("seigaiha", size, None)
+    # 円の中心は x = 0（ドットの境目）。その右のドットの列を、中心（y = size/2）から上へ R の範囲で見る
+    col = t[size // 2 - size // 2:size // 2, 0][::-1]
+    runs = int(np.sum((col[1:] == 1) & (col[:-1] == 0)) + (col[0] == 1))
+    assert runs == rings
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_shippo_petals(size):
+    t = _tile("shippo", size)
+    assert _components(t == 1) == 2          # 1 つのタイルに花びらが横向き 1 つ・縦向き 1 つ
+    assert _components(t == 0, eight=True) == 1      # 星の形は、先が斜めにとなりの星とつながる
+
+
+@pytest.mark.parametrize("key", ["ichimatsu", "meander", "shippo"])
+def test_pixel_and_vector_agree(key):
+    """塗り分けの文様は、ドット絵と高解像度の絵がほぼ同じ形（同じ元から描いている）。"""
+    m = MOTIFS[key]
+    w, h, prims = m.vector(48.0, 0, m.default_density)
+    img = render.raster_tile(w, h, prims, COLORS, 48 * 8)
+    lum = img.mean(axis=2)[4::8, 4::8]      # ドットの中心
+    pix = _tile(key, 48)
+    agree = np.mean((lum > 140) == (pix == 1))
+    assert agree > 0.95
+
+
+# ---- 出力 ----
+
+def test_make_pattern_outputs(tmp_path):
+    res = make_pattern(PatternSettings("seigaiha"), "s")
+    assert set(res.files) == {".svg", "_sheet.svg", ".png", "_16.png", "_32.png", "_48.png", "_sample.png", ".json",
+                              "_description.md"}
+    for k in (".svg", "_sheet.svg"):
+        root = ET.fromstring(res.files[k].decode("utf-8"))
+        assert root.tag.endswith("svg")
+    root = ET.fromstring(res.files[".svg"].decode("utf-8"))
+    assert root.get("viewBox") == "0 0 512 512"
+    for size in SIZES:
+        p = tmp_path / f"{size}.png"
+        p.write_bytes(res.files[f"_{size}.png"])
+        img = Image.open(p)
+        assert img.mode == "P" and img.size == (size, size)
+        assert np.array_equal(np.asarray(img), res.pixel_tiles[size])
+        assert img.getpalette()[:6] == [31, 58, 95, 244, 239, 228]
+    info = json.loads(res.files[".json"])
+    assert info["name"] == "青海波" and info["colors"] == {"ground": "#1f3a5f", "figure": "#f4efe4"}
+    assert info["settings"]["preset"] == "ai" and info["settings"]["pixel_density"] == {"16": 2, "32": 3, "48": 4}
+    assert "s.svg" in info["files"]
+    desc = res.files["_description.md"].decode("utf-8")
+    assert "Seigaiha" in desc and "（要確認）" in desc
+
+
+def test_same_settings_same_bytes():
+    a = make_pattern(PatternSettings("asanoha", preset="shu"), "x").files
+    b = make_pattern(PatternSettings("asanoha", preset="shu"), "x").files
+    assert a == b
+
+
+def test_asanoha_vector_is_equilateral():
+    w, h, prims = MOTIFS["asanoha"].vector(512.0, 5.0, 1)
+    assert h == pytest.approx(w / np.sqrt(3))
+    tile = render.visible(prims, w, h)
+    assert tile and len(tile) < len(prims)
+
+
+# ---- 色 ----
+
+def test_colors_direct_and_preset():
+    res = make_pattern(PatternSettings("ichimatsu", colors=("#000000", "#ffffff"), pixel_sizes=(16,)), "c")
+    assert res.colors == ((0, 0, 0), (255, 255, 255))
+    assert "preset" not in res.info["settings"]
+    for key in COLOR_PRESETS:
+        make_pattern(PatternSettings("ichimatsu", preset=key, pixel_sizes=(16,), png_width=64), "c")
+
+
+def test_palette_from_still_file():
+    gpl = b"GIMP Palette\nName: room\n#\n 20  20  30 a\n200 180 120 b\n 90  60  40 c\n250 250 240 d\n"
+    pal = palette_from_bytes(gpl, "room.gpl")
+    assert pick_from_palette(pal, None) == ((20, 20, 30), (250, 250, 240))      # いちばん暗い色と明るい色
+    assert pick_from_palette(pal, (2, 1)) == ((90, 60, 40), (200, 180, 120))
+    res = make_pattern(PatternSettings("meander", palette=pal, pick=(2, 1), palette_name="room.gpl",
+                                       pixel_sizes=(16,), png_width=64), "m")
+    assert res.info["settings"]["palette"] == "room.gpl" and res.info["settings"]["pick"] == [2, 1]
+    with pytest.raises(PatternError):
+        pick_from_palette(pal, (0, 9))
+    with pytest.raises(PatternError):
+        pick_from_palette(pal, (1, 1))
+
+
+@pytest.mark.parametrize("kw", [dict(motif="nami"), dict(motif="ichimatsu", colors=("#123", "#ffffff")),
+                                dict(motif="meander", pixel_sizes=(20,)), dict(motif="ichimatsu", preset="neon"),
+                                dict(motif="seigaiha", density=12, pixel_sizes=(16,)),
+                                dict(motif="ichimatsu", colors=("#ffffff", "#ffffff"))])
+def test_bad_settings(kw):
+    with pytest.raises(PatternError):
+        make_pattern(PatternSettings(**kw), "x")
+
+
+# ---- 記録 ----
+
+def test_catalog_has_every_motif():
+    cat = catalog.load_catalog()
+    assert set(cat) == set(MOTIFS)
+    for key, m in cat.items():
+        for field in ("name", "reading", "name_en", "region", "meaning", "meaning_en", "sources", "design_note"):
+            assert m[field], (key, field)
+        assert m["sources"] and all({"title", "rights", "checked"} <= set(s) for s in m["sources"])
+        assert m["region"] in ("日本", "古代ギリシャ", "古代ケルト", "イスラム幾何学")   # 権利の問題が少ない地域だけ
+
+
+# ---- CLI ----
+
+def test_cli_one_and_all(tmp_path, capsys):
+    assert cli_main(["shippo", "--out", str(tmp_path / "七宝"), "--pixel-sizes", "16,32", "--png-width", "128"]) == 0
+    assert (tmp_path / "七宝.svg").exists() and (tmp_path / "七宝_32.png").exists()
+    assert not (tmp_path / "七宝_48.png").exists()
+    assert cli_main(["all", "--out", str(tmp_path / "all"), "--png-width", "64", "--preset", "kin"]) == 0
+    for key in MOTIFS:
+        assert (tmp_path / "all" / f"{key}.json").exists()
+    assert "16 px" in capsys.readouterr().err       # 麻の葉の 16 px は作らない警告
+    assert cli_main(["list"]) == 0
+
+
+def test_cli_palette(tmp_path):
+    hexfile = tmp_path / "p.hex"
+    hexfile.write_text("101010\nf0e0d0\n804020\n")
+    assert cli_main(["ichimatsu", "--out", str(tmp_path / "i"), "--palette", str(hexfile), "--pick", "2,1",
+                     "--pixel-sizes", "16", "--png-width", "64"]) == 0
+    info = json.loads((tmp_path / "i.json").read_text(encoding="utf-8"))
+    assert info["colors"] == {"ground": "#804020", "figure": "#f0e0d0"}
+
+
+@pytest.mark.parametrize("argv", [["nami"], ["ichimatsu", "--pick", "0,1"], ["ichimatsu", "--colors", "#000000"],
+                                  ["meander", "--pixel-sizes", "12"]])
+def test_cli_errors(tmp_path, argv):
+    assert cli_main(argv + ["--out", str(tmp_path / "x")]) == 2
+
+
+# ---- 32 ビット（Pyodide。ブラウザ版を作るとき用） ----
+
+@pytest.mark.skipif(not AVAILABLE, reason="intp と int64 を区別できない環境（Windows など）")
+def test_runs_with_int32_numpy():
+    expected = {k: make_pattern(PatternSettings(k, png_width=64), k).files for k in MOTIFS}
+    with emulate_int32():
+        got = {k: make_pattern(PatternSettings(k, png_width=64), k).files for k in MOTIFS}
+    assert got == expected

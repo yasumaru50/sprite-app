@@ -1,0 +1,67 @@
+{
+  "seigaiha": {
+    "name": "青海波",
+    "reading": "せいがいは",
+    "name_en": "Seigaiha (blue ocean waves)",
+    "region": "日本",
+    "meaning": "穏やかな波が果てしなく広がる様子を、重なる半円で表した文様。平穏な暮らしがいつまでも続くようにという願いが込められる。雅楽の演目「青海波」の装束に使われたことから、この名で呼ばれるようになったといわれる。",
+    "meaning_en": "Overlapping half circles that stand for calm waves spreading endlessly across the sea. A wish for a peaceful life that lasts forever. The name is said to come from a court dance whose costumes carried this pattern.",
+    "sources": [
+      {"title": "日本の一般的な和柄（特定の作品・作家の図案ではない）", "rights": "形そのものは伝統の文様", "checked": false,
+       "note": "出品の前に、参考にした古い資料（NDL イメージバンク・メトロポリタン美術館の Open Access など）を 1 つ選び、番号と出典の書き方をここに書く"}
+    ],
+    "design_note": "円の重ね方・輪の数・線の太さ・配色はこのプログラムで決めた（古い資料をなぞった物ではない）"
+  },
+  "asanoha": {
+    "name": "麻の葉",
+    "reading": "あさのは",
+    "name_en": "Asanoha (hemp leaf)",
+    "region": "日本",
+    "meaning": "正六角形を基にした、麻の葉に見立てた幾何学の文様。麻は丈夫でまっすぐ早く育つことから、子どもの健やかな成長の願いを込めて産着などに使われた。魔除けの意味もあるとされる。",
+    "meaning_en": "A geometric star pattern built on hexagons, likened to hemp leaves. Hemp grows straight, strong and fast, so the pattern was used on baby clothes as a wish for healthy growth. It is also said to ward off evil.",
+    "sources": [
+      {"title": "日本の一般的な和柄（特定の作品・作家の図案ではない）", "rights": "形そのものは伝統の文様", "checked": false,
+       "note": "出品の前に、参考にした古い資料を 1 つ選び、番号と出典の書き方をここに書く"}
+    ],
+    "design_note": "ベクターは正三角形の格子から作図した。ドット絵は 30° の線を 1:2 の傾きに置き換えて描き直した"
+  },
+  "ichimatsu": {
+    "name": "市松",
+    "reading": "いちまつ",
+    "name_en": "Ichimatsu (checkerboard)",
+    "region": "日本",
+    "meaning": "2 色の正方形を互い違いに並べた文様。途切れずに続くことから、繁栄や事業の広がりの願いが込められる。古くは石畳と呼ばれ、江戸時代の歌舞伎役者が衣装に用いて流行したことから市松の名が付いたといわれる。",
+    "meaning_en": "Squares of two colors set alternately. Because the pattern continues without a break, it carries a wish for prosperity and growth. Once called ishidatami (stone paving), it took its present name from an Edo-period kabuki actor who made it fashionable.",
+    "sources": [
+      {"title": "日本の一般的な和柄（特定の作品・作家の図案ではない）", "rights": "形そのものは伝統の文様", "checked": false,
+       "note": "出品の前に、参考にした古い資料を 1 つ選び、番号と出典の書き方をここに書く"}
+    ],
+    "design_note": "くり返しの数・配色はこのプログラムで決めた"
+  },
+  "shippo": {
+    "name": "七宝",
+    "reading": "しっぽう",
+    "name_en": "Shippo (seven treasures)",
+    "region": "日本",
+    "meaning": "同じ大きさの円を、円周の 4 分の 1 ずつ重ねてつなげた文様。円が四方に限りなく続くことから、円満・調和や、人とのご縁が続くようにという願いが込められる。",
+    "meaning_en": "Circles of the same size linked so that each overlaps its neighbours by a quarter of its circumference. The endless chain of circles stands for harmony and for good relationships that continue.",
+    "sources": [
+      {"title": "日本の一般的な和柄（特定の作品・作家の図案ではない）", "rights": "形そのものは伝統の文様", "checked": false,
+       "note": "出品の前に、参考にした古い資料を 1 つ選び、番号と出典の書き方をここに書く"}
+    ],
+    "design_note": "円の重なり（花びらの形）だけを塗る形と配色はこのプログラムで決めた"
+  },
+  "meander": {
+    "name": "メアンダー（雷文）",
+    "reading": "めあんだー",
+    "name_en": "Meander (Greek key)",
+    "region": "古代ギリシャ",
+    "meaning": "1 本の線が直角に折れ曲がりながら続く文様。蛇行して流れる川（マイアンドロス川）にちなむ名で、途切れない線が永遠や無限のつながりを表すとされる。古代ギリシャの陶器や建築の縁飾りに広く使われた。",
+    "meaning_en": "A single line that runs on with right-angle turns. Named after the winding Maeander river, its unbroken line is read as a sign of eternity. It was used widely as a border on ancient Greek pottery and buildings.",
+    "sources": [
+      {"title": "Owen Jones, The Grammar of Ornament (1856), Greek ornament の章", "rights": "パブリックドメイン", "checked": false,
+       "note": "出品の前に、参考にした図版の番号をここに書く"}
+    ],
+    "design_note": "8 × 8 のマスの鍵の形・帯の重ね方・配色はこのプログラムで決めた"
+  }
+}

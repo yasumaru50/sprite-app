@@ -33,9 +33,11 @@ def python_sources() -> dict[str, str]:
     """retrocore の .py ファイル（パッケージからの相対パス → 中身）。改行は LF にそろえる。
 
     retrocore.still は retrocore.sprite（グリッド検出・単純化）を使い、retrocore/__init__.py などが
-    ほかのモジュールも読み込むので、retrocore を全部入れる。
+    ほかのモジュールも読み込むので、retrocore を全部入れる。ただし文様のアプリ（Pattern App）だけが使う retrocore/pattern/ は
+    入れない（Still App の HTML を変えないため）。
     """
-    files = sorted(p for p in (ROOT / "retrocore").rglob("*.py") if "__pycache__" not in p.parts)
+    files = sorted(p for p in (ROOT / "retrocore").rglob("*.py")
+                   if "__pycache__" not in p.parts and p.relative_to(ROOT / "retrocore").parts[0] != "pattern")
     return {p.relative_to(ROOT).as_posix(): p.read_text(encoding="utf-8").replace("\r\n", "\n") for p in files}
 
 

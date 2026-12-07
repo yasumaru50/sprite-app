@@ -960,3 +960,46 @@ python -m apps.still animate 夜景.png --effects 夜景.effects.json
 `scale`・`loop_ms`（すべてがそろう長さ）・`frames`（まとめる前のコマ数）・`gif`（Sprite の `make_gif` の `durations`・`frames_of`・`merged`・`colors` など）・`warnings`。
 止めるとき（日本語のエラー）: 効果が無い・5 つ以上・色の番号がパレットに無い・並びが 1 色か同じ番号が 2 回・時間が 10 単位でない・四角がはみ出す・
 2 つの効果が同じドットを動かす・240 コマを超える
+
+## 文様（Pattern App）
+
+`python -m apps.pattern` は、伝統文様をプログラムで描き、つなぎ目のない SVG・高解像度の PNG と、ドット単位で直接描いた
+ドット絵のタイルを出す別のアプリ（`retrocore/pattern/`。使い方と文様の一覧は [apps/pattern/README.md](../apps/pattern/README.md)）。CLI だけ。
+
+```bash
+python -m apps.pattern list
+python -m apps.pattern seigaiha --out out/pattern/青海波
+python -m apps.pattern all --out out/pattern/ --preset kin
+python -m apps.pattern asanoha --size 600 --line 0.8 --png-width 2048
+python -m apps.pattern ichimatsu --density 2 --pixel-sizes 16,32,48,64
+python -m apps.pattern meander --palette out/still/部屋.gpl --pick 0,5
+```
+
+| オプション | 意味 |
+| --- | --- |
+| `文様` | `seigaiha`・`asanoha`・`ichimatsu`・`shippo`・`meander`。`all` で全部（`--out` はフォルダ）、`list` で一覧 |
+| `--out` | 出力名（拡張子なし）。既定 `out/pattern/<文様>` |
+| `--size` | SVG のタイルの幅（px）。既定 512 |
+| `--png-width` | 高解像度の PNG のタイルの幅（画素。16〜4096）。既定 1024 |
+| `--line` | ベクターの線の太さ（タイルの幅に対する %。青海波・麻の葉だけ）。既定 青海波 2・麻の葉 1 |
+| `--density` | 青海波は 1 つの円の輪の数、ほかは 1 つのタイルに何回くり返すか（1〜12）。書かないときはベクターは文様の既定、ドット絵は大きさごとの既定 |
+| `--dot-line` | ドット絵の線の太さ（ドット。青海波だけ）。既定 1 |
+| `--pixel-sizes` | ドット絵のタイルの大きさ（カンマ区切り）。既定 `16,32,48`。文様ごとに割り切れる数が要る（割り切れないときはエラー） |
+| `--preset` | 配色（`ai`・`sumi`・`shu`・`matsuba`・`kin`）。既定 `ai` |
+| `--colors 地,柄` | 色を 2 つ直接（`#RRGGBB`） |
+| `--palette`・`--pick 地,柄` | パレットのファイル（`.gpl`・`.hex`・`.png`）と、使う色の番号（0 から）。`--pick` を書かないときはいちばん暗い色が地・いちばん明るい色が柄 |
+
+出力（`<出力名>` に付ける）:
+
+| ファイル | 中身 |
+| --- | --- |
+| `.svg` | 1 枚のタイル。そのまま並べるとつながる（図形はタイルの外まで描き、表示範囲で切り取る） |
+| `_sheet.svg` | `<pattern>` で 4 × 4 に並べた見本 |
+| `.png` | 高解像度のタイル（RGB。4 倍の大きさで描いて縮めた、なめらかな縁）。麻の葉は縦横の比が無理数なので、高さを整数の画素に丸める（1 画素未満の伸び縮み） |
+| `_16.png`・`_32.png`・`_48.png` | ドット絵のタイル（インデックスカラー。色は地・柄の 2 色で、番号 0 が地） |
+| `_sample.png` | 並べた見本（ドット絵を大きさごとに並べて拡大した物と、高解像度のタイルを 2 × 2 に並べて縮めた物） |
+| `.json` | `app`（`"pattern"`）・`version`・`motif`・`name`・`reading`・`name_en`・`region`・`meaning`・`meaning_en`・`sources`・`design_note`・`colors`（`ground`・`figure`）・`tile`（`svg`・`png`・`pixel` の大きさ）・`settings`・`files`・作らなかった大きさがあるときは `warnings` |
+| `_description.md` | 説明文の下書き（英語と日本語・元の資料。確かめていない出典は「（要確認）」） |
+
+麻の葉の 16 px のように、小さすぎて形が残らない大きさは作らずに警告する（`warnings`）。
+同じ設定なら出力はバイト単位で同じ（乱数なし）。
