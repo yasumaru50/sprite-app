@@ -964,7 +964,8 @@ python -m apps.still animate 夜景.png --effects 夜景.effects.json
 ## 文様（Pattern App）
 
 `python -m apps.pattern` は、伝統文様をプログラムで描き、つなぎ目のない SVG・高解像度の PNG と、ドット単位で直接描いた
-ドット絵のタイルを出す別のアプリ（`retrocore/pattern/`。使い方と文様の一覧は [apps/pattern/README.md](../apps/pattern/README.md)）。CLI だけ。
+ドット絵のタイルを出す別のアプリ（`retrocore/pattern/`。使い方と文様の一覧は [apps/pattern/README.md](../apps/pattern/README.md)）。
+ブラウザ版（`apps/pattern/web/pattern-app.html`）もあり、同じ設定なら同じファイルができる。
 
 ```bash
 python -m apps.pattern list
