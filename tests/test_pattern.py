@@ -401,7 +401,8 @@ def test_argyle_lines(size):
     assert t.mean() == 0.5
 
 
-@pytest.mark.parametrize("key", ["argyle", "octagon", "tasuki", "bishamon", "same"])
+@pytest.mark.parametrize("key", ["argyle", "octagon", "tasuki", "bishamon", "same", "celtic_key", "hanabishi",
+                                 "irekobishi", "yukiwa", "arare", "glen"])
 def test_new_16_is_skipped_with_warning(key):
     res = make_pattern(PatternSettings(key, png_width=64), "a")
     assert 16 not in res.pixel_tiles and any("16 px" in w for w in res.warnings)
@@ -480,6 +481,61 @@ def test_diamond_twill(size):
     assert np.array_equal(t, t.T) and np.array_equal(t, t[::-1]) and np.array_equal(t, t[:, ::-1])
 
 
+@pytest.mark.parametrize("size", [32, 48])
+def test_celtic_key(size):
+    """メアンダーの鍵を 45° 回した形: 線も地も 1 つにつながり、u・v の格子のマスが鍵のマスと同じ。"""
+    t = _tile("celtic_key", size)
+    assert _components(t == 1) == 1 and _components(t == 0) == 1 and t.mean() == 0.5
+    c = size // 8
+    for a in range(8):
+        for b in range(8):
+            u, v = a * c + c // 2, b * c + c // 2            # マスの真ん中（u + v が奇数になる所）
+            if (u + v) % 2 == 0:
+                v += 1
+            x, y = (u + v + 1) // 2 - 1, (v - u + 1) // 2 - 1
+            assert t[y % size, x % size] == MEANDER_CELLS[b, a]
+
+
+@pytest.mark.parametrize("size", [32, 48])
+def test_diag_lattice_motifs(size):
+    """花菱は花 2 つ（花びらは斜めにつながる）・入子菱はひし形 2 つ × 3 重・雪輪は 2 つ。どれも上下・左右に対称。"""
+    t = _tile("hanabishi", size)
+    assert _components(t == 1, eight=True) == 2 and _components(t == 1) == 8 and _components(t == 0, eight=True) == 1
+    t2 = _tile("irekobishi", size)
+    assert _components(t2 == 1) == 6 and _components(t2 == 0) == 1 + 2 * 2
+    t3 = _tile("yukiwa", size)
+    assert _components(t3 == 1) == 2 and _components(t3 == 0) == 1
+    for a in (t, t2, t3):
+        assert np.array_equal(a, a[::-1]) and np.array_equal(a, a[:, ::-1])
+    # 雪輪は縁にくぼみがある（円より小さい）
+    p = size / 2
+    assert t3.sum() < 2 * np.pi * (0.5 * p) ** 2
+
+
+@pytest.mark.parametrize("size", [32, 48])
+def test_arare_dots(size):
+    t = _tile("arare", size)
+    assert _components(t == 1, eight=True) == 8 and _components(t == 0) == 1
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_okina_and_windowpane(size):
+    """翁格子は太い線 2u と細い線 u が 2 本（あいだは 4u）。ウィンドウペンは u の線だけ。"""
+    u = size // 16
+    t = _tile("okina", size)
+    assert t[:, :2 * u].all() and t[:, 6 * u:7 * u].all() and t[:, 11 * u:12 * u].all()
+    assert _components(t == 0) == 9 and np.array_equal(t, t.T)
+    t = _tile("windowpane", size)
+    assert t[:, :u].all() and t[:u].all() and t.sum() == size * size - (size - u) ** 2
+
+
+def test_glen_check():
+    """48 px で糸 1 本 1 ドット: 左上（4 本ずつ同士）は千鳥格子、右下（2 本ずつ同士）は細かい千鳥。"""
+    t = _tile("glen", 48)
+    assert t.mean() == 0.5
+    assert np.array_equal(t[:8, :8], _tile("chidori", 16)[::2, ::2])
+
+
 CHIDORI_KEY = ("####..##", "#####..#", "######..", "####.##.", "##......", ".##.....", "..##....", "#..#....")
 
 
@@ -495,7 +551,8 @@ def test_chidori_houndstooth(size):
                                  "higaki", "komochi", "chidori", "amime", "wachigai", "spiral", "mimasu", "sankuzushi",
                                  "matsukawabishi", "fundo", "gyogi", "kakudoshi", "octagon", "herringbone",
                                  "tasuki", "takijima", "yoroke", "yamamichi", "same", "igeta", "juji", "gingham",
-                                 "diamond_twill"])
+                                 "diamond_twill", "celtic_key", "hanabishi", "irekobishi", "yukiwa", "arare", "okina",
+                                 "windowpane", "glen"])
 def test_pixel_and_vector_agree(key):
     """塗り分けの文様は、ドット絵と高解像度の絵がほぼ同じ形（同じ元から描いている）。"""
     m = MOTIFS[key]

@@ -675,5 +675,141 @@
       }
     ],
     "design_note": "組織（2/2 の綾を縦横に 4 本ごとに折り返す）から計算して描いた。配色はこのプログラムで決めた"
+  },
+  "celtic_key": {
+    "name": "ケルトのキーパターン",
+    "reading": "けるとのきーぱたーん",
+    "name_en": "Celtic key pattern",
+    "region": "ケルト（中世初期）",
+    "meaning": "直角に折れ曲がる線を斜め 45° の向きに走らせた、鍵の形の文様。中世初期のアイルランドやブリテンの写本の飾りや、石の十字架の彫刻に多く見られる。迷路のように続く線が、永遠や魂の旅を表すと説明されることが多い。",
+    "meaning_en": "Right-angled key shapes running on the diagonal, as seen in early medieval Irish and British manuscripts and on carved stone crosses. The maze-like path is often explained as a sign of eternity or of the soul's journey.",
+    "sources": [
+      {
+        "title": "J. Romilly Allen, Celtic Art in Pagan and Christian Times (1904)",
+        "rights": "パブリックドメイン",
+        "checked": false,
+        "note": "出品の前に、参考にした図版の番号をここに書く"
+      }
+    ],
+    "design_note": "鍵の形（8 × 8 マス）を 45° 回す作り方・線の太さ・配色はこのプログラムで決めた"
+  },
+  "hanabishi": {
+    "name": "花菱",
+    "reading": "はなびし",
+    "name_en": "Hanabishi (flower diamond)",
+    "region": "日本",
+    "meaning": "4 枚の花びらをひし形に並べた花の文様。平安時代から公家の装束や調度に使われた有職文様の 1 つで、家紋としても広く用いられた。華やかさと格式を表す。",
+    "meaning_en": "A flower of four petals arranged in a diamond. One of the court patterns (yusoku mon'yo) used on costume and furnishings since the Heian period, and widely used as a family crest. It conveys elegance and dignity.",
+    "sources": [
+      {
+        "title": "日本の一般的な和柄（特定の作品・作家の図案ではない）",
+        "rights": "形そのものは伝統の文様",
+        "checked": false,
+        "note": "出品の前に、参考にした古い資料を 1 つ選び、番号と出典の書き方をここに書く"
+      }
+    ],
+    "design_note": "花びらの形（だ円）・大きさ・並べ方・配色はこのプログラムで決めた"
+  },
+  "irekobishi": {
+    "name": "入子菱",
+    "reading": "いれこびし",
+    "name_en": "Irekobishi (nested diamonds)",
+    "region": "日本",
+    "meaning": "大きなひし形の中に小さなひし形を入れ子に重ねた文様。入れ子の箱のように重なる形から、物事が重なって栄える意味が込められる。帯や小物、能の装束などに使われる。",
+    "meaning_en": "Diamonds nested one inside another like a set of boxes. The repeated layers carry a wish for good things to pile up. Used on obi, small goods and Noh costume.",
+    "sources": [
+      {
+        "title": "日本の一般的な和柄（特定の作品・作家の図案ではない）",
+        "rights": "形そのものは伝統の文様",
+        "checked": false,
+        "note": "出品の前に、参考にした古い資料を 1 つ選び、番号と出典の書き方をここに書く"
+      }
+    ],
+    "design_note": "ひし形の比（45°）・入れ子の数と太さ・配色はこのプログラムで決めた"
+  },
+  "yukiwa": {
+    "name": "雪輪",
+    "reading": "ゆきわ",
+    "name_en": "Yukiwa (snow ring)",
+    "region": "日本",
+    "meaning": "雪の結晶を、縁に 6 つのくぼみのある円で表した文様。雪は豊作の兆しとされることから、五穀豊穣の願いが込められる。季節を問わず、涼しげな柄として夏の着物にも使われる。",
+    "meaning_en": "A snow crystal drawn as a circle with six notches around its edge. Snow was seen as a sign of a good harvest, so the pattern carries that wish; its cool look also makes it popular on summer kimono.",
+    "sources": [
+      {
+        "title": "日本の一般的な和柄（特定の作品・作家の図案ではない）",
+        "rights": "形そのものは伝統の文様",
+        "checked": false,
+        "note": "出品の前に、参考にした古い資料を 1 つ選び、番号と出典の書き方をここに書く"
+      }
+    ],
+    "design_note": "円の大きさ・くぼみの大きさ・並べ方・配色はこのプログラムで決めた"
+  },
+  "arare": {
+    "name": "霰",
+    "reading": "あられ",
+    "name_en": "Arare (hailstones)",
+    "region": "日本",
+    "meaning": "大小の点を散らした文様。空から降る霰の粒に見立てたもので、江戸小紋の柄としても親しまれる。規則正しく並べた行儀や鮫とちがい、点の大きさと位置にゆらぎがあるのが特徴。",
+    "meaning_en": "Dots of different sizes scattered like falling hailstones, a familiar Edo komon design. Unlike the orderly gyogi or same patterns, the dots vary in size and position.",
+    "sources": [
+      {
+        "title": "日本の一般的な和柄（特定の作品・作家の図案ではない）",
+        "rights": "形そのものは伝統の文様",
+        "checked": false,
+        "note": "出品の前に、参考にした古い資料を 1 つ選び、番号と出典の書き方をここに書く"
+      }
+    ],
+    "design_note": "点の位置と大きさ（8 個）はこのプログラムで決めた（くり返してもつながるように選んだ）"
+  },
+  "okina": {
+    "name": "翁格子",
+    "reading": "おきなごうし",
+    "name_en": "Okina goshi (grandfather lattice)",
+    "region": "日本",
+    "meaning": "太い線の格子の中に、細い線の格子を入れた文様。太い線を翁（おじいさん）、細い線を孫に見立てて、子孫が増え栄えるようにという願いが込められる。",
+    "meaning_en": "A bold lattice with finer lattice lines inside it. The bold lines are likened to a grandfather and the fine ones to his grandchildren, a wish for a growing and prosperous family.",
+    "sources": [
+      {
+        "title": "日本の一般的な和柄（特定の作品・作家の図案ではない）",
+        "rights": "形そのものは伝統の文様",
+        "checked": false,
+        "note": "出品の前に、参考にした古い資料を 1 つ選び、番号と出典の書き方をここに書く"
+      }
+    ],
+    "design_note": "太い線と細い線の太さ・間隔・配色はこのプログラムで決めた"
+  },
+  "windowpane": {
+    "name": "ウィンドウペン",
+    "reading": "うぃんどうぺん",
+    "name_en": "Windowpane check",
+    "region": "ヨーロッパの織物",
+    "meaning": "窓ガラスの桟のように、細い線で大きな四角を区切った格子。19 世紀ごろからイギリスの紳士服の生地の柄として広まった。",
+    "meaning_en": "Thin lines dividing the cloth into large squares, like the frames of a window. It became popular on British menswear cloth from around the 19th century.",
+    "sources": [
+      {
+        "title": "一般的な織物の柄（細い線の格子。特定の作品・商品の柄ではない）",
+        "rights": "織物の組織そのもの",
+        "checked": false,
+        "note": "出品の前に、参考にした織物の組織の資料を 1 つ選び、出典の書き方をここに書く"
+      }
+    ],
+    "design_note": "線の太さ・間隔・配色はこのプログラムで決めた"
+  },
+  "glen": {
+    "name": "グレンチェック",
+    "reading": "ぐれんちぇっく",
+    "name_en": "Glen check (Glen plaid)",
+    "region": "ヨーロッパの織物",
+    "meaning": "千鳥格子の部分と細い縞の部分を組み合わせた、綾織りの大きな格子。スコットランドの谷（グレン）の名にちなむ毛織物の柄で、紳士服の生地として広く知られる。",
+    "meaning_en": "A large twill check that combines houndstooth blocks with blocks of fine lines. A Scottish woollen pattern named after a glen (valley), well known as a menswear cloth.",
+    "sources": [
+      {
+        "title": "一般的な織物の組織（2/2 の綾で、4 本ずつと 2 本ずつの 2 色の糸を組み合わせた物。特定の作品・商品の柄ではない）",
+        "rights": "織物の組織そのもの",
+        "checked": false,
+        "note": "出品の前に、参考にした織物の組織の資料を 1 つ選び、出典の書き方をここに書く"
+      }
+    ],
+    "design_note": "組織（2/2 の綾・4 本ずつ 2 色 × 3 回と 2 本ずつ 2 色 × 6 回）から計算して描いた。配色はこのプログラムで決めた"
   }
 }

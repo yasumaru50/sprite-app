@@ -13,7 +13,8 @@
 （番号の配列。uint8）。`reps` は確かめ用で、同じ格子のまま size × reps の広さを描く（`reps=2` の絵は、
 `reps=1` のタイルを 2 × 2 に並べた物と同じになるはず。テストでつなぎ目を確かめるのに使う）。
 - 地と柄のどちらかで塗り分ける文様（市松・メアンダー・青海波・七宝・鱗・立涌・矢絣・網代・檜垣・輪違い・子持ち格子・網目・千鳥格子・六芒星・八芒星・ケルトの組紐・三枡・算崩し・松皮菱・分銅つなぎ・行儀・鹿の子・角通し・八角形と四角形・ヘリンボーン・
-  襷・滝縞・よろけ縞・山道・鮫・井桁・十字絣・ギンガムチェック・ダイヤモンド・ツイル）は、
+  襷・滝縞・よろけ縞・山道・鮫・井桁・十字絣・ギンガムチェック・ダイヤモンド・ツイル・ケルトのキーパターン・花菱・入子菱・雪輪・霰・
+  翁格子・ウィンドウペン・グレンチェック）は、
   ドットの中心で形の内か外かを決める
 - 線の文様（麻の葉・亀甲・籠目・菱・毘沙門亀甲）は、整数の格子の上に、ドット絵で崩れない傾き（1:2・2:1・縦・横）の線を引く
 - アーガイルは、塗り分けたひし形の上に、2:1 の傾きの線を色を入れ替えて引く
@@ -1578,6 +1579,214 @@ def diamond_twill_pixel(size: int, dot_line: int, density: int, reps: int = 1):
     return np.repeat(np.repeat(cells, c, axis=0), c, axis=1).astype(np.uint8)
 
 
+# ---------------------------------------------------------------- ケルトのキーパターン
+# メアンダーの鍵（`MEANDER_KEY`。8 × 8 マス）を 45° 回して並べた形（ケルトの写本や石の十字架に見られる、斜めに走る鍵の文様）。
+# u = x − y・v = x + y で、マスの大きさ c（u・v で測る）の格子に鍵のマスを置く。タイルは 8c の正方形（c = 幅 / (8 × 密度)）。
+# ドットの中心では u・v が整数なので、マスの境を 0.5 ずらす。16 px（c = 2）ではマスが 2 ドットしかなく線が切れるので、ドット絵は 32 px から（`min_pixel`）。
+def celtic_key_vector(width: float, line: float, density: int):
+    c = width / (8 * density)
+    n = len(MEANDER_KEY)
+    prims = []
+    for a in range(-n * density - 8, 2 * n * density + 8):
+        for b in range(-8, 2 * n * density + 8):
+            if MEANDER_CELLS[b % n, a % n]:
+                u0, v0 = 0.5 + a * c, 0.5 + b * c
+                pts = _uv_rect(u0, u0 + c, v0, v0 + c)
+                if any(-c <= px <= width + c and -c <= py <= width + c for px, py in pts):
+                    prims.append(("poly", pts, FG))
+    return width, width, prims
+
+
+def celtic_key_pixel(size: int, dot_line: int, density: int, reps: int = 1):
+    _check_step(size, 8 * density, "ケルトのキーパターン")
+    c = size // (8 * density)
+    n = len(MEANDER_KEY)
+    x, y = _grid(size, reps)
+    a = (np.floor((x - y - 0.5) / c) % n).astype(np.intp)
+    b = (np.floor((x + y - 0.5) / c) % n).astype(np.intp)
+    return MEANDER_CELLS[b, a].astype(np.uint8)
+
+
+# ---------------------------------------------------------------- 花菱・入子菱・雪輪・霰
+# 花菱・雪輪・霰は形が細かいので、ドット絵は 32 px から（`min_pixel`）。
+# どれも、斜め 45° の格子（間隔 p の格子の、i + j が偶数の所。行儀と同じ）に 1 つずつ置く。p = 幅 / (2 × 密度)。
+# 花菱: 4 枚の花びら（だ円）を上下左右に置いた、ひし形の花。花びらの中心は花の中心から 0.32p、だ円の半径は 0.26p（外向き）と 0.15p。
+# 入子菱: ひし形の中にひし形を入れ子にした形。中心からの距離 f = (|dx| + |dy|) / p で、0〜0.15・0.3〜0.45・0.6〜0.8 が柄（16 px は輪が切れるので 32 px から）。
+# 雪輪: 雪の結晶を円く表した形。半径 0.5p の円から、縁の 6 か所を半径 0.16p の円で削る。
+# 霰: 大きさの違う点を散らした江戸小紋。タイルの中の決まった 8 か所に、決まった大きさの点を置く（格子は使わない）。
+HANABISHI_OFF = 0.32
+HANABISHI_AXES = (0.26, 0.15)
+IREKO_BANDS = ((0.0, 0.15), (0.3, 0.45), (0.6, 0.8))
+YUKIWA_R = 0.5
+YUKIWA_NOTCH = 0.16
+ARARE_DOTS = ((0.12, 0.15, 0.08), (0.55, 0.08, 0.055), (0.80, 0.35, 0.085), (0.35, 0.45, 0.065),
+              (0.66, 0.68, 0.055), (0.15, 0.75, 0.085), (0.45, 0.90, 0.045), (0.88, 0.86, 0.05))
+
+
+def _ellipse(cx: float, cy: float, rx: float, ry: float, steps: int = 32):
+    return [(cx + rx * math.cos(2 * math.pi * k / steps), cy + ry * math.sin(2 * math.pi * k / steps)) for k in range(steps)]
+
+
+def hanabishi_vector(width: float, line: float, density: int):
+    p, centers = _diag_lattice(width, density)
+    o, (ra, rb) = HANABISHI_OFF * p, HANABISHI_AXES
+    prims = []
+    for cx, cy in centers:
+        prims += [("poly", _ellipse(cx + o, cy, ra * p, rb * p), FG), ("poly", _ellipse(cx - o, cy, ra * p, rb * p), FG),
+                  ("poly", _ellipse(cx, cy + o, rb * p, ra * p), FG), ("poly", _ellipse(cx, cy - o, rb * p, ra * p), FG)]
+    return width, width, prims
+
+
+def hanabishi_pixel(size: int, dot_line: int, density: int, reps: int = 1):
+    _check_step(size, 4 * density, "花菱")
+    dx, dy, p = _diag_offset(size, density, reps)
+    o, (ra, rb) = HANABISHI_OFF * p, HANABISHI_AXES
+    out = np.zeros(dx.shape, bool)
+    for ex, ey, rx, ry in ((o, 0, ra, rb), (-o, 0, ra, rb), (0, o, rb, ra), (0, -o, rb, ra)):
+        out |= ((dx - ex) / (rx * p)) ** 2 + ((dy - ey) / (ry * p)) ** 2 < 1
+    return out.astype(np.uint8)
+
+
+def irekobishi_vector(width: float, line: float, density: int):
+    p, centers = _diag_lattice(width, density)
+    prims = []
+    for cx, cy in centers:
+        for a, b in IREKO_BANDS[::-1]:          # 外の輪から（内の輪で地を空けて、その中を塗る）
+            prims.append(("poly", [(cx, cy - b * p), (cx + b * p, cy), (cx, cy + b * p), (cx - b * p, cy)], FG))
+            if a > 0:
+                prims.append(("poly", [(cx, cy - a * p), (cx + a * p, cy), (cx, cy + a * p), (cx - a * p, cy)], BG))
+    return width, width, prims
+
+
+def irekobishi_pixel(size: int, dot_line: int, density: int, reps: int = 1):
+    _check_step(size, 8 * density, "入子菱")
+    dx, dy, p = _diag_offset(size, density, reps)
+    f = (np.abs(dx) + np.abs(dy)) / p
+    out = np.zeros(f.shape, bool)
+    for a, b in IREKO_BANDS:
+        out |= (f >= a) & (f < b)
+    return out.astype(np.uint8)
+
+
+def _yukiwa_notches(r: float, k: float):
+    return [(r * math.cos(math.pi / 2 + i * math.pi / 3), r * math.sin(math.pi / 2 + i * math.pi / 3)) for i in range(6)], k
+
+
+def yukiwa_vector(width: float, line: float, density: int):
+    p, centers = _diag_lattice(width, density)
+    notches, k = _yukiwa_notches(YUKIWA_R * p, YUKIWA_NOTCH * p)
+    prims = []
+    for cx, cy in centers:
+        prims.append(("circle", cx, cy, YUKIWA_R * p, FG))
+        prims += [("circle", cx + nx, cy + ny, k, BG) for nx, ny in notches]
+    return width, width, prims
+
+
+def yukiwa_pixel(size: int, dot_line: int, density: int, reps: int = 1):
+    _check_step(size, 4 * density, "雪輪")
+    dx, dy, p = _diag_offset(size, density, reps)
+    notches, k = _yukiwa_notches(YUKIWA_R * p, YUKIWA_NOTCH * p)
+    out = np.hypot(dx, dy) < YUKIWA_R * p
+    for nx, ny in notches:
+        out &= np.hypot(dx - nx, dy - ny) >= k
+    return out.astype(np.uint8)
+
+
+def arare_vector(width: float, line: float, density: int):
+    T = width / density
+    prims = []
+    for j in range(-1, density + 1):
+        for i in range(-1, density + 1):
+            prims += [("circle", (i + fx) * T, (j + fy) * T, fr * T, FG) for fx, fy, fr in ARARE_DOTS]
+    return width, width, prims
+
+
+def arare_pixel(size: int, dot_line: int, density: int, reps: int = 1):
+    _check_step(size, 16 * density, "霰")
+    T = size / density
+    x, y = _grid(size, reps)
+    out = np.zeros(x.shape, bool)
+    for fx, fy, fr in ARARE_DOTS:
+        dx = np.mod(x - fx * T + T / 2, T) - T / 2
+        dy = np.mod(y - fy * T + T / 2, T) - T / 2
+        out |= np.hypot(dx, dy) < fr * T
+    return out.astype(np.uint8)
+
+
+# ---------------------------------------------------------------- 翁格子・ウィンドウペン
+# 翁格子: 太い格子の中に細い格子を入れた形（太い線を翁、細い線を孫に見立てる）。マス C の中で u = C/16 を単位に、
+# 太い線 0〜2、細い線 6〜7・11〜12（あいだはどれも 4u）。C = 幅 / 密度。
+# ウィンドウペン: 窓ガラスの桟のような細い線の格子（太さ u = C/16）。
+OKINA_BANDS = ((0, 2), (6, 7), (11, 12))
+WINDOWPANE_BANDS = ((0, 1),)
+
+
+def _lattice_vector(width: float, density: int, bands):
+    C = width / density
+    u = C / 16
+    prims = []
+    for k in range(density):
+        for a, b in bands:
+            prims.append(("rect", k * C + a * u, 0, (b - a) * u, width, FG))
+            prims.append(("rect", 0, k * C + a * u, width, (b - a) * u, FG))
+    return width, width, prims
+
+
+def _lattice_pixel(size: int, density: int, reps: int, bands, name: str):
+    _check_step(size, 16 * density, name)
+    C = size // density
+    x, y = _grid(size, reps)
+    out = np.zeros(x.shape, bool)
+    for t in (np.mod(x, C) / (C / 16), np.mod(y, C) / (C / 16)):
+        for a, b in bands:
+            out |= (t >= a) & (t < b)
+    return out.astype(np.uint8)
+
+
+def okina_vector(width: float, line: float, density: int):
+    return _lattice_vector(width, density, OKINA_BANDS)
+
+
+def okina_pixel(size: int, dot_line: int, density: int, reps: int = 1):
+    return _lattice_pixel(size, density, reps, OKINA_BANDS, "翁格子")
+
+
+def windowpane_vector(width: float, line: float, density: int):
+    return _lattice_vector(width, density, WINDOWPANE_BANDS)
+
+
+def windowpane_pixel(size: int, dot_line: int, density: int, reps: int = 1):
+    return _lattice_pixel(size, density, reps, WINDOWPANE_BANDS, "ウィンドウペン")
+
+
+# ---------------------------------------------------------------- グレンチェック
+# 2/2 の綾織りで、経糸・緯糸を「4 本ずつ 2 色」を 3 回（千鳥格子の所）と「2 本ずつ 2 色」を 6 回（細い筋の所）並べた形。
+# 48 × 48 本で 1 回分（糸の太さ c = 幅 / (48 × 密度)）。ドット絵は 48 の倍数（48 px で 1 本 1 ドット）。
+def _glen_cells(n: int) -> np.ndarray:
+    i = np.arange(n)
+    k = i % 48
+    seq = np.where(k < 24, (k % 8) < 4, (k % 4) < 2).astype(np.uint8)
+    top = np.mod(i[None, :] - i[:, None], 4) < 2
+    return np.where(top, seq[None, :], seq[:, None]).astype(np.uint8)
+
+
+def glen_vector(width: float, line: float, density: int):
+    # 糸が細く、幅が整数の画素にならないので、横に続くマスをまとめずに 1 つずつ描く（まとめると、高解像度の PNG で
+    # 四角の端の丸め方がタイルの並べ方によって変わり、つなぎ目がずれる）
+    # （位置は xx × 幅 / 本数 の順に計算して、くり返した所でも同じ値になるようにする）
+    cells = _glen_cells(48 * density)
+    n = cells.shape[0]
+    return width, width, [("rect", float(xx) * width / n, float(yy) * width / n, width / n, width / n, FG)
+                          for yy, xx in zip(*np.nonzero(cells))]
+
+
+def glen_pixel(size: int, dot_line: int, density: int, reps: int = 1):
+    _check_step(size, 48 * density, "グレンチェック")
+    c = size // (48 * density)
+    cells = _glen_cells(48 * density * reps)
+    return np.repeat(np.repeat(cells, c, axis=0), c, axis=1).astype(np.uint8)
+
+
 def _repeatable(fn):
     """密度が「くり返す回数」の文様は、幅と密度を reps 倍にすれば同じ格子のまま reps × reps 回分になる。"""
     def vector(width: float, line: float, density: int, reps: int = 1):
@@ -1636,4 +1845,13 @@ MOTIFS: dict[str, Motif] = {
     "juji": Motif("juji", _repeatable(juji_vector), juji_pixel, 1, None, "1 つのタイルに横・縦に何回くり返すか", 16),
     "gingham": Motif("gingham", _repeatable(gingham_vector), gingham_pixel, 1, None, "1 つのタイルに横・縦に何回くり返すか", 16),
     "diamond_twill": Motif("diamond_twill", _repeatable(diamond_twill_vector), diamond_twill_pixel, 1, None, "1 つのタイルに横・縦に何回くり返すか", 8),
+    "celtic_key": Motif("celtic_key", _repeatable(celtic_key_vector), celtic_key_pixel, 1, None, "1 つのタイルに横・縦に何回くり返すか", 8, min_pixel=32),
+    "hanabishi": Motif("hanabishi", _repeatable(hanabishi_vector), hanabishi_pixel, 1, None, "1 つのタイルに横・縦に何回くり返すか", 4, min_pixel=32),
+    "irekobishi": Motif("irekobishi", _repeatable(irekobishi_vector), irekobishi_pixel, 1, None, "1 つのタイルに横・縦に何回くり返すか", 8,
+                        min_pixel=32),
+    "yukiwa": Motif("yukiwa", _repeatable(yukiwa_vector), yukiwa_pixel, 1, None, "1 つのタイルに横・縦に何回くり返すか", 4, min_pixel=32),
+    "arare": Motif("arare", _repeatable(arare_vector), arare_pixel, 1, None, "1 つのタイルに横・縦に何回くり返すか", 16, min_pixel=32),
+    "okina": Motif("okina", _repeatable(okina_vector), okina_pixel, 1, None, "1 つのタイルに横・縦に何回くり返すか", 16),
+    "windowpane": Motif("windowpane", _repeatable(windowpane_vector), windowpane_pixel, 1, None, "1 つのタイルに横・縦に何回くり返すか", 16),
+    "glen": Motif("glen", _repeatable(glen_vector), glen_pixel, 1, None, "1 つのタイルに横・縦に何回くり返すか", 48, min_pixel=48),
 }

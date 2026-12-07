@@ -978,7 +978,7 @@ python -m apps.pattern meander --palette out/still/部屋.gpl --pick 0,5
 
 | オプション | 意味 |
 | --- | --- |
-| `文様` | `seigaiha`・`asanoha`・`ichimatsu`・`shippo`・`meander`・`uroko`・`kikko`・`kagome`・`tatewaku`・`yagasuri`・`ajiro`・`higaki`・`hishi`・`wachigai`・`komochi`・`amime`・`chidori`・`spiral`・`hexagram`・`star`・`celtic`・`mimasu`・`sankuzushi`・`matsukawabishi`・`fundo`・`gyogi`・`kanoko`・`kakudoshi`・`octagon`・`herringbone`・`argyle`・`bishamon`・`tasuki`・`takijima`・`yoroke`・`yamamichi`・`same`・`igeta`・`juji`・`gingham`・`diamond_twill`。`all` で全部（`--out` はフォルダ）、`list` で一覧 |
+| `文様` | `seigaiha`・`asanoha`・`ichimatsu`・`shippo`・`meander`・`uroko`・`kikko`・`kagome`・`tatewaku`・`yagasuri`・`ajiro`・`higaki`・`hishi`・`wachigai`・`komochi`・`amime`・`chidori`・`spiral`・`hexagram`・`star`・`celtic`・`mimasu`・`sankuzushi`・`matsukawabishi`・`fundo`・`gyogi`・`kanoko`・`kakudoshi`・`octagon`・`herringbone`・`argyle`・`bishamon`・`tasuki`・`takijima`・`yoroke`・`yamamichi`・`same`・`igeta`・`juji`・`gingham`・`diamond_twill`・`celtic_key`・`hanabishi`・`irekobishi`・`yukiwa`・`arare`・`okina`・`windowpane`・`glen`。`all` で全部（`--out` はフォルダ）、`list` で一覧 |
 | `--out` | 出力名（拡張子なし）。既定 `out/pattern/<文様>` |
 | `--size` | SVG のタイルの幅（px）。既定 512 |
 | `--png-width` | 高解像度の PNG のタイルの幅（画素。16〜4096）。既定 1024 |
@@ -1002,7 +1002,7 @@ python -m apps.pattern meander --palette out/still/部屋.gpl --pick 0,5
 | `.json` | `app`（`"pattern"`）・`version`・`motif`・`name`・`reading`・`name_en`・`region`・`meaning`・`meaning_en`・`sources`・`design_note`・`colors`（`ground`・`figure`）・`tile`（`svg`・`png`・`pixel` の大きさ）・`settings`・`files`・作らなかった大きさがあるときは `warnings` |
 | `_description.md` | 説明文の下書き（英語と日本語・元の資料。確かめていない出典は「（要確認）」） |
 
-麻の葉・亀甲・菱・八角形と四角形・アーガイル・襷の 16 px、毘沙門亀甲・鮫の 16・32 px のように、小さすぎて形が残らない大きさは作らずに警告する（`warnings`）。
+麻の葉・亀甲・菱・八角形と四角形・アーガイル・襷・ケルトのキーパターン・花菱・入子菱・雪輪・霰の 16 px、毘沙門亀甲・鮫・グレンチェックの 16・32 px のように、小さすぎて形が残らない大きさは作らずに警告する（`warnings`）。
 同じ設定なら出力はバイト単位で同じ（乱数なし）。
 
 ### 色違いのまとめ（`--colorways`）
