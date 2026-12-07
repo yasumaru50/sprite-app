@@ -1,0 +1,709 @@
+<!doctype html>
+<!--
+  Pattern App（ブラウザ版）のひな形。このファイルを直接開いても動かない。
+  `python tools/build_pattern_web.py` で retrocore の Python ファイルと文様・配色の一覧を埋め込み、
+  1 枚で動く apps/pattern/web/pattern-app.html を作る（そちらはダウンロードしてダブルクリックで開ける）。
+-->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pattern App（ブラウザ版）</title>
+<style>
+  :root {
+    --bg: #f4f2ee; --panel: #ffffff; --text: #22201c; --muted: #6b665d; --line: #d8d3c8;
+    --accent: #3b6ea8; --accent-text: #ffffff; --error-bg: #fbe9e7; --error-line: #d9534f; --error-text: #7a1f1a;
+    --warn-bg: #fff6dc; --warn-line: #d8a500; --stage: #e9e6df; --selected: #e3ecf7;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1c1b19; --panel: #262522; --text: #ece9e2; --muted: #a7a197; --line: #3c3a35;
+      --accent: #6f9fd8; --accent-text: #111111; --error-bg: #3a1f1d; --error-line: #d9534f; --error-text: #ffd6d2;
+      --warn-bg: #3a3218; --warn-line: #b38a00; --stage: #151412; --selected: #24344a;
+    }
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font-family: system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Yu Gothic UI", Meiryo, sans-serif;
+         font-size: 15px; line-height: 1.6; }
+  main { max-width: 1200px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 1.4em; margin: 0 0 8px; }
+  h2 { font-size: 1.08em; margin: 0 0 10px; }
+  .lead { color: var(--muted); margin: 0 0 16px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: flex-end; }
+  .field { display: flex; flex-direction: column; gap: 4px; min-width: 140px; }
+  .field label, .field .label { font-weight: 600; font-size: 0.92em; }
+  .field small, .note { color: var(--muted); font-size: 0.82em; }
+  .field small { max-width: 22em; }
+  input[type=number], input[type=text], select, textarea { font: inherit; padding: 6px 8px; border: 1px solid var(--line);
+      border-radius: 6px; background: var(--panel); color: var(--text); }
+  input[type=number] { width: 7em; }
+  input[type=color] { width: 52px; height: 34px; padding: 2px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); }
+  textarea { width: 100%; min-height: 5.5em; font-family: ui-monospace, Consolas, monospace; font-size: 0.9em; }
+  .pair { display: flex; align-items: center; gap: 6px; }
+  .check, .radio { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 600; font-size: 0.92em; }
+  .check input, .radio input { width: 18px; height: 18px; }
+  button, .button { font: inherit; padding: 8px 18px; border-radius: 6px; border: 1px solid var(--accent);
+                    background: var(--accent); color: var(--accent-text); cursor: pointer; text-decoration: none; display: inline-block; }
+  button.secondary, .button.secondary { background: transparent; color: var(--accent); }
+  button.small, .button.small { font-size: 0.85em; padding: 3px 10px; }
+  button:disabled, .button[aria-disabled=true] { opacity: 0.45; cursor: not-allowed; pointer-events: none; }
+  #status, .status { display: flex; align-items: center; gap: 10px; min-height: 2em; }
+  .spinner { width: 18px; height: 18px; border: 3px solid var(--line); border-top-color: var(--accent);
+             border-radius: 50%; animation: spin 0.9s linear infinite; flex: none; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .message { border-radius: 6px; padding: 10px 12px; margin-top: 10px; white-space: pre-wrap; }
+  .message.error { background: var(--error-bg); border: 1px solid var(--error-line); color: var(--error-text); }
+  .message.error pre { white-space: pre-wrap; word-break: break-all; font-size: 0.82em; max-height: 280px; overflow: auto;
+                       background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 8px; }
+  .message.warn { background: var(--warn-bg); border: 1px solid var(--warn-line); }
+
+  /* 文様の一覧（地域ごとに折りたためる） */
+  .fold-tools { display: flex; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; align-items: center; }
+  details.group { border: 1px solid var(--line); border-radius: 6px; margin-bottom: 8px; }
+  details.group > summary { cursor: pointer; padding: 6px 12px; font-weight: 600; user-select: none; }
+  details.group > summary .count { color: var(--muted); font-weight: 400; font-size: 0.9em; margin-left: 6px; }
+  details.group > summary .picked { color: var(--accent); font-weight: 400; font-size: 0.9em; margin-left: 6px; }
+  .motif-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; padding: 4px 12px 12px; }
+  .motif { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px; border: 2px solid transparent;
+           border-radius: 6px; background: transparent; color: var(--text); font-size: 0.82em; line-height: 1.3; text-align: center; }
+  .motif:hover { border-color: var(--line); }
+  .motif[aria-pressed=true] { border-color: var(--accent); background: var(--selected); }
+  .motif .thumb { width: 72px; height: 72px; border: 1px solid var(--line); border-radius: 4px; background: var(--stage);
+                  object-fit: cover; display: block; }
+
+  /* 色 */
+  .color-modes { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-bottom: 10px; }
+  .color-box { border-left: 3px solid var(--line); padding-left: 12px; }
+  .chips { display: inline-flex; gap: 2px; vertical-align: middle; }
+  .chip { width: 18px; height: 18px; border: 1px solid var(--line); border-radius: 3px; display: inline-block; flex: none; }
+  .swatches { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .swatch { display: flex; flex-direction: column; align-items: center; width: 64px; font-size: 0.75em; color: var(--muted);
+            background: transparent; border: 2px solid transparent; border-radius: 6px; padding: 3px; cursor: pointer;
+            font-variant-numeric: tabular-nums; }
+  .swatch .big { width: 40px; height: 28px; border: 1px solid var(--line); border-radius: 4px; display: block; }
+  .swatch.ground { border-color: var(--accent); }
+  .swatch.figure { border-color: var(--warn-line); }
+  .swatch b { color: var(--text); font-weight: 600; }
+
+  /* 見本 */
+  .views { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+  @media (max-width: 760px) { .views { grid-template-columns: minmax(0, 1fr); } }
+  .view h3 { font-size: 0.95em; margin: 0 0 6px; }
+  .stage { height: 380px; border: 1px solid var(--line); border-radius: 6px; overflow: auto; background: var(--stage); display: flex; }
+  .stage > * { margin: auto; flex: none; display: block; }
+  .stage img.pixel { image-rendering: pixelated; image-rendering: crisp-edges; }
+  .stage img.fit { max-width: 100%; max-height: 100%; }
+  .stage .empty { color: var(--muted); background: var(--panel); padding: 4px 10px; border-radius: 4px; }
+  .info { margin-top: 10px; font-size: 0.92em; }
+  .info .meaning { color: var(--muted); }
+  .downloads { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .downloads .button { font-size: 0.88em; padding: 5px 12px; }
+
+  /* 色違いのまとめ */
+  .cw-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 4px 12px; padding: 4px 12px 12px; }
+  .cw-item { display: flex; align-items: center; gap: 8px; font-size: 0.88em; cursor: pointer; }
+  .cw-item input { width: 16px; height: 16px; flex: none; }
+  .cw-tools { display: flex; gap: 6px; padding: 0 12px 8px; }
+  #cw-preview { max-width: 100%; border: 1px solid var(--line); border-radius: 6px; display: block; margin-top: 10px; }
+  footer { color: var(--muted); font-size: 0.82em; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Pattern App（ブラウザ版）</h1>
+  <p class="lead">伝統文様をプログラムで描き、つなぎ目のない SVG・高解像度の PNG・ドット単位で描いたドット絵のタイルを作ります。
+    文様を選ぶと、すぐ下に見本が出ます。CLI（<code>python -m apps.pattern</code>）と同じ処理なので、同じ設定なら同じファイルができます。</p>
+  <div id="status" aria-live="polite"></div>
+  <div id="boot-error" class="message error" hidden></div>
+
+  <section class="panel">
+    <h2>① 文様を選ぶ</h2>
+    <div class="fold-tools">
+      <button type="button" class="secondary small" id="open-all">すべて開く</button>
+      <button type="button" class="secondary small" id="close-all">すべてたたむ</button>
+      <span class="note">見出しを押すと、その地域の文様を開いたり、たたんだりできます。</span>
+    </div>
+    <div id="motif-groups"></div>
+  </section>
+
+  <section class="panel">
+    <h2>② 色（地と柄の 2 色）</h2>
+    <div class="color-modes" role="radiogroup" aria-label="色の決め方">
+      <label class="radio"><input type="radio" name="color-mode" value="preset" checked> 名前の付いた配色</label>
+      <label class="radio"><input type="radio" name="color-mode" value="colors"> 色を選ぶ</label>
+      <label class="radio"><input type="radio" name="color-mode" value="palette"> パレットのファイル</label>
+    </div>
+    <div class="color-box" id="box-preset">
+      <div class="field"><label for="preset">配色</label><select id="preset"></select>
+        <small>CLI の <code>--preset</code> と同じです。</small></div>
+    </div>
+    <div class="color-box" id="box-colors" hidden>
+      <div class="controls">
+        <div class="field"><label for="color-ground">地（背景）</label><input type="color" id="color-ground" value="#1f3a5f"></div>
+        <div class="field"><label for="color-figure">柄（線・模様）</label><input type="color" id="color-figure" value="#f4efe4"></div>
+        <div class="field"><span class="label">&nbsp;</span><button type="button" class="secondary" id="colors-swap">地と柄を入れ替える</button></div>
+        <div class="field"><label for="colors-from">配色の一覧から入れる</label><select id="colors-from"></select>
+          <small>選ぶと、上の 2 色にその配色が入ります。</small></div>
+      </div>
+      <p class="note">CLI の <code>--colors</code> と同じです。</p>
+    </div>
+    <div class="color-box" id="box-palette" hidden>
+      <div class="field"><label for="palette-file">パレットのファイル（.gpl・.hex・.png）</label>
+        <input type="file" id="palette-file" accept=".gpl,.hex,.png">
+        <small>Still App・Sprite App の「パレットを保存」で保存したファイルが使えます（CLI の <code>--palette</code>）。</small></div>
+      <div id="palette-area" hidden>
+        <div class="pair" style="margin-top:8px">
+          <span>色を押して選ぶ:</span>
+          <label class="radio"><input type="radio" name="pick-target" value="0" checked> 地</label>
+          <label class="radio"><input type="radio" name="pick-target" value="1"> 柄</label>
+          <button type="button" class="secondary small" id="pick-swap">地と柄を入れ替える</button>
+          <button type="button" class="secondary small" id="pick-reset">初めの選び方に戻す</button>
+        </div>
+        <div class="swatches" id="palette-swatches"></div>
+        <p class="note" id="palette-note"></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <details id="detail-settings">
+      <summary><b>細かい設定</b>（空のままなら文様ごとの既定）</summary>
+      <div class="controls" style="margin-top:10px">
+        <div class="field"><label for="size">SVG のタイルの幅（px）</label><input type="number" id="size" min="1" step="1"></div>
+        <div class="field"><label for="png-width">高解像度の PNG の幅（画素）</label><input type="number" id="png-width" min="16" step="1"></div>
+        <div class="field"><label for="density">密度</label><input type="number" id="density" min="1" max="12" step="1" placeholder="既定">
+          <small id="density-help"></small></div>
+        <div class="field"><label for="line">線の太さ（タイルの幅に対する %）</label><input type="number" id="line" min="0.1" max="24.9" step="0.1" placeholder="既定">
+          <small id="line-help"></small></div>
+        <div class="field"><label for="dot-line">ドット絵の線の太さ（ドット）</label><input type="number" id="dot-line" min="1" max="8" step="1">
+          <small>青海波だけ。</small></div>
+        <div class="field"><label for="pixel-sizes">ドット絵の大きさ（px。カンマ区切り）</label><input type="text" id="pixel-sizes" size="12">
+          <small id="pixel-help"></small></div>
+      </div>
+    </details>
+  </section>
+
+  <section class="panel">
+    <h2>③ 見本</h2>
+    <div class="status" id="run-status"></div>
+    <div id="run-error" class="message error" hidden></div>
+    <div id="run-warn" class="message warn" hidden></div>
+    <div class="views">
+      <div class="view"><h3>並べた見本（SVG を 4 × 4 に並べた物）</h3>
+        <div class="stage" id="stage-sheet"><span class="empty">文様を選ぶと、ここに出ます</span></div></div>
+      <div class="view"><h3>ドット絵のタイル（並べて拡大）と高解像度のタイル</h3>
+        <div class="stage" id="stage-sample"><span class="empty">文様を選ぶと、ここに出ます</span></div></div>
+    </div>
+    <div class="info" id="info"></div>
+  </section>
+
+  <section class="panel">
+    <h2>④ 保存する</h2>
+    <div class="controls">
+      <div class="field"><label for="out-name">ファイルの名前（拡張子なし）</label><input type="text" id="out-name" size="20">
+        <small>空のままなら文様の名前（英字）。CLI の <code>--out</code> の最後の部分と同じです。</small></div>
+      <div class="field"><span class="label">&nbsp;</span><a class="button" id="dl-zip" aria-disabled="true">まとめて保存（ZIP）</a></div>
+    </div>
+    <div class="downloads" id="downloads"></div>
+    <p class="note">ZIP の中は、SVG（1 枚のタイル・並べた見本）・高解像度の PNG・ドット絵のタイル・並べた見本の PNG・設定と出典の JSON・説明文の下書き（Markdown）です。</p>
+  </section>
+
+  <section class="panel">
+    <h2>⑤ 色違いをまとめて作る</h2>
+    <p class="note">今の文様（と細かい設定）を、選んだ配色ごとに作って 1 つの ZIP にします（色違いのまとめ売り・デジタルペーパー用。CLI の <code>--colorways</code>）。
+      デジタルペーパーは大きな絵なので、配色が多いと 1 分ほどかかることがあります。</p>
+    <div class="fold-tools">
+      <button type="button" class="secondary small" id="cw-all">全部選ぶ</button>
+      <button type="button" class="secondary small" id="cw-none">全部外す</button>
+      <span class="note" id="cw-count"></span>
+    </div>
+    <div id="cw-groups"></div>
+    <details class="group" id="cw-custom-box">
+      <summary>自分の配色（1 行 1 組で <code>地,柄[,名前]</code>。<code>//</code> から後ろは注記）</summary>
+      <div style="padding:4px 12px 12px"><textarea id="cw-custom" placeholder="#203040,#e0d0a0,夜と砂&#10;#ffffff,#c0392b // 白と赤"></textarea></div>
+    </details>
+    <div class="controls">
+      <label class="check"><input type="checkbox" id="cw-swap"> 地と柄を入れ替えた物も足す（数が 2 倍）</label>
+      <div class="field"><label for="cw-paper">デジタルペーパーの一辺（画素）</label><input type="number" id="cw-paper" min="0" step="1">
+        <small>0 で作らない。3600 は 300 dpi で 12 インチ。</small></div>
+      <div class="field"><label for="cw-repeat">ペーパーの横に並べる数</label><input type="number" id="cw-repeat" min="1" max="32" step="1"></div>
+      <div class="field"><label for="cw-format">ペーパーの形式</label><select id="cw-format"></select></div>
+      <div class="field"><label for="cw-out">フォルダの名前</label><input type="text" id="cw-out" size="20"></div>
+    </div>
+    <div class="actions" style="margin-top:12px; display:flex; gap:12px; flex-wrap:wrap; align-items:center">
+      <button type="button" id="cw-run" disabled>色違いをまとめて作る</button>
+      <a class="button secondary" id="cw-zip" aria-disabled="true">ZIP を保存</a>
+      <span class="status" id="cw-status"></span>
+    </div>
+    <div id="cw-error" class="message error" hidden></div>
+    <div id="cw-warn" class="message warn" hidden></div>
+    <img id="cw-preview" alt="配色ごとの見本（番号付き）" hidden>
+  </section>
+
+  <footer>
+    処理は <a href="https://pyodide.org/">Pyodide</a>（ブラウザの中で動く Python）で、CLI（<code>python -m apps.pattern</code>）と同じ処理です。
+    初めの読み込みにインターネットが要ります。絵は外に送りません。
+    <span>Pyodide __PYODIDE_VERSION__ ／ ビルド __BUILD_ID__</span>
+  </footer>
+</main>
+
+<script type="application/json" id="settings-spec">__SETTINGS_SPEC__</script>
+<script type="application/json" id="py-sources">__PY_SOURCES__</script>
+
+<script id="worker-src" type="text/plain">
+// ---- Web Worker（作っている間も画面が固まらないよう、Python は別のスレッドで動かす） ----
+let pyodide = null;
+let patternForWeb = null, colorwaysForWeb = null, thumbsForWeb = null, paletteReadForWeb = null;
+async function init(indexURL, sources) {
+  importScripts(indexURL + "pyodide.js");
+  pyodide = await loadPyodide({ indexURL });
+  await pyodide.loadPackage(["numpy", "pillow"]);
+  const root = "/home/pyodide/app";
+  for (const [path, text] of Object.entries(sources)) {
+    const full = root + "/" + path;
+    pyodide.FS.mkdirTree(full.slice(0, full.lastIndexOf("/")));
+    pyodide.FS.writeFile(full, text);
+  }
+  pyodide.runPython([
+    "import sys",
+    `sys.path.insert(0, "${root}")`,
+    "from retrocore.pattern.web import pattern_for_web, colorways_for_web, thumbs_for_web, palette_read_for_web",
+    "def pattern_app_palette_read(js_bytes, name):",
+    "    return palette_read_for_web(js_bytes.to_bytes(), name)",
+  ].join("\n"));
+  patternForWeb = pyodide.globals.get("pattern_for_web");
+  colorwaysForWeb = pyodide.globals.get("colorways_for_web");
+  thumbsForWeb = pyodide.globals.get("thumbs_for_web");
+  paletteReadForWeb = pyodide.globals.get("pattern_app_palette_read");
+}
+self.onmessage = async (ev) => {
+  const msg = ev.data;
+  try {
+    let json = null;
+    if (msg.type === "init") {
+      await init(msg.indexURL, msg.sources);
+      self.postMessage({ type: "ready", id: msg.id });
+      return;
+    } else if (msg.type === "pattern") {
+      json = patternForWeb(JSON.stringify(msg.settings));
+    } else if (msg.type === "colorways") {
+      json = colorwaysForWeb(JSON.stringify(msg.settings));
+    } else if (msg.type === "thumbs") {
+      json = thumbsForWeb(JSON.stringify(msg.colors));
+    } else if (msg.type === "palette-read") {
+      json = paletteReadForWeb(new Uint8Array(msg.bytes), msg.name);
+    }
+    self.postMessage({ type: "result", id: msg.id, result: JSON.parse(json) });
+  } catch (e) {
+    self.postMessage({ type: "failed", id: msg.id, detail: String(e && e.message || e) });
+  }
+};
+</script>
+
+<script>
+"use strict";
+const PYODIDE_URL = "https://cdn.jsdelivr.net/pyodide/v__PYODIDE_VERSION__/full/";
+const SPEC = JSON.parse(document.getElementById("settings-spec").textContent);
+const $ = (id) => document.getElementById(id);
+const MOTIF = Object.fromEntries(SPEC.motifs.map((m) => [m.key, m]));
+const PRESET = Object.fromEntries(SPEC.presets.map((p) => [p.key, p]));
+const COLORWAY = Object.fromEntries(SPEC.colorways.map((c) => [c.key, c]));
+
+let worker = null, nextId = 1;
+const pending = new Map();
+let ready = false;
+let motif = "seigaiha";
+let palette = null;          // { colors: ["#rrggbb", …], name, pick: [地, 柄], defaultPick }
+let running = false, dirty = false, runTimer = null, thumbTimer = null;
+let cwRunning = false;
+const urls = { single: [], cw: [] };   // 作った blob の URL（作り直すときに捨てる）
+
+// ---- 画面の部品を作る ----
+function el(tag, attrs = {}, ...children) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") e.className = v;
+    else if (k === "style") e.style.cssText = v;
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else e.setAttribute(k, v);
+  }
+  for (const c of children) if (c != null) e.append(c);
+  return e;
+}
+function chips(ground, figure) {
+  return el("span", { class: "chips" }, el("span", { class: "chip", style: `background:${ground}` }),
+    el("span", { class: "chip", style: `background:${figure}` }));
+}
+
+function buildMotifList() {
+  const box = $("motif-groups");
+  for (const g of SPEC.groups) {
+    const grid = el("div", { class: "motif-grid" });
+    for (const key of g.keys) {
+      const m = MOTIF[key];
+      grid.append(el("button", { type: "button", class: "motif", "data-key": key, "aria-pressed": "false", title: `${m.name}（${m.reading}）${m.region}` },
+        el("img", { class: "thumb", alt: "", "data-thumb": key }), el("span", {}, m.name)));
+    }
+    const summary = el("summary", {}, g.label, el("span", { class: "count" }, `${g.keys.length} 種`), el("span", { class: "picked" }));
+    box.append(el("details", { class: "group", open: "", "data-group": g.label }, summary, grid));
+  }
+  box.addEventListener("click", (ev) => {
+    const b = ev.target.closest(".motif");
+    if (b) selectMotif(b.dataset.key);
+  });
+  $("open-all").onclick = () => box.querySelectorAll("details").forEach((d) => { d.open = true; });
+  $("close-all").onclick = () => box.querySelectorAll("details").forEach((d) => { d.open = false; });
+}
+
+function selectMotif(key) {
+  motif = key;
+  for (const b of document.querySelectorAll(".motif")) b.setAttribute("aria-pressed", String(b.dataset.key === key));
+  for (const d of document.querySelectorAll("#motif-groups details")) {
+    const inside = d.querySelector(`.motif[data-key="${key}"]`);
+    d.querySelector(".picked").textContent = inside ? `（${MOTIF[key].name}を選んでいます）` : "";
+  }
+  const m = MOTIF[key];
+  $("density-help").textContent = `${m.density_help}。既定 ${m.default_density}` + (m.density_is_count ? "（ドット絵は大きさごとの既定）" : "");
+  $("line-help").textContent = m.default_line == null ? "この文様では使いません。" : `既定 ${m.default_line}`;
+  $("line").disabled = m.default_line == null;
+  $("dot-line").disabled = key !== "seigaiha";
+  $("pixel-help").textContent = (m.density_is_count ? `${m.pixel_step} で割り切れる数` : `${m.pixel_step} × 密度で割り切れる数`)
+    + `。${m.min_pixel} px から。`;
+  $("out-name").placeholder = key;
+  $("cw-out").placeholder = `${key}_colorways`;
+  scheduleRun(0);
+}
+
+function buildColorControls() {
+  for (const p of SPEC.presets) $("preset").append(el("option", { value: p.key }, `${p.label}（${p.key}）`));
+  $("preset").value = SPEC.default_preset;
+  $("colors-from").append(el("option", { value: "" }, "選ぶ…"));
+  for (const s of SPEC.sets) {
+    const og = el("optgroup", { label: s.label });
+    for (const c of SPEC.colorways.filter((c) => c.set === s.key)) og.append(el("option", { value: c.key }, `${c.name}（${c.ground}・${c.figure}）`));
+    $("colors-from").append(og);
+  }
+  $("colors-from").onchange = () => {
+    const c = COLORWAY[$("colors-from").value];
+    if (c) { $("color-ground").value = c.ground; $("color-figure").value = c.figure; colorsChanged(); }
+    $("colors-from").value = "";
+  };
+  $("colors-swap").onclick = () => {
+    const g = $("color-ground").value;
+    $("color-ground").value = $("color-figure").value; $("color-figure").value = g; colorsChanged();
+  };
+  for (const r of document.querySelectorAll("input[name=color-mode]")) r.onchange = () => { showColorBox(); colorsChanged(); };
+  $("preset").onchange = colorsChanged;
+  $("color-ground").oninput = colorsChanged;
+  $("color-figure").oninput = colorsChanged;
+  $("palette-file").onchange = () => readPalette($("palette-file").files[0]);
+  $("pick-swap").onclick = () => { if (palette) { palette.pick.reverse(); renderPalette(); colorsChanged(); } };
+  $("pick-reset").onclick = () => { if (palette) { palette.pick = [...palette.defaultPick]; renderPalette(); colorsChanged(); } };
+  $("palette-swatches").addEventListener("click", (ev) => {
+    const b = ev.target.closest(".swatch");
+    if (!b || !palette) return;
+    const i = Number(b.dataset.index);
+    const target = Number(document.querySelector("input[name=pick-target]:checked").value);
+    palette.pick[target] = i;
+    if (target === 0) document.querySelector("input[name=pick-target][value='1']").checked = true;
+    renderPalette();
+    colorsChanged();
+  });
+}
+function colorMode() { return document.querySelector("input[name=color-mode]:checked").value; }
+function showColorBox() {
+  const mode = colorMode();
+  $("box-preset").hidden = mode !== "preset";
+  $("box-colors").hidden = mode !== "colors";
+  $("box-palette").hidden = mode !== "palette";
+}
+async function readPalette(file) {
+  if (!file) return;
+  if (!ready) { showRunError("準備ができてから選んでください。"); return; }
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  try {
+    const m = await call({ type: "palette-read", bytes, name: file.name });
+    const r = m.result;
+    if (!r.ok) { palette = null; renderPalette(); showRunError(r.error, r.detail); return; }
+    palette = { colors: r.colors, name: file.name, pick: [...r.pick], defaultPick: [...r.pick] };
+    renderPalette();
+    colorsChanged();
+  } catch (e) { showRunError("パレットを読めませんでした。", (e && e.detail) || String(e)); }
+}
+function renderPalette() {
+  $("palette-area").hidden = !palette;
+  const box = $("palette-swatches");
+  box.replaceChildren();
+  if (!palette) return;
+  palette.colors.forEach((c, i) => {
+    const cls = "swatch" + (palette.pick[0] === i ? " ground" : "") + (palette.pick[1] === i ? " figure" : "");
+    const role = palette.pick[0] === i ? "地" : palette.pick[1] === i ? "柄" : "";
+    box.append(el("button", { type: "button", class: cls, "data-index": String(i), title: c },
+      el("span", { class: "big", style: `background:${c}` }), el("b", {}, `${i}${role ? " " + role : ""}`), c));
+  });
+  const same = palette.pick[0] === palette.pick[1];
+  $("palette-note").textContent = `${palette.name}（${palette.colors.length} 色）。地 ${palette.pick[0]} 番・柄 ${palette.pick[1]} 番`
+    + (same ? "。地と柄に同じ色は選べません。" : "。初めは、いちばん暗い色を地・いちばん明るい色を柄にしています（CLI と同じ）。");
+}
+function currentColors() {   // 一覧の小さな見本に使う 2 色
+  const mode = colorMode();
+  if (mode === "colors") return [$("color-ground").value, $("color-figure").value];
+  if (mode === "palette" && palette) return [palette.colors[palette.pick[0]], palette.colors[palette.pick[1]]];
+  const p = PRESET[$("preset").value] || PRESET[SPEC.default_preset];
+  return [p.ground, p.figure];
+}
+function colorsChanged() {
+  clearTimeout(thumbTimer);
+  thumbTimer = setTimeout(updateThumbs, 250);
+  scheduleRun();
+}
+
+function buildSettings() {
+  const d = SPEC.defaults;
+  $("size").value = d.size;
+  $("png-width").value = d.png_width;
+  $("dot-line").value = d.dot_line;
+  $("pixel-sizes").value = d.pixel_sizes.join(",");
+  for (const id of ["size", "png-width", "density", "line", "dot-line", "pixel-sizes", "out-name"]) $(id).addEventListener("input", () => scheduleRun());
+  $("cw-paper").value = d.paper;
+  $("cw-repeat").value = d.paper_repeat;
+  for (const f of SPEC.paper_formats) $("cw-format").append(el("option", { value: f }, f.toUpperCase()));
+  $("cw-format").value = d.paper_format;
+}
+
+function buildColorways() {
+  const box = $("cw-groups");
+  for (const s of SPEC.sets) {
+    const list = el("div", { class: "cw-list" });
+    const items = SPEC.colorways.filter((c) => c.set === s.key);
+    items.forEach((c) => {
+      const checked = SPEC.presets.some((p) => p.key === c.key);   // 初めは、名前の付いた配色と同じ 5 つを選んでおく
+      const input = el("input", { type: "checkbox", value: c.key });
+      input.checked = checked;
+      list.append(el("label", { class: "cw-item", title: `${c.name_en}（${c.ground}・${c.figure}）` }, input, chips(c.ground, c.figure), c.name));
+    });
+    const tools = el("div", { class: "cw-tools" },
+      el("button", { type: "button", class: "secondary small", onclick: () => setChecks(list, true) }, "この組を全部選ぶ"),
+      el("button", { type: "button", class: "secondary small", onclick: () => setChecks(list, false) }, "この組を外す"));
+    box.append(el("details", { class: "group", open: "" },
+      el("summary", {}, s.label, el("span", { class: "count" }, `${items.length} 通り`)), tools, list));
+  }
+  box.addEventListener("change", cwCount);
+  $("cw-all").onclick = () => setChecks(box, true);
+  $("cw-none").onclick = () => setChecks(box, false);
+  $("cw-custom").addEventListener("input", cwCount);
+  $("cw-swap").addEventListener("change", cwCount);
+  $("cw-run").onclick = runColorways;
+  cwCount();
+}
+function setChecks(root, on) { root.querySelectorAll("input[type=checkbox]").forEach((c) => { c.checked = on; }); cwCount(); }
+function cwKeys() { return [...$("cw-groups").querySelectorAll("input[type=checkbox]:checked")].map((c) => c.value); }
+function cwCount() {
+  const custom = $("cw-custom").value.split("\n").filter((l) => l.split("//")[0].trim()).length;
+  const n = (cwKeys().length + custom) * ($("cw-swap").checked ? 2 : 1);
+  $("cw-count").textContent = `${n} 通りを作ります` + (n > SPEC.limits.colorways ? `（${SPEC.limits.colorways} 通りまでです）` : "");
+  $("cw-run").disabled = !ready || cwRunning || n === 0;
+}
+
+// ---- Worker とのやりとり ----
+function call(msg) {
+  return new Promise((resolve, reject) => {
+    const id = nextId++;
+    pending.set(id, { resolve, reject });
+    worker.postMessage({ ...msg, id });
+  });
+}
+function startWorker() {
+  const blob = new Blob([$("worker-src").textContent], { type: "text/javascript" });
+  worker = new Worker(URL.createObjectURL(blob));
+  worker.onmessage = (ev) => {
+    const m = ev.data, p = pending.get(m.id);
+    if (!p) return;
+    pending.delete(m.id);
+    if (m.type === "failed") p.reject(m); else p.resolve(m);
+  };
+  worker.onerror = (ev) => {
+    ev.preventDefault();
+    for (const p of pending.values()) p.reject({ detail: ev.message || "Worker のエラー" });
+    pending.clear();
+  };
+}
+function decodeBase64(text) {
+  const bin = atob(text);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+const MIME = { svg: "image/svg+xml", png: "image/png", jpg: "image/jpeg", json: "application/json", md: "text/markdown", zip: "application/zip" };
+function blobUrl(bytes, name, bucket) {
+  const ext = name.split(".").pop().toLowerCase();
+  const url = URL.createObjectURL(new Blob([bytes], { type: MIME[ext] || "application/octet-stream" }));
+  urls[bucket].push(url);
+  return url;
+}
+function dropUrls(bucket) { for (const u of urls[bucket]) URL.revokeObjectURL(u); urls[bucket] = []; }
+function setLink(a, url, name) {
+  if (url) { a.href = url; a.download = name; a.setAttribute("aria-disabled", "false"); }
+  else { a.removeAttribute("href"); a.removeAttribute("download"); a.setAttribute("aria-disabled", "true"); }
+}
+function setBusy(box, text) {
+  box.replaceChildren();
+  if (text) box.append(el("span", { class: "spinner" }), el("span", {}, text));
+}
+function showMessage(box, text, detail = "") {
+  box.hidden = !text;
+  box.replaceChildren();
+  if (!text) return;
+  box.append(text);
+  if (detail) box.append(el("details", {}, el("summary", {}, "詳細（知らせるときに貼り付けてください）"), el("pre", {}, detail)));
+}
+function showRunError(text, detail = "") { showMessage($("run-error"), text, detail); }
+
+// ---- 1 つの文様を作る ----
+function numOrNull(id) { const v = $(id).value.trim(); return v === "" ? null : v; }
+function currentSettings() {
+  const s = { motif, size: numOrNull("size"), png_width: numOrNull("png-width"), density: numOrNull("density"),
+    line: $("line").disabled ? null : numOrNull("line"), dot_line: numOrNull("dot-line"),
+    pixel_sizes: $("pixel-sizes").value, color_mode: colorMode() };
+  if (s.color_mode === "preset") s.preset = $("preset").value;
+  else if (s.color_mode === "colors") s.colors = [$("color-ground").value, $("color-figure").value];
+  else if (palette) { s.palette = palette.colors; s.palette_name = palette.name; s.pick = palette.pick; }
+  return s;
+}
+function scheduleRun(delay = 300) {
+  clearTimeout(runTimer);
+  runTimer = setTimeout(runPattern, delay);
+}
+const FILE_LABELS = [   // 出力名の後ろ → ボタンの言葉
+  [".svg", "SVG（1 枚のタイル）"], ["_sheet.svg", "SVG（並べた見本）"], [".png", "PNG（高解像度のタイル）"],
+  ["_sample.png", "PNG（並べた見本）"], [".json", "JSON（設定・出典）"], ["_description.md", "説明文の下書き"],
+];
+function fileLabel(name, out) {
+  const suffix = name.slice(out.length);
+  const px = suffix.match(/^_(\d+)\.png$/);
+  if (px) return `ドット絵 ${px[1]} px`;
+  const hit = FILE_LABELS.find(([s]) => s === suffix);
+  return hit ? hit[1] : name;
+}
+async function runPattern() {
+  if (!ready) return;
+  if (running) { dirty = true; return; }
+  if (colorMode() === "palette" && !palette) { showRunError("パレットのファイルを選んでください。"); return; }
+  running = true; dirty = false;
+  setBusy($("run-status"), `${MOTIF[motif].name}を描いています…`);
+  try {
+    const out = $("out-name").value.trim();
+    const m = await call({ type: "pattern", settings: { ...currentSettings(), out } });
+    showResult(m.result);
+  } catch (e) {
+    showRunError("作れませんでした。", (e && e.detail) || String(e));
+  } finally {
+    running = false;
+    setBusy($("run-status"), "");
+    if (dirty) scheduleRun(0);
+  }
+}
+function showResult(r) {
+  if (!r.ok) { showRunError(r.error, r.detail); return; }
+  showRunError("");
+  showMessage($("run-warn"), r.warnings.length ? r.warnings.join("\n") : "");
+  dropUrls("single");
+  const files = Object.fromEntries(r.files.map((f) => [f.name, decodeBase64(f.data)]));
+  const sheet = el("img", { class: "fit", alt: "並べた見本", src: blobUrl(new TextEncoder().encode(r.sheet_svg), "sheet.svg", "single") });
+  $("stage-sheet").replaceChildren(sheet);
+  const sampleName = `${r.out}_sample.png`;
+  $("stage-sample").replaceChildren(el("img", { class: "pixel", alt: "ドット絵のタイルの見本", src: blobUrl(files[sampleName], sampleName, "single") }));
+  const info = r.info;
+  const px = info.tile.pixel.map(([w]) => `${w}`).join("・");
+  $("info").replaceChildren(
+    el("div", {}, el("b", {}, `${info.name}（${info.reading}）`), ` ${info.name_en}・${info.region}`, " ",
+      chips(info.colors.ground, info.colors.figure), ` 地 ${info.colors.ground}・柄 ${info.colors.figure}`),
+    el("div", { class: "meaning" }, info.meaning),
+    el("div", { class: "note" }, `SVG ${info.tile.svg[0]} × ${info.tile.svg[1]}・PNG ${info.tile.png[0]} × ${info.tile.png[1]} 画素`
+      + (px ? `・ドット絵 ${px} px` : "・ドット絵なし")));
+  const box = $("downloads");
+  box.replaceChildren();
+  for (const f of r.files) {
+    const a = el("a", { class: "button secondary" }, fileLabel(f.name, r.out));
+    setLink(a, blobUrl(files[f.name], f.name, "single"), f.name);
+    box.append(a);
+  }
+  setLink($("dl-zip"), blobUrl(decodeBase64(r.zip), `${r.out}.zip`, "single"), `${r.out}.zip`);
+}
+
+// ---- 一覧の小さな見本 ----
+async function updateThumbs() {
+  if (!ready) return;
+  const colors = currentColors();
+  if (!colors[0] || !colors[1]) return;
+  try {
+    const m = await call({ type: "thumbs", colors });
+    if (!m.result.ok) return;
+    for (const img of document.querySelectorAll("img[data-thumb]")) {
+      const svg = m.result.thumbs[img.dataset.thumb];
+      if (svg) img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+    }
+  } catch (e) { /* 見本が出ないだけなので、知らせない */ }
+}
+
+// ---- 色違いのまとめ ----
+async function runColorways() {
+  if (!ready || cwRunning) return;
+  cwRunning = true; cwCount();
+  showMessage($("cw-error"), ""); showMessage($("cw-warn"), "");
+  setBusy($("cw-status"), "色違いを作っています（配色が多いと 1 分ほどかかります）…");
+  try {
+    const base = currentSettings();
+    const settings = { motif, size: base.size, png_width: base.png_width, density: base.density, line: base.line,
+      dot_line: base.dot_line, pixel_sizes: base.pixel_sizes, keys: cwKeys(), custom: $("cw-custom").value,
+      swap: $("cw-swap").checked, paper: numOrNull("cw-paper"), paper_repeat: numOrNull("cw-repeat"),
+      paper_format: $("cw-format").value, out: $("cw-out").value.trim() };
+    const m = await call({ type: "colorways", settings });
+    const r = m.result;
+    if (!r.ok) { showMessage($("cw-error"), r.error, r.detail || ""); return; }
+    dropUrls("cw");
+    showMessage($("cw-warn"), r.warnings.length ? r.warnings.join("\n") : "");
+    $("cw-preview").src = blobUrl(decodeBase64(r.preview), "preview.png", "cw");
+    $("cw-preview").hidden = false;
+    setLink($("cw-zip"), blobUrl(decodeBase64(r.zip), r.zip_name, "cw"), r.zip_name);
+    $("cw-status").replaceChildren(`${MOTIF[motif].name}・${r.count} 通りの配色（${r.file_count} ファイル）ができました。「ZIP を保存」で保存できます。`);
+    return;
+  } catch (e) {
+    showMessage($("cw-error"), "作れませんでした。", (e && e.detail) || String(e));
+  } finally {
+    cwRunning = false; cwCount();
+    if ($("cw-status").querySelector(".spinner")) setBusy($("cw-status"), "");
+  }
+}
+
+// ---- はじめ ----
+function setStatus(text, spin) { if (spin) setBusy($("status"), text); else $("status").replaceChildren(text); }
+async function boot() {
+  buildMotifList();
+  buildColorControls();
+  buildSettings();
+  buildColorways();
+  selectMotif(motif);
+  setStatus("準備中です。Python（Pyodide）を読み込んでいます（初回は 10〜30 秒ほどかかります）…", true);
+  try {
+    startWorker();
+    const sources = JSON.parse($("py-sources").textContent);
+    await call({ type: "init", indexURL: PYODIDE_URL, sources });
+    ready = true;
+    setStatus("準備ができました。文様を選ぶと見本が出ます。", false);
+    cwCount();
+    updateThumbs();
+    scheduleRun(0);
+  } catch (e) {
+    setStatus("", false);
+    showMessage($("boot-error"), "準備ができませんでした。Python（Pyodide）をインターネットから読み込めなかった可能性があります。\n"
+      + "インターネットにつながっているか確かめてから、ページを再読み込みしてください。", (e && e.detail) || String(e));
+  }
+}
+boot();
+</script>
+</body>
+</html>

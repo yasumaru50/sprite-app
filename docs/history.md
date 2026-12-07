@@ -431,3 +431,4 @@ PR ごとの詳しい記録（数・試したこと）は [archive/TODO-full.md]
   `paper/`（3600 × 3600 画素 = 300 dpi で 12 インチ角。既定は PNG。2 色の絵なので JPG の 1/5 ほどの大きさ）・`preview.png`（番号付きの見本。数字は 3 × 5 のドットで描き、フォントを使わない）・
   `colorways.json`・`description.md`。1 つの配色の絵は `--colors` で出した物とバイト単位で同じ。地と柄のコントラスト比が 2 未満なら警告。
   `retrocore/pattern/colorways.py`・`tests/test_pattern_colorways.py`。ブラウザ版はこの後の別の作業
+- 文様のアプリのブラウザ版を足した（`apps/pattern/web/template.html` → `tools/build_pattern_web.py` で `pattern-app.html`。Sprite・Still と同じ、Pyodide で動くダブルクリックで開く 1 枚の HTML）: 文様の一覧は地域ごと（和柄（日本）・古代ギリシャ・イスラム幾何学・ケルト・ヨーロッパの織物）に折りたためる形にし、小さな見本を今の色で描く。色は名前の付いた配色・2 色を選ぶ（配色の一覧から入れられる）・パレットのファイル（Still・Sprite で保存した物。押して地と柄を選ぶ）。選ぶとすぐに見本（SVG を並べた物・ドット絵）が出て、ファイルを 1 つずつか ZIP で保存できる。色違いのまとめ（組ごとに折りたためる配色の一覧・自分の配色・入れ替え・デジタルペーパー）も ZIP で。画面から呼ぶ入口は `retrocore/pattern/web.py`（中は CLI と同じ関数）で、CLI とバイト単位で同じファイル・ZIP になることを `tests/test_pattern_web.py` で確かめる（ヘッドレスブラウザでも、六芒星の 1 つの出力と 5 通りの色違いの ZIP が CLI と同じだった）
