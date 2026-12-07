@@ -1,0 +1,16 @@
+"""Pattern App（文様）用の処理（NumPy と Pillow のみ）。伝統文様を生成 AI を使わずプログラムで描く。
+
+1 つの文様は「形を描くプログラム」と「設定（大きさ・線の太さ・密度・色）」で決まり、同じ元から 2 つの絵を出す。
+
+- `motifs.py`: 文様ごとの形。ベクター用の図形の一覧（`vector()`）と、ドット単位で直接描くドット絵のタイル（`pixel()`）
+- `render.py`: SVG（つなぎ目のない 1 枚のタイルと、並べた見本）・高解像度の PNG・インデックスカラーの PNG・並べた見本の画像
+- `catalog.py`: 文様ごとの名前・意味・元の資料（`catalog.json`）と、説明文の下書き
+- `convert.py`: 入口（設定・色・出力をまとめて作る）
+
+Sprite App・Still App の処理は使うだけで、変えない（色のファイルは `retrocore.sprite.palette` で読む）。
+"""
+
+from .convert import PatternError, PatternSettings, make_pattern
+from .motifs import MOTIFS
+
+__all__ = ["MOTIFS", "PatternError", "PatternSettings", "make_pattern"]
