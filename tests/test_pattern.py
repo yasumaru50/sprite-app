@@ -12,7 +12,7 @@ from int32_numpy import AVAILABLE, emulate_int32
 from retrocore.pattern import PatternError, PatternSettings, make_pattern
 from retrocore.pattern import catalog, render
 from retrocore.pattern.convert import COLOR_PRESETS, pick_from_palette, pixel_density
-from retrocore.pattern.motifs import MEANDER_CELLS, MOTIFS
+from retrocore.pattern.motifs import MEANDER_CELLS, MOTIFS, SPIRAL_CELLS, spiral_key
 from retrocore.sprite.palette import palette_from_bytes
 
 SIZES = (16, 32, 48)
@@ -278,6 +278,27 @@ def test_amime_net(size):
     assert _components(t == 0) == 8
 
 
+def test_spiral_meander():
+    """8 × 8 で同じ作り方をすると今のメアンダー。16 × 16 は 1 本の線で、どのマスもとなりの線と 1 マス空く。"""
+    assert np.array_equal(spiral_key(8), MEANDER_CELLS)
+    for size in SIZES:
+        t = _tile("spiral", size)
+        c = size // 16
+        assert np.array_equal(t[::c, ::c], SPIRAL_CELLS)
+        assert _components(t == 1, eight=True) == 1 and _components(t == 0) == 1
+    cells = np.tile(SPIRAL_CELLS, (3, 3))
+    # 2 × 2 のマスがすべて線になる所が無い（線どうしがくっついていない）
+    assert not (cells[:-1, :-1] & cells[1:, :-1] & cells[:-1, 1:] & cells[1:, 1:]).any()
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_hexagram_stars(size):
+    """星が 4 つ（2 段 × 2 つ）で、互いに離れている。上下・左右に対称。"""
+    t = _tile("hexagram", size)
+    assert _components(t == 1, eight=True) == 4 and _components(t == 0) == 1
+    assert np.array_equal(t, t[:, ::-1]) and np.array_equal(t, t[::-1])
+
+
 CHIDORI_KEY = ("####..##", "#####..#", "######..", "####.##.", "##......", ".##.....", "..##....", "#..#....")
 
 
@@ -290,7 +311,7 @@ def test_chidori_houndstooth(size):
 
 
 @pytest.mark.parametrize("key", ["ichimatsu", "meander", "shippo", "star", "celtic", "tatewaku", "yagasuri", "ajiro",
-                                 "higaki", "komochi", "chidori", "amime", "wachigai"])
+                                 "higaki", "komochi", "chidori", "amime", "wachigai", "spiral"])
 def test_pixel_and_vector_agree(key):
     """塗り分けの文様は、ドット絵と高解像度の絵がほぼ同じ形（同じ元から描いている）。"""
     m = MOTIFS[key]

@@ -977,7 +977,7 @@ python -m apps.pattern meander --palette out/still/部屋.gpl --pick 0,5
 
 | オプション | 意味 |
 | --- | --- |
-| `文様` | `seigaiha`・`asanoha`・`ichimatsu`・`shippo`・`meander`・`uroko`・`kikko`・`kagome`・`tatewaku`・`yagasuri`・`ajiro`・`higaki`・`hishi`・`wachigai`・`komochi`・`amime`・`chidori`・`star`・`celtic`。`all` で全部（`--out` はフォルダ）、`list` で一覧 |
+| `文様` | `seigaiha`・`asanoha`・`ichimatsu`・`shippo`・`meander`・`uroko`・`kikko`・`kagome`・`tatewaku`・`yagasuri`・`ajiro`・`higaki`・`hishi`・`wachigai`・`komochi`・`amime`・`chidori`・`spiral`・`hexagram`・`star`・`celtic`。`all` で全部（`--out` はフォルダ）、`list` で一覧 |
 | `--out` | 出力名（拡張子なし）。既定 `out/pattern/<文様>` |
 | `--size` | SVG のタイルの幅（px）。既定 512 |
 | `--png-width` | 高解像度の PNG のタイルの幅（画素。16〜4096）。既定 1024 |
@@ -995,7 +995,7 @@ python -m apps.pattern meander --palette out/still/部屋.gpl --pick 0,5
 | --- | --- |
 | `.svg` | 1 枚のタイル。そのまま並べるとつながる（図形はタイルの外まで描き、表示範囲で切り取る） |
 | `_sheet.svg` | `<pattern>` で 4 × 4 に並べた見本 |
-| `.png` | 高解像度のタイル（RGB。4 倍の大きさで描いて縮めた、なめらかな縁）。麻の葉・鱗・亀甲・籠目は縦横の比が無理数なので、高さを整数の画素に丸める（1 画素未満の伸び縮み） |
+| `.png` | 高解像度のタイル（RGB。4 倍の大きさで描いて縮めた、なめらかな縁）。麻の葉・鱗・亀甲・籠目・六芒星は縦横の比が無理数なので、高さを整数の画素に丸める（1 画素未満の伸び縮み） |
 | `_16.png`・`_32.png`・`_48.png` | ドット絵のタイル（インデックスカラー。色は地・柄の 2 色で、番号 0 が地） |
 | `_sample.png` | 並べた見本（ドット絵を大きさごとに並べて拡大した物と、高解像度のタイルを 2 × 2 に並べて縮めた物） |
 | `.json` | `app`（`"pattern"`）・`version`・`motif`・`name`・`reading`・`name_en`・`region`・`meaning`・`meaning_en`・`sources`・`design_note`・`colors`（`ground`・`figure`）・`tile`（`svg`・`png`・`pixel` の大きさ）・`settings`・`files`・作らなかった大きさがあるときは `warnings` |

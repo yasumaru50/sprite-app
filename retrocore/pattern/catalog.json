@@ -301,5 +301,39 @@
       }
     ],
     "design_note": "8 × 8 本の組織から計算で描いた。配色はこのプログラムで決めた"
+  },
+  "spiral": {
+    "name": "渦のメアンダー（渦雷文）",
+    "reading": "うずのめあんだー",
+    "name_en": "Spiral meander (Greek key)",
+    "region": "古代ギリシャ",
+    "meaning": "1 本の線が直角に折れながら内側へ何回も巻き込む、メアンダーの変わり形。渦を巻く形は水の流れや生命の循環を表すとされ、古代ギリシャの陶器や建築の帯飾りに使われた。",
+    "meaning_en": "A form of the meander in which a single line turns at right angles and winds inward several times. The spiral is read as flowing water and the cycle of life, and it was used in bands on ancient Greek pottery and buildings.",
+    "sources": [
+      {
+        "title": "Owen Jones, The Grammar of Ornament (1856), Greek ornament の章",
+        "rights": "パブリックドメイン",
+        "checked": false,
+        "note": "出品の前に、参考にした図版の番号をここに書く"
+      }
+    ],
+    "design_note": "16 × 16 のマスに、2 マスずつ縮めながら巻く作り方（8 × 8 で同じ作り方をすると今のメアンダーになる）と配色はこのプログラムで決めた"
+  },
+  "hexagram": {
+    "name": "六芒星（イスラム幾何学）",
+    "reading": "ろくぼうせい",
+    "name_en": "Six-pointed star",
+    "region": "イスラム幾何学",
+    "meaning": "上向きと下向きの三角形を重ねた 6 つの角の星を並べ、星のあいだに六角形が現れる幾何学の文様。イスラム建築のタイルや木の格子などに広く見られる、正三角形の格子から作る基本の形の 1 つ。",
+    "meaning_en": "Six-pointed stars, each made of an upward and a downward triangle, set so that hexagons appear between them. It is one of the basic forms built on a triangular grid, found widely on tiles and wooden screens in Islamic architecture.",
+    "sources": [
+      {
+        "title": "J. Bourgoin, Les éléments de l'art arabe (1879)／Owen Jones, The Grammar of Ornament (1856), Arabian ornament の章",
+        "rights": "パブリックドメイン",
+        "checked": false,
+        "note": "出品の前に、参考にした図版の番号をここに書く。宗教の印として扱わない（説明文も幾何学の文様として書く）"
+      }
+    ],
+    "design_note": "星の大きさと間隔・並べ方・配色はこのプログラムで決めた。ドット絵は斜めの辺を 2:1 の傾きに置き換えて描き直した"
   }
 }

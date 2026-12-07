@@ -12,7 +12,7 @@
 **ドット絵**（`pixel(size, dot_line, density, reps)`）: size × size のタイルを、縮めるのではなくドット単位で直接描く
 （番号の配列。uint8）。`reps` は確かめ用で、同じ格子のまま size × reps の広さを描く（`reps=2` の絵は、
 `reps=1` のタイルを 2 × 2 に並べた物と同じになるはず。テストでつなぎ目を確かめるのに使う）。
-- 地と柄のどちらかで塗り分ける文様（市松・メアンダー・青海波・七宝・鱗・立涌・矢絣・網代・檜垣・輪違い・子持ち格子・網目・千鳥格子・八芒星・ケルトの組紐）は、ドットの中心で形の内か外かを決める
+- 地と柄のどちらかで塗り分ける文様（市松・メアンダー・青海波・七宝・鱗・立涌・矢絣・網代・檜垣・輪違い・子持ち格子・網目・千鳥格子・六芒星・八芒星・ケルトの組紐）は、ドットの中心で形の内か外かを決める
 - 線の文様（麻の葉・亀甲・籠目・菱）は、整数の格子の上に、ドット絵で崩れない傾き（1:2・2:1・縦・横）の線を引く
 
 文様を足すときは `Motif` を 1 つ作って `MOTIFS` に足し、`catalog.json` に名前・意味・元の資料を書く。
@@ -809,6 +809,106 @@ def chidori_pixel(size: int, dot_line: int, density: int, reps: int = 1):
     return np.repeat(np.repeat(cells, c, axis=0), c, axis=1).astype(np.uint8)
 
 
+# ---------------------------------------------------------------- 渦のメアンダー
+# メアンダーの鍵を、マスを増やして内側へ何回も巻き込んだ形（16 × 16 マス）。線も隙間も 1 マス。
+# 下の行が横につながる線で、左の縦線から上へ → 右へ → 下へ → 左へ … と、長さを 2 マスずつ縮めながら内側へ巻く。
+# 8 × 8 マスで同じ作り方をすると、今のメアンダー（`MEANDER_KEY`）と同じ形になる。
+def spiral_key(n: int) -> np.ndarray:
+    cells = np.zeros((n, n), np.uint8)
+    cells[n - 1, :] = 1
+    x, y = 0, n - 1
+    moves = ((0, -1), (1, 0), (0, 1), (-1, 0))         # 上・右・下・左
+    length, k = n - 2, 0
+    while length > 0:
+        dx, dy = moves[k % 4]
+        for _ in range(length):
+            x, y = x + dx, y + dy
+            cells[y, x] = 1
+        if k % 2 == 1:
+            length -= 2
+        k += 1
+    return cells
+
+
+SPIRAL_N = 16
+SPIRAL_CELLS = spiral_key(SPIRAL_N)
+
+
+def spiral_vector(width: float, line: float, density: int):
+    n = SPIRAL_N
+    c = width / (n * density)
+    prims = []
+    for tj in range(density):
+        for ti in range(density):
+            for y in range(n):
+                x = 0
+                while x < n:
+                    if SPIRAL_CELLS[y, x]:
+                        e = x
+                        while e < n and SPIRAL_CELLS[y, e]:
+                            e += 1
+                        prims.append(("rect", (ti * n + x) * c, (tj * n + y) * c, (e - x) * c, c, FG))
+                        x = e
+                    else:
+                        x += 1
+    return width, width, prims
+
+
+def spiral_pixel(size: int, dot_line: int, density: int, reps: int = 1):
+    _check_step(size, SPIRAL_N * density, "渦のメアンダー")
+    c = size // (SPIRAL_N * density)
+    cells = np.tile(SPIRAL_CELLS, (density * reps, density * reps))
+    return np.repeat(np.repeat(cells, c, axis=0), c, axis=1).astype(np.uint8)
+
+
+# ---------------------------------------------------------------- 六芒星（イスラム幾何学）
+# 上向きと下向きの三角形を重ねた 6 つの角の星を、段ごとに半分ずらして並べる（星のあいだに六角形の地が残る）。
+# 三角形の底辺 3m・高さ h。上向きの三角形は中心から上へ 2h/3・下へ h/3。星は横に 4m・段は縦に 4h/3 ごと。
+# ベクターは正三角形（h = 3m·√3/2。タイルは横 8m・縦 8h/3 で、正方形にはならない。m = 幅 / (8 × 密度)）。
+# ドット絵は斜めの辺を 2:1 の傾きに置き換えて h = 3m にする（タイルは 8m の正方形。m は偶数）。ドットの中心で決める。
+def _hexagram(cx: float, cy: float, m: float, h: float):
+    b = 1.5 * m
+    up = [(cx, cy - 2 * h / 3), (cx + b, cy + h / 3), (cx - b, cy + h / 3)]
+    down = [(cx, cy + 2 * h / 3), (cx - b, cy - h / 3), (cx + b, cy - h / 3)]
+    return up, down
+
+
+def hexagram_vector(width: float, line: float, density: int):
+    m = width / (8 * density)
+    h = 3 * m * math.sqrt(3) / 2
+    V = 4 * h / 3
+    rows = 2 * density
+    prims = []
+    for j in range(-1, rows + 2):
+        for i in range(-1, 2 * density + 2):
+            cx = i * 4 * m + (2 * m if j % 2 else 0.0)
+            up, down = _hexagram(cx, j * V, m, h)
+            prims += [("poly", up, FG), ("poly", down, FG)]
+    return width, V * rows, prims
+
+
+def hexagram_pixel(size: int, dot_line: int, density: int, reps: int = 1):
+    _check_step(size, 16 * density, "六芒星")
+    m = size // (8 * density)
+    h = 3 * m
+    V = 4 * m
+    x, y = _grid(size, reps)
+    out = np.zeros(x.shape, bool)
+    j0 = np.floor(y / V)
+    for dj in (-1, 0, 1):
+        j = j0 + dj
+        cy = j * V
+        off = np.where(j % 2 == 1, 2 * m, 0.0)
+        i0 = np.floor((x - off) / (4 * m))
+        for di in (-1, 0, 1):
+            cx = (i0 + di) * 4 * m + off
+            dx = np.abs(x - cx)
+            up = (y > cy - 2 * h / 3) & (y < cy + h / 3) & (dx < (y - (cy - 2 * h / 3)) / 2)
+            down = (y > cy - h / 3) & (y < cy + 2 * h / 3) & (dx < ((cy + 2 * h / 3) - y) / 2)
+            out |= up | down
+    return out.astype(np.uint8)
+
+
 def _repeatable(fn):
     """密度が「くり返す回数」の文様は、幅と密度を reps 倍にすれば同じ格子のまま reps × reps 回分になる。"""
     def vector(width: float, line: float, density: int, reps: int = 1):
@@ -839,6 +939,8 @@ MOTIFS: dict[str, Motif] = {
     "komochi": Motif("komochi", _repeatable(komochi_vector), komochi_pixel, 1, None, "1 つのタイルに横・縦に何回くり返すか", 16),
     "amime": Motif("amime", _repeatable(amime_vector), amime_pixel, 1, None, "1 つのタイルに横・縦に何回くり返すか", 4),
     "chidori": Motif("chidori", _repeatable(chidori_vector), chidori_pixel, 1, None, "1 つのタイルに横・縦に何回くり返すか", 8),
+    "spiral": Motif("spiral", _repeatable(spiral_vector), spiral_pixel, 1, None, "1 つのタイルに横・縦に何回くり返すか", 16),
+    "hexagram": Motif("hexagram", _repeatable(hexagram_vector), hexagram_pixel, 1, None, "1 つのタイルに横・縦に何回くり返すか", 16),
     "star": Motif("star", _repeatable(star_vector), star_pixel, 1, None, "1 つのタイルに横・縦に何回くり返すか", 4),
     "celtic": Motif("celtic", _repeatable(celtic_vector), celtic_pixel, 1, None, "1 つのタイルに横・縦に何回くり返すか", 16),
 }
