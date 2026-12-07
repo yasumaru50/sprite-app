@@ -12,8 +12,8 @@
 **ドット絵**（`pixel(size, dot_line, density, reps)`）: size × size のタイルを、縮めるのではなくドット単位で直接描く
 （番号の配列。uint8）。`reps` は確かめ用で、同じ格子のまま size × reps の広さを描く（`reps=2` の絵は、
 `reps=1` のタイルを 2 × 2 に並べた物と同じになるはず。テストでつなぎ目を確かめるのに使う）。
-- 地と柄のどちらかで塗り分ける文様（市松・メアンダー・青海波・七宝・鱗・立涌・矢絣・網代・檜垣・八芒星・ケルトの組紐）は、ドットの中心で形の内か外かを決める
-- 線の文様（麻の葉・亀甲・籠目）は、整数の格子の上に、ドット絵で崩れない傾き（1:2・2:1・縦・横）の線を引く
+- 地と柄のどちらかで塗り分ける文様（市松・メアンダー・青海波・七宝・鱗・立涌・矢絣・網代・檜垣・輪違い・子持ち格子・網目・千鳥格子・八芒星・ケルトの組紐）は、ドットの中心で形の内か外かを決める
+- 線の文様（麻の葉・亀甲・籠目・菱）は、整数の格子の上に、ドット絵で崩れない傾き（1:2・2:1・縦・横）の線を引く
 
 文様を足すときは `Motif` を 1 つ作って `MOTIFS` に足し、`catalog.json` に名前・意味・元の資料を書く。
 """
@@ -630,6 +630,185 @@ def higaki_pixel(size: int, dot_line: int, density: int, reps: int = 1):
     t = np.where(first, u, v)
     return (np.mod(t, s) < s / 2).astype(np.uint8)
 
+# ---------------------------------------------------------------- 菱
+# ひし形の格子（2:1 の傾きの線。ひし形は横 P・縦 2P）と、それぞれのひし形の中の、半分の大きさの塗ったひし形。
+# s1 = x − y/2・s2 = x + y/2 で、線は s1・s2 が P の倍数の所。ベクターもドット絵と同じ形（タイルは 2P の正方形。P = 幅 / (2 × 密度)）。
+# 16 px（P = 8）では内のひし形が線にくっついて形が残らないので、ドット絵は 32 px から（`min_pixel`）。
+def _hishi_lattice(P: float, n: int):
+    """(線の一覧, 内のひし形の一覧)。"""
+    segs, diamonds = [], []
+    for k in range(-1, 2 * n + 1):
+        y = k * P
+        for i in range(-n - 2, 2 * n + 3):
+            x = i * P + k * P / 2
+            segs += [(x, y, x + P / 2, y + P), (x, y, x - P / 2, y + P)]
+            # (x, y) の真下のひし形（中心 (x, y + P)）
+            cx, cy = x, y + P
+            diamonds.append([(cx, cy - P / 2), (cx + P / 4, cy), (cx, cy + P / 2), (cx - P / 4, cy)])
+    return segs, diamonds
+
+
+def hishi_vector(width: float, line: float, density: int):
+    P = width / (2 * density)
+    segs, diamonds = _hishi_lattice(P, 2 * density)
+    prims = [("poly", d, FG) for d in diamonds] + [("line", *sg, line, FG) for sg in segs]
+    return width, width, prims
+
+
+def hishi_pixel(size: int, dot_line: int, density: int, reps: int = 1):
+    _check_step(size, 4 * density, "菱")
+    P = size // (2 * density)
+    N = size * reps
+    x, y = _grid(size, reps)
+    f1 = np.mod(x - y / 2, P) - P / 2
+    f2 = np.mod(x + y / 2, P) - P / 2
+    out = ((np.abs(f1) + np.abs(f2) < P / 2) & (np.abs(f1) < P / 4) & (np.abs(f2) < P / 4)).astype(np.uint8)
+    for i in range(N // P):
+        _draw_line(out, i * P, 0, i * P + N // 2, N)
+        _draw_line(out, i * P, 0, i * P - N // 2, N)
+    return out
+
+
+# ---------------------------------------------------------------- 輪違い
+# 同じ大きさの輪を、間隔 d の正方形の格子に並べ、となりの輪と 4 分の 1 ずつ重ねる（七宝と同じ並び。七宝は重なりを塗り、こちらは輪の線）。
+# 輪の半径 R = d/√2、線の太さ d/6。ベクターは短い線をつないで輪を描く。ドット絵はドットの中心で決める。
+WACHIGAI_LINE = 1 / 6
+
+
+def wachigai_vector(width: float, line: float, density: int):
+    d = width / density
+    R = d / math.sqrt(2)
+    t = d * WACHIGAI_LINE
+    prims = []
+    steps = 64
+    for j in range(-1, density + 1):
+        for i in range(-1, density + 1):
+            cx, cy = (i + 0.5) * d, (j + 0.5) * d
+            pts = [(cx + R * math.cos(2 * math.pi * k / steps), cy + R * math.sin(2 * math.pi * k / steps))
+                   for k in range(steps + 1)]
+            prims += [("line", *pts[k], *pts[k + 1], t, FG) for k in range(steps)]
+    return width, width, prims
+
+
+def wachigai_pixel(size: int, dot_line: int, density: int, reps: int = 1):
+    _check_step(size, 2 * density, "輪違い")
+    d = size / density
+    R = d / math.sqrt(2)
+    t = d * WACHIGAI_LINE
+    x, y = _grid(size, reps)
+    bi, bj = np.floor(x / d), np.floor(y / d)
+    out = np.zeros(x.shape, bool)
+    for dj in (-1, 0, 1):
+        for di in (-1, 0, 1):
+            r = np.hypot(x - (bi + di + 0.5) * d, y - (bj + dj + 0.5) * d)
+            out |= np.abs(r - R) < t / 2
+    return out.astype(np.uint8)
+
+
+# ---------------------------------------------------------------- 子持ち格子
+# 太い線の横に細い線を添えた格子（親と子）。マスの大きさ C の中で、太い線 2u・隙間 u・細い線 u（u = C/16）を縦と横に。
+# タイルはマス 1 つを密度の回数（C = 幅 / 密度）。
+KOMOCHI_BANDS = ((0, 2), (3, 4))      # u を単位にした (始め, 終わり)
+
+
+def komochi_vector(width: float, line: float, density: int):
+    C = width / density
+    u = C / 16
+    prims = []
+    for k in range(density):
+        for a, b in KOMOCHI_BANDS:
+            prims.append(("rect", k * C + a * u, 0, (b - a) * u, width, FG))
+            prims.append(("rect", 0, k * C + a * u, width, (b - a) * u, FG))
+    return width, width, prims
+
+
+def komochi_pixel(size: int, dot_line: int, density: int, reps: int = 1):
+    _check_step(size, 16 * density, "子持ち格子")
+    C = size // density
+    u = C / 16
+    x, y = _grid(size, reps)
+    out = np.zeros(x.shape, bool)
+    for t in (np.mod(x, C) / u, np.mod(y, C) / u):
+        for a, b in KOMOCHI_BANDS:
+            out |= (t >= a) & (t < b)
+    return out.astype(np.uint8)
+
+
+# ---------------------------------------------------------------- 網目
+# 漁の網の目。y = kH + (H/2) cos(πx/H) と y = kH − (H/2) cos(πx/H) の 2 組の曲線が、山と谷で触れ合って目の形を作る。
+# 線の太さ H/6（曲線に直角な向きで測る）。タイルは 2H の正方形（H = 幅 / (2 × 密度)）。
+AMIME_LINE = 1 / 6
+
+
+def amime_vector(width: float, line: float, density: int):
+    H = width / (2 * density)
+    t = H * AMIME_LINE
+    n = 2 * density
+    xs = np.arange(-24, 24 * (n + 1) + 1) * (H / 24)           # H を 24 に分けた点（くり返しても同じ所を通る）
+    prims = []
+    for k in range(-1, n + 2):
+        for sgn in (1, -1):
+            ys = k * H + sgn * (H / 2) * np.cos(math.pi * xs / H)
+            dy = -sgn * (math.pi / 2) * np.sin(math.pi * xs / H)  # 傾き
+            norm = np.sqrt(1 + dy ** 2)
+            nx, ny = -dy / norm * (t / 2), 1 / norm * (t / 2)    # 曲線に直角な向き（太さの半分）
+            pts = [(float(a + b), float(c + d)) for a, b, c, d in zip(xs, nx, ys, ny)]
+            pts += [(float(a - b), float(c - d)) for a, b, c, d in zip(xs[::-1], nx[::-1], ys[::-1], ny[::-1])]
+            prims.append(("poly", pts, FG))                     # 太さのある曲線を 1 つの多角形にする
+    return width, width, prims
+
+
+def amime_pixel(size: int, dot_line: int, density: int, reps: int = 1):
+    _check_step(size, 4 * density, "網目")
+    H = size / (2 * density)
+    t = H * AMIME_LINE
+    x, y = _grid(size, reps)
+    c = (H / 2) * np.cos(math.pi * x / H)
+    slope = np.sqrt(1 + ((math.pi / 2) * np.sin(math.pi * x / H)) ** 2)
+    out = np.zeros(x.shape, bool)
+    for f in (c, -c):
+        dy = np.mod(y - f + H / 2, H) - H / 2           # いちばん近い k の曲線までの縦の差
+        out |= np.abs(dy) / slope < t / 2
+    return out.astype(np.uint8)
+
+
+# ---------------------------------------------------------------- 千鳥格子
+# 経糸・緯糸を 4 本ずつ 2 色にして、2 本ずつずらす綾織り（2/2 の綾）で織った形（千鳥が並んで飛ぶような形）。
+# 8 × 8 本で 1 回分。糸の太さ c = 幅 / (8 × 密度)。どちらの糸が上に出るかは (x − y) を 4 で割った余りで決める。
+def _chidori_cells(n: int) -> np.ndarray:
+    i = np.arange(n)
+    warp = ((i % 8) < 4).astype(np.uint8)[None, :]          # 縦の糸の色（列ごと）
+    weft = ((i % 8) < 4).astype(np.uint8)[:, None]          # 横の糸の色（行ごと）
+    top = np.mod(i[None, :] - i[:, None], 4) < 2
+    return np.where(top, warp, weft).astype(np.uint8)
+
+
+def chidori_vector(width: float, line: float, density: int):
+    n = 8 * density
+    c = width / n
+    cells = _chidori_cells(n)
+    prims = []
+    for y in range(n):
+        x = 0
+        while x < n:
+            if cells[y, x]:
+                e = x
+                while e < n and cells[y, e]:
+                    e += 1
+                prims.append(("rect", x * c, y * c, (e - x) * c, c, FG))
+                x = e
+            else:
+                x += 1
+    return width, width, prims
+
+
+def chidori_pixel(size: int, dot_line: int, density: int, reps: int = 1):
+    _check_step(size, 8 * density, "千鳥格子")
+    c = size // (8 * density)
+    cells = _chidori_cells(8 * density * reps)
+    return np.repeat(np.repeat(cells, c, axis=0), c, axis=1).astype(np.uint8)
+
+
 def _repeatable(fn):
     """密度が「くり返す回数」の文様は、幅と密度を reps 倍にすれば同じ格子のまま reps × reps 回分になる。"""
     def vector(width: float, line: float, density: int, reps: int = 1):
@@ -654,6 +833,12 @@ MOTIFS: dict[str, Motif] = {
     "yagasuri": Motif("yagasuri", _repeatable(yagasuri_vector), yagasuri_pixel, 1, None, "1 つのタイルに横・縦に何回くり返すか", 4),
     "ajiro": Motif("ajiro", _repeatable(ajiro_vector), ajiro_pixel, 1, None, "1 つのタイルに横・縦に何回くり返すか", 16),
     "higaki": Motif("higaki", _repeatable(higaki_vector), higaki_pixel, 1, None, "1 つのタイルに横・縦に何回くり返すか", 4),
+    "hishi": Motif("hishi", _repeatable(hishi_vector), hishi_pixel, 1, 1.5, "1 つのタイルに横・縦に何回くり返すか", 4,
+                  min_pixel=32),
+    "wachigai": Motif("wachigai", _repeatable(wachigai_vector), wachigai_pixel, 1, None, "1 つのタイルに横・縦に何回くり返すか", 2),
+    "komochi": Motif("komochi", _repeatable(komochi_vector), komochi_pixel, 1, None, "1 つのタイルに横・縦に何回くり返すか", 16),
+    "amime": Motif("amime", _repeatable(amime_vector), amime_pixel, 1, None, "1 つのタイルに横・縦に何回くり返すか", 4),
+    "chidori": Motif("chidori", _repeatable(chidori_vector), chidori_pixel, 1, None, "1 つのタイルに横・縦に何回くり返すか", 8),
     "star": Motif("star", _repeatable(star_vector), star_pixel, 1, None, "1 つのタイルに横・縦に何回くり返すか", 4),
     "celtic": Motif("celtic", _repeatable(celtic_vector), celtic_pixel, 1, None, "1 つのタイルに横・縦に何回くり返すか", 16),
 }

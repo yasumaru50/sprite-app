@@ -216,5 +216,90 @@
       }
     ],
     "design_note": "1 つのマスの板の数（2 枚）・板と隙間の太さ・配色はこのプログラムで決めた"
+  },
+  "hishi": {
+    "name": "菱",
+    "reading": "ひし",
+    "name_en": "Hishi (diamond lattice)",
+    "region": "日本",
+    "meaning": "ひし形を並べた文様。池や沼に生える菱の実や葉の形に見立てたものとされ、繁殖力が強いことから子孫繁栄の願いが込められる。古くから公家の装束や家紋に使われた。",
+    "meaning_en": "A pattern of diamond shapes, said to be modelled on the leaves and nuts of the water chestnut. As the plant spreads readily, it carries a wish for many descendants. It has long been used on court robes and family crests.",
+    "sources": [
+      {
+        "title": "日本の一般的な和柄（特定の作品・作家の図案ではない）",
+        "rights": "形そのものは伝統の文様",
+        "checked": false,
+        "note": "出品の前に、参考にした古い資料を 1 つ選び、番号と出典の書き方をここに書く"
+      }
+    ],
+    "design_note": "ひし形の縦横の比（1:2）・中の塗ったひし形（半分の大きさ）・配色はこのプログラムで決めた"
+  },
+  "wachigai": {
+    "name": "輪違い",
+    "reading": "わちがい",
+    "name_en": "Wachigai (interlinked rings)",
+    "region": "日本",
+    "meaning": "同じ大きさの輪を、となりと少しずつ重ねてつなげた文様。輪が途切れずにつながることから、円満や人との縁が続くようにという願いが込められる。七宝の輪の線だけを描いた形でもある。",
+    "meaning_en": "Rings of the same size linked so that each overlaps its neighbours. The unbroken chain of rings stands for harmony and lasting relationships. It is also the outline form of the shippo pattern.",
+    "sources": [
+      {
+        "title": "日本の一般的な和柄（特定の作品・作家の図案ではない）",
+        "rights": "形そのものは伝統の文様",
+        "checked": false,
+        "note": "出品の前に、参考にした古い資料を 1 つ選び、番号と出典の書き方をここに書く"
+      }
+    ],
+    "design_note": "輪の重なり方（七宝と同じ並び）・線の太さ・配色はこのプログラムで決めた"
+  },
+  "komochi": {
+    "name": "子持ち格子",
+    "reading": "こもちごうし",
+    "name_en": "Komochi goshi (parent-and-child lattice)",
+    "region": "日本",
+    "meaning": "太い線の横に細い線を添えた格子の文様。太い線を親、細い線を子に見立てて「子持ち」と呼び、子宝や家の繁栄の願いが込められる。着物や手ぬぐいの縞・格子の柄として親しまれる。",
+    "meaning_en": "A lattice in which each thick line has a thin line beside it, seen as a parent with a child. It carries a wish for children and a thriving family, and is a familiar check on kimono and tenugui cloths.",
+    "sources": [
+      {
+        "title": "日本の一般的な和柄（特定の作品・作家の図案ではない）",
+        "rights": "形そのものは伝統の文様",
+        "checked": false,
+        "note": "出品の前に、参考にした古い資料を 1 つ選び、番号と出典の書き方をここに書く"
+      }
+    ],
+    "design_note": "太い線・隙間・細い線の太さの比（2:1:1）・マスの大きさ・配色はこのプログラムで決めた"
+  },
+  "amime": {
+    "name": "網目",
+    "reading": "あみめ",
+    "name_en": "Amime (fishing net)",
+    "region": "日本",
+    "meaning": "漁で使う網の目を、波打つ曲線の重なりで表した文様。網で魚をすくうことから、幸せや富をすくい集める、大漁の意味が込められる。江戸時代に浴衣や手ぬぐいの柄として流行した。",
+    "meaning_en": "The mesh of a fishing net, drawn as overlapping wavy curves. Just as a net gathers fish, it stands for gathering good fortune and a rich catch. It was popular on summer yukata and tenugui in the Edo period.",
+    "sources": [
+      {
+        "title": "日本の一般的な和柄（特定の作品・作家の図案ではない）",
+        "rights": "形そのものは伝統の文様",
+        "checked": false,
+        "note": "出品の前に、参考にした古い資料を 1 つ選び、番号と出典の書き方をここに書く"
+      }
+    ],
+    "design_note": "曲線の形（余弦）・目の大きさ・線の太さ・配色はこのプログラムで決めた"
+  },
+  "chidori": {
+    "name": "千鳥格子",
+    "reading": "ちどりごうし",
+    "name_en": "Houndstooth (chidori goshi)",
+    "region": "ヨーロッパの織物",
+    "meaning": "2 色の糸を 4 本ずつ並べ、綾織りで織るとできる、ぎざぎざの形がつながった格子の文様。スコットランドの毛織物の柄として知られ、日本では千鳥が並んで飛ぶ姿に見立てて千鳥格子と呼ばれる。",
+    "meaning_en": "A broken check made by weaving threads of two colours in groups of four in a twill weave. It is known from Scottish woollen cloth, and in Japan it is called chidori goshi, likened to a row of plovers in flight.",
+    "sources": [
+      {
+        "title": "綾織り（2/2 の綾）の一般的な組織図（特定の製品・ブランドの柄ではない）",
+        "rights": "織りの組織そのものは共有の技法",
+        "checked": false,
+        "note": "出品の前に、参考にした織物の資料を 1 つ選んで書く。特定のブランドの配色（の名前）に似せない"
+      }
+    ],
+    "design_note": "8 × 8 本の組織から計算で描いた。配色はこのプログラムで決めた"
   }
 }

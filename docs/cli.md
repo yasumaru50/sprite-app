@@ -977,11 +977,11 @@ python -m apps.pattern meander --palette out/still/部屋.gpl --pick 0,5
 
 | オプション | 意味 |
 | --- | --- |
-| `文様` | `seigaiha`・`asanoha`・`ichimatsu`・`shippo`・`meander`・`uroko`・`kikko`・`kagome`・`tatewaku`・`yagasuri`・`ajiro`・`higaki`・`star`・`celtic`。`all` で全部（`--out` はフォルダ）、`list` で一覧 |
+| `文様` | `seigaiha`・`asanoha`・`ichimatsu`・`shippo`・`meander`・`uroko`・`kikko`・`kagome`・`tatewaku`・`yagasuri`・`ajiro`・`higaki`・`hishi`・`wachigai`・`komochi`・`amime`・`chidori`・`star`・`celtic`。`all` で全部（`--out` はフォルダ）、`list` で一覧 |
 | `--out` | 出力名（拡張子なし）。既定 `out/pattern/<文様>` |
 | `--size` | SVG のタイルの幅（px）。既定 512 |
 | `--png-width` | 高解像度の PNG のタイルの幅（画素。16〜4096）。既定 1024 |
-| `--line` | ベクターの線の太さ（タイルの幅に対する %。青海波・麻の葉・亀甲・籠目だけ）。既定 青海波 2・麻の葉 1・亀甲 1.5・籠目 1 |
+| `--line` | ベクターの線の太さ（タイルの幅に対する %。青海波・麻の葉・亀甲・籠目・菱だけ）。既定 青海波 2・麻の葉 1・亀甲 1.5・籠目 1・菱 1.5 |
 | `--density` | 青海波は 1 つの円の輪の数、ほかは 1 つのタイルに何回くり返すか（1〜12）。書かないときはベクターは文様の既定、ドット絵は大きさごとの既定 |
 | `--dot-line` | ドット絵の線の太さ（ドット。青海波だけ）。既定 1 |
 | `--pixel-sizes` | ドット絵のタイルの大きさ（カンマ区切り）。既定 `16,32,48`。文様ごとに割り切れる数が要る（割り切れないときはエラー） |
@@ -1001,5 +1001,5 @@ python -m apps.pattern meander --palette out/still/部屋.gpl --pick 0,5
 | `.json` | `app`（`"pattern"`）・`version`・`motif`・`name`・`reading`・`name_en`・`region`・`meaning`・`meaning_en`・`sources`・`design_note`・`colors`（`ground`・`figure`）・`tile`（`svg`・`png`・`pixel` の大きさ）・`settings`・`files`・作らなかった大きさがあるときは `warnings` |
 | `_description.md` | 説明文の下書き（英語と日本語・元の資料。確かめていない出典は「（要確認）」） |
 
-麻の葉・亀甲の 16 px のように、小さすぎて形が残らない大きさは作らずに警告する（`warnings`）。
+麻の葉・亀甲・菱の 16 px のように、小さすぎて形が残らない大きさは作らずに警告する（`warnings`）。
 同じ設定なら出力はバイト単位で同じ（乱数なし）。

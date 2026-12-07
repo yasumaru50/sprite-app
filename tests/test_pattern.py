@@ -244,8 +244,53 @@ def test_higaki_weave(size):
     assert same > 0.95
 
 
+@pytest.mark.parametrize("size", [s for s in SIZES if s >= MOTIFS["hishi"].min_pixel])
+def test_hishi_diamonds(size):
+    """ひし形の格子の線が全部つながり、中の塗ったひし形 4 つは離れている。線で区切られた地は 4 つ。"""
+    t = _tile("hishi", size)
+    assert _components(t == 1, eight=True) == 1 + 4
+    assert _components(t == 0) == 4
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_wachigai_rings(size):
+    """輪はとなりと重なって全部つながる。上下・左右・斜めに対称。"""
+    t = _tile("wachigai", size)
+    assert _components(t == 1) == 1
+    assert np.array_equal(t, t.T) and np.array_equal(t, t[::-1]) and np.array_equal(t, t[:, ::-1])
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_komochi_lines(size):
+    """太い線（2u）・隙間（u）・細い線（u）が縦と横に。"""
+    t = _tile("komochi", size)
+    u = size // 16
+    assert t[:2 * u].all() and t[3 * u:4 * u].all()
+    assert not t[2 * u:3 * u, 4 * u:].any() and not t[4 * u:, 4 * u:].any()
+    assert np.array_equal(t, t.T)
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_amime_net(size):
+    """網の線は全部つながり、目（地）は 8 つ。"""
+    t = _tile("amime", size)
+    assert _components(t == 1) == 1
+    assert _components(t == 0) == 8
+
+
+CHIDORI_KEY = ("####..##", "#####..#", "######..", "####.##.", "##......", ".##.....", "..##....", "#..#....")
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_chidori_houndstooth(size):
+    t = _tile("chidori", size)
+    c = size // 8
+    assert ["".join("#" if v else "." for v in row) for row in t[::c, ::c]] == list(CHIDORI_KEY)
+    assert t.mean() == 0.5 and _components(t == 1) == 1 and _components(t == 0) == 1
+
+
 @pytest.mark.parametrize("key", ["ichimatsu", "meander", "shippo", "star", "celtic", "tatewaku", "yagasuri", "ajiro",
-                                 "higaki"])
+                                 "higaki", "komochi", "chidori", "amime", "wachigai"])
 def test_pixel_and_vector_agree(key):
     """塗り分けの文様は、ドット絵と高解像度の絵がほぼ同じ形（同じ元から描いている）。"""
     m = MOTIFS[key]
@@ -338,7 +383,8 @@ def test_catalog_has_every_motif():
         for field in ("name", "reading", "name_en", "region", "meaning", "meaning_en", "sources", "design_note"):
             assert m[field], (key, field)
         assert m["sources"] and all({"title", "rights", "checked"} <= set(s) for s in m["sources"])
-        assert m["region"] in ("日本", "古代ギリシャ", "古代ケルト", "ケルト（中世初期）", "イスラム幾何学")   # 権利の問題が少ない地域だけ
+        assert m["region"] in ("日本", "古代ギリシャ", "古代ケルト", "ケルト（中世初期）", "イスラム幾何学",
+                               "ヨーロッパの織物")   # 権利の問題が少ない地域だけ
 
 
 # ---- CLI ----
