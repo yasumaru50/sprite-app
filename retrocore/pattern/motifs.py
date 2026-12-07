@@ -12,8 +12,8 @@
 **ドット絵**（`pixel(size, dot_line, density, reps)`）: size × size のタイルを、縮めるのではなくドット単位で直接描く
 （番号の配列。uint8）。`reps` は確かめ用で、同じ格子のまま size × reps の広さを描く（`reps=2` の絵は、
 `reps=1` のタイルを 2 × 2 に並べた物と同じになるはず。テストでつなぎ目を確かめるのに使う）。
-- 地と柄のどちらかで塗り分ける文様（市松・メアンダー・青海波・七宝・鱗・八芒星・ケルトの組紐）は、ドットの中心で形の内か外かを決める
-- 線の文様（麻の葉・亀甲）は、整数の格子の上に、ドット絵で崩れない傾き（1:2・2:1・縦・横）の線を引く
+- 地と柄のどちらかで塗り分ける文様（市松・メアンダー・青海波・七宝・鱗・立涌・矢絣・網代・檜垣・八芒星・ケルトの組紐）は、ドットの中心で形の内か外かを決める
+- 線の文様（麻の葉・亀甲・籠目）は、整数の格子の上に、ドット絵で崩れない傾き（1:2・2:1・縦・横）の線を引く
 
 文様を足すときは `Motif` を 1 つ作って `MOTIFS` に足し、`catalog.json` に名前・意味・元の資料を書く。
 """
@@ -474,6 +474,162 @@ def celtic_pixel(size: int, dot_line: int, density: int, reps: int = 1):
     return on.astype(np.uint8)
 
 
+# ---------------------------------------------------------------- 籠目
+# 竹の籠の目。横の線と、±60° の線の 3 つの向きの線で、六角形のまわりを三角形が囲む形（3 つの線が 1 点で交わらない）。
+# 斜めの線どうしは横の線の高さ h の倍数の所で交わり、横の線はそのちょうど間（h/2 + kh）を通る。斜めの線は横に P ずつ。
+# ベクターは正三角形（h = P√3/2。タイルは横 2P・縦 2h を密度の回数。正方形にはならない）。
+# ドット絵は 60° を 2:1 の傾きに置き換える（h = P。タイルは 2P の正方形。P = size / (2 × 密度) は偶数）。
+def kagome_vector(width: float, line: float, density: int):
+    P = width / (2 * density)
+    h = P * math.sqrt(3) / 2
+    height = 2 * h * density
+    n = 2 * density
+    prims = []
+    # 線は交わる所ごとの短い線に分けて描く（長い線だと、描く道具の丸めでタイルごとに線の位置が少しずれる）
+    for k in range(-1, n + 1):
+        y = h / 2 + k * h
+        for i in range(-1, n + 1):
+            prims.append(("line", i * P, y, (i + 1) * P, y, line, FG))
+    for k in range(-1, n + 1):
+        y = k * h
+        for i in range(-n - 2, 2 * n + 3):
+            x = i * P + k * P / 2                       # 斜めの線（右下がり・左下がり）が y = kh で交わる所
+            for sx in (1, -1):
+                prims.append(("line", x, y, x + sx * P / 2, y + h, line, FG))
+    return width, height, prims
+
+
+def kagome_pixel(size: int, dot_line: int, density: int, reps: int = 1):
+    _check_step(size, 4 * density, "籠目")
+    P = size // (2 * density)
+    N = size * reps
+    out = np.zeros((N, N), np.uint8)
+    out[P // 2::P, :] = FG
+    for i in range(N // P):
+        _draw_line(out, i * P, 0, i * P + N // 2, N)
+        _draw_line(out, i * P, 0, i * P - N // 2, N)
+    return out
+
+
+# ---------------------------------------------------------------- 立涌
+# ふくらんではすぼまる縦の帯（水蒸気が立ちのぼる様子）。帯は横に S ずつ並べ、となりの帯はふくらむ所とすぼまる所を入れ替える。
+# 帯の半分の幅は a + b cos(2π y / λ)（λ = 2S。a = 3S/10・b = S/5。すぼまった所でも 16 px で 2 ドット残り、帯が途切れない）。タイルは 2S の正方形（S = 幅 / (2 × 密度)）。
+# ドット絵はドットの中心で帯の内か外かを決める。
+TATEWAKU_A = 3 / 10
+TATEWAKU_B = 1 / 5
+
+
+def _tatewaku_half(y, S: float, k):
+    return S * (TATEWAKU_A + TATEWAKU_B * np.cos(math.pi * y / S + math.pi * k))
+
+
+def tatewaku_vector(width: float, line: float, density: int):
+    S = width / (2 * density)
+    n = 2 * density
+    ys = -S + np.arange(24 * (n + 2) + 1) * (S / 12)          # S を 12 に分けた点（くり返しても同じ所を通る）
+    prims = []
+    for k in range(-1, n + 1):
+        cx = (k + 0.5) * S
+        half = _tatewaku_half(ys, S, k)
+        pts = [(float(cx + d), float(y)) for y, d in zip(ys, half)]
+        pts += [(float(cx - d), float(y)) for y, d in zip(ys[::-1], half[::-1])]
+        prims.append(("poly", pts, FG))
+    return width, width, prims
+
+
+def tatewaku_pixel(size: int, dot_line: int, density: int, reps: int = 1):
+    _check_step(size, 4 * density, "立涌")
+    S = size / (2 * density)
+    x, y = _grid(size, reps)
+    k = np.floor(x / S)
+    return (np.abs(x - (k + 0.5) * S) < _tatewaku_half(y, S, k)).astype(np.uint8)
+
+
+# ---------------------------------------------------------------- 矢絣
+# 矢の羽根を縦に並べた文様。幅 S の列の中に、山の形（45°）の帯を S ごとに積み、帯の太さは S/2。となりの列は S/2 ずらす。
+# タイルは 2S の正方形（S = 幅 / (2 × 密度)）。ドット絵はドットの中心で決める。
+def yagasuri_vector(width: float, line: float, density: int):
+    S = width / (2 * density)
+    n = 2 * density
+    prims = []
+    for k in range(n):
+        cx = (k + 0.5) * S
+        off = S / 2 if k % 2 else 0.0
+        for j in range(-2, n + 2):
+            y = j * S + off
+            prims.append(("poly", [(cx - S / 2, y + S / 2), (cx, y), (cx + S / 2, y + S / 2), (cx + S / 2, y + S),
+                                   (cx, y + S / 2), (cx - S / 2, y + S)], FG))
+    return width, width, prims
+
+
+def yagasuri_pixel(size: int, dot_line: int, density: int, reps: int = 1):
+    _check_step(size, 4 * density, "矢絣")
+    S = size // (2 * density)
+    x, y = _grid(size, reps)
+    k = np.floor(x / S)
+    off = np.where(k % 2 == 1, S / 2, 0.0)
+    return (np.mod(y - off - np.abs(x - (k + 0.5) * S), S) < S / 2).astype(np.uint8)
+
+
+# ---------------------------------------------------------------- 網代・檜垣
+# 網代: 正方形のマスを市松に分け、マスの中に板を 2 枚ずつ、横と縦を交互に並べる（板と板のあいだに地の隙間）。
+# マスの大きさ C = 幅 / (2 × 密度)。タイルは 2C の正方形。
+# 檜垣: 網代を 45° 回した形（檜の薄い板を斜めに編んだ垣根）。u = x − y・v = x + y で、大きさ D のマスを市松に分け、
+# マスの中に、u か v に沿った板を 2 枚ずつ交互に並べる（板と隙間は同じ太さ）。D = 幅 / 密度。タイルは D の正方形。
+# ドットの中心では u・v が整数なので、マスと板の境を 0.5 ずらして、境がドットの中心を通らないようにする。
+AJIRO_GAP = 1 / 4        # 板の幅（C/2）に対する隙間の割合
+
+
+def ajiro_vector(width: float, line: float, density: int):
+    C = width / (2 * density)
+    s, g = C / 2, C / 2 * AJIRO_GAP
+    prims = []
+    for j in range(2 * density):
+        for i in range(2 * density):
+            x, y = i * C, j * C
+            for t in range(2):
+                if (i + j) % 2 == 0:           # 横の板
+                    prims.append(("rect", x, y + t * s, C, s - g, FG))
+                else:
+                    prims.append(("rect", x + t * s, y, s - g, C, FG))
+    return width, width, prims
+
+
+def ajiro_pixel(size: int, dot_line: int, density: int, reps: int = 1):
+    _check_step(size, 16 * density, "網代")
+    C = size // (2 * density)
+    s, g = C / 2, C / 2 * AJIRO_GAP
+    x, y = _grid(size, reps)
+    horiz = (np.floor(x / C) + np.floor(y / C)) % 2 == 0
+    t = np.where(horiz, y, x)
+    return (np.mod(t, s) < s - g).astype(np.uint8)
+
+
+def higaki_vector(width: float, line: float, density: int):
+    D = width / density
+    s = D / 2
+    prims = []
+    for a in range(-density - 2, density + 2):
+        for b in range(-2, 2 * density + 2):
+            u0, v0 = 0.5 + a * D, 0.5 + b * D
+            for k in range(2):
+                if (a + b) % 2 == 0:           # u の向きに板を並べる
+                    prims.append(("poly", _uv_rect(u0 + k * s, u0 + k * s + s / 2, v0, v0 + D), FG))
+                else:
+                    prims.append(("poly", _uv_rect(u0, u0 + D, v0 + k * s, v0 + k * s + s / 2), FG))
+    return width, width, prims
+
+
+def higaki_pixel(size: int, dot_line: int, density: int, reps: int = 1):
+    _check_step(size, 4 * density, "檜垣")
+    D = size // density
+    s = D / 2
+    x, y = _grid(size, reps)
+    u, v = x - y - 0.5, x + y - 0.5
+    first = (np.floor(u / D) + np.floor(v / D)) % 2 == 0
+    t = np.where(first, u, v)
+    return (np.mod(t, s) < s / 2).astype(np.uint8)
+
 def _repeatable(fn):
     """密度が「くり返す回数」の文様は、幅と密度を reps 倍にすれば同じ格子のまま reps × reps 回分になる。"""
     def vector(width: float, line: float, density: int, reps: int = 1):
@@ -493,6 +649,11 @@ MOTIFS: dict[str, Motif] = {
     "uroko": Motif("uroko", _repeatable(uroko_vector), uroko_pixel, 1, None, "1 つのタイルに横・縦に何回くり返すか", 4),
     "kikko": Motif("kikko", _repeatable(kikko_vector), kikko_pixel, 1, 1.5, "1 つのタイルに横・縦に何回くり返すか", 16,
                    min_pixel=32),
+    "kagome": Motif("kagome", _repeatable(kagome_vector), kagome_pixel, 1, 1.0, "1 つのタイルに横・縦に何回くり返すか", 4),
+    "tatewaku": Motif("tatewaku", _repeatable(tatewaku_vector), tatewaku_pixel, 1, None, "1 つのタイルに横・縦に何回くり返すか", 4),
+    "yagasuri": Motif("yagasuri", _repeatable(yagasuri_vector), yagasuri_pixel, 1, None, "1 つのタイルに横・縦に何回くり返すか", 4),
+    "ajiro": Motif("ajiro", _repeatable(ajiro_vector), ajiro_pixel, 1, None, "1 つのタイルに横・縦に何回くり返すか", 16),
+    "higaki": Motif("higaki", _repeatable(higaki_vector), higaki_pixel, 1, None, "1 つのタイルに横・縦に何回くり返すか", 4),
     "star": Motif("star", _repeatable(star_vector), star_pixel, 1, None, "1 つのタイルに横・縦に何回くり返すか", 4),
     "celtic": Motif("celtic", _repeatable(celtic_vector), celtic_pixel, 1, None, "1 つのタイルに横・縦に何回くり返すか", 16),
 }

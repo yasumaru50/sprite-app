@@ -131,5 +131,90 @@
       }
     ],
     "design_note": "帯の太さ・隙間・交わり方（上下の順）・配色はこのプログラムで決めた。結び目の閉じた形ではなく、くり返して並べられる基本の組紐にした"
+  },
+  "kagome": {
+    "name": "籠目",
+    "reading": "かごめ",
+    "name_en": "Kagome (woven basket)",
+    "region": "日本",
+    "meaning": "竹で編んだ籠の目を表した文様。3 つの向きの線が交わり、六角形のまわりを三角形が囲む。編み目がたくさんの「目」となって悪いものを見張ると考えられ、魔除けの意味があるとされる。",
+    "meaning_en": "The pattern of a woven bamboo basket: lines in three directions cross so that triangles surround each hexagon. The many openings were thought of as eyes keeping watch, so it is said to ward off evil.",
+    "sources": [
+      {
+        "title": "日本の一般的な和柄（特定の作品・作家の図案ではない）",
+        "rights": "形そのものは伝統の文様",
+        "checked": false,
+        "note": "出品の前に、参考にした古い資料を 1 つ選び、番号と出典の書き方をここに書く"
+      }
+    ],
+    "design_note": "ベクターは正三角形で作図した。ドット絵は 60° の線を 2:1 の傾きに置き換えて描き直した。線の太さ・配色はこのプログラムで決めた"
+  },
+  "tatewaku": {
+    "name": "立涌",
+    "reading": "たてわく",
+    "name_en": "Tatewaku (rising steam)",
+    "region": "日本",
+    "meaning": "ふくらんではすぼまる縦の帯を並べた文様。水蒸気がゆらゆらと立ちのぼる様子を表し、運気が上がる吉祥の文様とされる。平安時代から公家の装束に使われた有職文様の 1 つ。",
+    "meaning_en": "Vertical bands that swell and narrow in turn, like steam rising and swaying. It is a lucky pattern for rising fortune, and has been used on court robes since the Heian period.",
+    "sources": [
+      {
+        "title": "日本の一般的な和柄（特定の作品・作家の図案ではない）",
+        "rights": "形そのものは伝統の文様",
+        "checked": false,
+        "note": "出品の前に、参考にした古い資料を 1 つ選び、番号と出典の書き方をここに書く"
+      }
+    ],
+    "design_note": "帯のふくらみ（余弦の形）と幅・配色はこのプログラムで決めた"
+  },
+  "yagasuri": {
+    "name": "矢絣",
+    "reading": "やがすり",
+    "name_en": "Yagasuri (arrow feathers)",
+    "region": "日本",
+    "meaning": "矢の羽根の形を縦に並べた文様。放った矢はまっすぐ進んで戻らないことから、嫁ぐ人が戻らないようにという縁起物として、嫁入り道具や着物に使われた。袴と合わせた女学生の装いでも知られる。",
+    "meaning_en": "Arrow feathers lined up in columns. Since a shot arrow flies straight and never returns, it was a lucky pattern for brides, used on kimono and wedding goods. It is also known from the dress of schoolgirls in the early twentieth century.",
+    "sources": [
+      {
+        "title": "日本の一般的な和柄（特定の作品・作家の図案ではない）",
+        "rights": "形そのものは伝統の文様",
+        "checked": false,
+        "note": "出品の前に、参考にした古い資料を 1 つ選び、番号と出典の書き方をここに書く"
+      }
+    ],
+    "design_note": "羽根を 45° の山の形にした形・列のずらし方・配色はこのプログラムで決めた"
+  },
+  "ajiro": {
+    "name": "網代",
+    "reading": "あじろ",
+    "name_en": "Ajiro (woven wicker)",
+    "region": "日本",
+    "meaning": "竹や檜の薄い板を縦と横に互い違いに編んだ様子を表した文様。網代は天井・垣根・籠などに使われる編み方で、しっかり組まれた形から、丈夫さや堅実さの意味が込められる。",
+    "meaning_en": "Thin strips of bamboo or cypress woven alternately across and down. This weave is used for ceilings, fences and baskets, and its tight construction carries a sense of strength and steadiness.",
+    "sources": [
+      {
+        "title": "日本の一般的な和柄（特定の作品・作家の図案ではない）",
+        "rights": "形そのものは伝統の文様",
+        "checked": false,
+        "note": "出品の前に、参考にした古い資料を 1 つ選び、番号と出典の書き方をここに書く"
+      }
+    ],
+    "design_note": "1 つのマスの板の数（2 枚）・隙間の太さ・配色はこのプログラムで決めた"
+  },
+  "higaki": {
+    "name": "檜垣",
+    "reading": "ひがき",
+    "name_en": "Higaki (cypress fence)",
+    "region": "日本",
+    "meaning": "檜の薄い板を斜めに編んだ垣根を表した文様。網代を斜めにした形で、平安時代の絵巻にも描かれる。檜は神社の建物にも使われる木で、清らかさや魔除けの意味があるとされる。",
+    "meaning_en": "A fence of thin cypress strips woven on the diagonal, like ajiro turned at 45 degrees. It appears in Heian-period picture scrolls. Cypress is used for shrine buildings, so the pattern is linked with purity and protection.",
+    "sources": [
+      {
+        "title": "日本の一般的な和柄（特定の作品・作家の図案ではない）",
+        "rights": "形そのものは伝統の文様",
+        "checked": false,
+        "note": "出品の前に、参考にした古い資料を 1 つ選び、番号と出典の書き方をここに書く"
+      }
+    ],
+    "design_note": "1 つのマスの板の数（2 枚）・板と隙間の太さ・配色はこのプログラムで決めた"
   }
 }

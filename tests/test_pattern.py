@@ -191,7 +191,61 @@ def test_celtic_over_under(size):
     assert 0.4 < t.mean() < 0.8
 
 
-@pytest.mark.parametrize("key", ["ichimatsu", "meander", "shippo", "star", "celtic"])
+@pytest.mark.parametrize("size", SIZES)
+def test_kagome_lines(size):
+    """横の線は P/2 + kP の行。線は全部つながり、地は六角形 4 つと三角形 8 つ。"""
+    t = _tile("kagome", size)
+    P = size // 2
+    assert t[P // 2].all() and t[P // 2 + P].all()
+    assert _components(t == 1, eight=True) == 1
+    assert _components(t == 0) == 4 + 8
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_tatewaku_bands(size):
+    """帯が 2 本で、どの行でもつながっている（すぼまった所でも途切れない）。となりの帯とふくらむ所が逆。"""
+    t = _tile("tatewaku", size)
+    S = size // 2
+    assert _components(t == 1) == 2
+    for y in range(size):
+        assert int(np.sum((t[y] == 1) & (np.roll(t[y], 1) == 0))) == 2
+    assert t[0, :S].sum() > t[0, S:].sum() and t[S, :S].sum() < t[S, S:].sum()
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_yagasuri_columns(size):
+    """列の中は左右対称の山の形で、S ごとにくり返す。となりの列は S/2 ずれる。"""
+    t = _tile("yagasuri", size)
+    S = size // 2
+    left, right = t[:, :S], t[:, S:]
+    assert np.array_equal(left, left[:, ::-1]) and np.array_equal(left[:S], left[S:])
+    assert np.array_equal(right, np.roll(left, S // 2, axis=0))
+    assert t.mean() == 0.5
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_ajiro_weave(size):
+    """市松のマスの中で、板が横と縦に交互。板の行（列）の中は同じ色。"""
+    t = _tile("ajiro", size)
+    C = size // 2
+    a, b = t[:C, :C], t[:C, C:]
+    assert (a == a[:, :1]).all() and (b == b[:1, :]).all()
+    assert np.array_equal(a, b.T) and a.any() and not a.all()
+    assert t.mean() == 0.75
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_higaki_weave(size):
+    """網代を 45° 回した形: 板は 45° の向きに続き、板と隙間は同じ太さ。"""
+    t = _tile("higaki", size)
+    assert t.mean() == 0.5
+    # 斜めに 1 つ進んでも同じ色の所が大半（板が 45° の向き。違うのはマスの角だけ）
+    same = np.mean((t == np.roll(np.roll(t, 1, 0), 1, 1)) | (t == np.roll(np.roll(t, 1, 0), -1, 1)))
+    assert same > 0.95
+
+
+@pytest.mark.parametrize("key", ["ichimatsu", "meander", "shippo", "star", "celtic", "tatewaku", "yagasuri", "ajiro",
+                                 "higaki"])
 def test_pixel_and_vector_agree(key):
     """塗り分けの文様は、ドット絵と高解像度の絵がほぼ同じ形（同じ元から描いている）。"""
     m = MOTIFS[key]
