@@ -12,7 +12,7 @@ from int32_numpy import AVAILABLE, emulate_int32
 from retrocore.pattern import PatternError, PatternSettings, make_pattern
 from retrocore.pattern import catalog, render
 from retrocore.pattern.convert import COLOR_PRESETS, pick_from_palette, pixel_density
-from retrocore.pattern.motifs import MEANDER_CELLS, MOTIFS
+from retrocore.pattern.motifs import MEANDER_CELLS, MOTIFS, SPIRAL_CELLS, spiral_key
 from retrocore.sprite.palette import palette_from_bytes
 
 SIZES = (16, 32, 48)
@@ -134,7 +134,184 @@ def test_shippo_petals(size):
     assert _components(t == 0, eight=True) == 1      # 星の形は、先が斜めにとなりの星とつながる
 
 
-@pytest.mark.parametrize("key", ["ichimatsu", "meander", "shippo"])
+@pytest.mark.parametrize("size", SIZES)
+def test_uroko_triangles(size):
+    """1 段に三角形が 2 つ（地も 2 つ）。三角形は下へ行くほど広がり、次の段は半分ずれる。"""
+    t = _tile("uroko", size)
+    c = size // 2
+    for y in range(1, c - 1):
+        line = t[y]
+        assert int(np.sum((line == 1) & (np.roll(line, 1) == 0))) == 2
+        assert line.sum() <= t[y + 1].sum()
+    assert t[c - 1].all() and not t[0].any()            # 段の下の端で三角形の底辺がつながる
+    assert np.array_equal(t[c:], np.roll(t[:c], c // 2, axis=1))
+    assert _components(t == 1) == 2                     # 段ごとに 1 つ
+
+
+@pytest.mark.parametrize("size", [s for s in SIZES if s >= MOTIFS["kikko"].min_pixel])
+def test_kikko_hexagons(size):
+    """六角形が横 2 つ × 縦 2 段。外の線は全部つながり、内の六角形は離れている。地は六角形ごとに輪と内の 2 つ。"""
+    t = _tile("kikko", size)
+    assert _components(t == 1, eight=True) == 1 + 4
+    assert _components(t == 0) == 4 * 2
+    assert (t[:, : size // 8 * 2 + 1] == 1).any(axis=0).all()
+
+
+def test_kikko_16_is_skipped_with_warning():
+    res = make_pattern(PatternSettings("kikko", png_width=64), "k")
+    assert 16 not in res.pixel_tiles and any("16 px" in w for w in res.warnings)
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_star_and_cross(size):
+    """星が 2 つ・十字の形の地が 2 つ（上下左右のつながりで）。星は斜めのとなりと角の先で触れる。"""
+    t = _tile("star", size)
+    assert _components(t == 1) == 2 and _components(t == 0) == 2
+    assert _components(t == 1, eight=True) == 1
+    assert np.array_equal(t, t.T) and np.array_equal(t, t[::-1, ::-1])      # 星も十字も対称
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_celtic_over_under(size):
+    """帯をたどると上・下が交互になる: 右下がりの帯（対角線）は (0, 0) の交わりで上・(q, q) で下（両側に地の切れ目）。
+    右上がりの帯はその逆。"""
+    t = _tile("celtic", size)
+    q = size // 2
+    diag = t[np.arange(size), np.arange(size)]
+    anti = t[np.arange(size), size - 1 - np.arange(size)]
+
+    def gaps(line):
+        return [int(i) for i in np.nonzero((line == 0) & (np.roll(line, 1) == 1))[0]]
+
+    g = gaps(diag)
+    assert len(g) == 2 and all(abs(i - q) < q // 2 for i in g)                 # (q, q) の近く
+    assert diag[q - 1:q + 1].all() and diag[:2].all() and diag[-2:].all()       # 交わりの真ん中は帯の色
+    g = gaps(anti)
+    assert len(g) == 2 and all(min(i, size - i) < q // 2 for i in g)           # タイルの角の近く
+    assert 0.4 < t.mean() < 0.8
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_kagome_lines(size):
+    """横の線は P/2 + kP の行。線は全部つながり、地は六角形 4 つと三角形 8 つ。"""
+    t = _tile("kagome", size)
+    P = size // 2
+    assert t[P // 2].all() and t[P // 2 + P].all()
+    assert _components(t == 1, eight=True) == 1
+    assert _components(t == 0) == 4 + 8
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_tatewaku_bands(size):
+    """帯が 2 本で、どの行でもつながっている（すぼまった所でも途切れない）。となりの帯とふくらむ所が逆。"""
+    t = _tile("tatewaku", size)
+    S = size // 2
+    assert _components(t == 1) == 2
+    for y in range(size):
+        assert int(np.sum((t[y] == 1) & (np.roll(t[y], 1) == 0))) == 2
+    assert t[0, :S].sum() > t[0, S:].sum() and t[S, :S].sum() < t[S, S:].sum()
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_yagasuri_columns(size):
+    """列の中は左右対称の山の形で、S ごとにくり返す。となりの列は S/2 ずれる。"""
+    t = _tile("yagasuri", size)
+    S = size // 2
+    left, right = t[:, :S], t[:, S:]
+    assert np.array_equal(left, left[:, ::-1]) and np.array_equal(left[:S], left[S:])
+    assert np.array_equal(right, np.roll(left, S // 2, axis=0))
+    assert t.mean() == 0.5
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_ajiro_weave(size):
+    """市松のマスの中で、板が横と縦に交互。板の行（列）の中は同じ色。"""
+    t = _tile("ajiro", size)
+    C = size // 2
+    a, b = t[:C, :C], t[:C, C:]
+    assert (a == a[:, :1]).all() and (b == b[:1, :]).all()
+    assert np.array_equal(a, b.T) and a.any() and not a.all()
+    assert t.mean() == 0.75
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_higaki_weave(size):
+    """網代を 45° 回した形: 板は 45° の向きに続き、板と隙間は同じ太さ。"""
+    t = _tile("higaki", size)
+    assert t.mean() == 0.5
+    # 斜めに 1 つ進んでも同じ色の所が大半（板が 45° の向き。違うのはマスの角だけ）
+    same = np.mean((t == np.roll(np.roll(t, 1, 0), 1, 1)) | (t == np.roll(np.roll(t, 1, 0), -1, 1)))
+    assert same > 0.95
+
+
+@pytest.mark.parametrize("size", [s for s in SIZES if s >= MOTIFS["hishi"].min_pixel])
+def test_hishi_diamonds(size):
+    """ひし形の格子の線が全部つながり、中の塗ったひし形 4 つは離れている。線で区切られた地は 4 つ。"""
+    t = _tile("hishi", size)
+    assert _components(t == 1, eight=True) == 1 + 4
+    assert _components(t == 0) == 4
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_wachigai_rings(size):
+    """輪はとなりと重なって全部つながる。上下・左右・斜めに対称。"""
+    t = _tile("wachigai", size)
+    assert _components(t == 1) == 1
+    assert np.array_equal(t, t.T) and np.array_equal(t, t[::-1]) and np.array_equal(t, t[:, ::-1])
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_komochi_lines(size):
+    """太い線（2u）・隙間（u）・細い線（u）が縦と横に。"""
+    t = _tile("komochi", size)
+    u = size // 16
+    assert t[:2 * u].all() and t[3 * u:4 * u].all()
+    assert not t[2 * u:3 * u, 4 * u:].any() and not t[4 * u:, 4 * u:].any()
+    assert np.array_equal(t, t.T)
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_amime_net(size):
+    """網の線は全部つながり、目（地）は 8 つ。"""
+    t = _tile("amime", size)
+    assert _components(t == 1) == 1
+    assert _components(t == 0) == 8
+
+
+def test_spiral_meander():
+    """8 × 8 で同じ作り方をすると今のメアンダー。16 × 16 は 1 本の線で、どのマスもとなりの線と 1 マス空く。"""
+    assert np.array_equal(spiral_key(8), MEANDER_CELLS)
+    for size in SIZES:
+        t = _tile("spiral", size)
+        c = size // 16
+        assert np.array_equal(t[::c, ::c], SPIRAL_CELLS)
+        assert _components(t == 1, eight=True) == 1 and _components(t == 0) == 1
+    cells = np.tile(SPIRAL_CELLS, (3, 3))
+    # 2 × 2 のマスがすべて線になる所が無い（線どうしがくっついていない）
+    assert not (cells[:-1, :-1] & cells[1:, :-1] & cells[:-1, 1:] & cells[1:, 1:]).any()
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_hexagram_stars(size):
+    """星が 4 つ（2 段 × 2 つ）で、互いに離れている。上下・左右に対称。"""
+    t = _tile("hexagram", size)
+    assert _components(t == 1, eight=True) == 4 and _components(t == 0) == 1
+    assert np.array_equal(t, t[:, ::-1]) and np.array_equal(t, t[::-1])
+
+
+CHIDORI_KEY = ("####..##", "#####..#", "######..", "####.##.", "##......", ".##.....", "..##....", "#..#....")
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_chidori_houndstooth(size):
+    t = _tile("chidori", size)
+    c = size // 8
+    assert ["".join("#" if v else "." for v in row) for row in t[::c, ::c]] == list(CHIDORI_KEY)
+    assert t.mean() == 0.5 and _components(t == 1) == 1 and _components(t == 0) == 1
+
+
+@pytest.mark.parametrize("key", ["ichimatsu", "meander", "shippo", "star", "celtic", "tatewaku", "yagasuri", "ajiro",
+                                 "higaki", "komochi", "chidori", "amime", "wachigai", "spiral"])
 def test_pixel_and_vector_agree(key):
     """塗り分けの文様は、ドット絵と高解像度の絵がほぼ同じ形（同じ元から描いている）。"""
     m = MOTIFS[key]
@@ -227,7 +404,8 @@ def test_catalog_has_every_motif():
         for field in ("name", "reading", "name_en", "region", "meaning", "meaning_en", "sources", "design_note"):
             assert m[field], (key, field)
         assert m["sources"] and all({"title", "rights", "checked"} <= set(s) for s in m["sources"])
-        assert m["region"] in ("日本", "古代ギリシャ", "古代ケルト", "イスラム幾何学")   # 権利の問題が少ない地域だけ
+        assert m["region"] in ("日本", "古代ギリシャ", "古代ケルト", "ケルト（中世初期）", "イスラム幾何学",
+                               "ヨーロッパの織物")   # 権利の問題が少ない地域だけ
 
 
 # ---- CLI ----

@@ -37,7 +37,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--png-width", type=int, default=DEFAULT_PNG_WIDTH,
                    help=f"高解像度の PNG のタイルの幅（画素）。既定 {DEFAULT_PNG_WIDTH}")
     p.add_argument("--line", type=float, default=None,
-                   help="ベクターの線の太さ（タイルの幅に対する %%。青海波・麻の葉だけ）。既定は文様ごと")
+                   help="ベクターの線の太さ（タイルの幅に対する %%。青海波・麻の葉・亀甲・籠目・菱だけ）。既定は文様ごと")
     p.add_argument("--density", type=int, default=None,
                    help="密度（青海波は 1 つの円の輪の数、ほかは 1 つのタイルに何回くり返すか）。"
                         "書かないときはベクターは文様の既定、ドット絵は大きさごとの既定")
