@@ -299,6 +299,111 @@ def test_hexagram_stars(size):
     assert np.array_equal(t, t[:, ::-1]) and np.array_equal(t, t[::-1])
 
 
+@pytest.mark.parametrize("size", SIZES)
+def test_mimasu_nested_squares(size):
+    """マスごとに、枡の 2 つの輪と真ん中の四角（つながりは 3 つ）。地はマスのあいだの格子と、輪のあいだ 2 つ。上下・左右・斜めに対称。"""
+    t = _tile("mimasu", size)
+    assert _components(t == 1) == 3 and _components(t == 0) == 3
+    assert np.array_equal(t, t.T) and np.array_equal(t, t[::-1]) and np.array_equal(t, t[:, ::-1])
+    u = size // 16
+    assert not t[:u].any() and t[u:3 * u, u:-u].all()                 # となりのマスとのあいだ・外の枡の上の辺
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_sankuzushi_rods(size):
+    """1 つのタイルに 4 つのマス × 棒 3 本。棒は離れていて、横の棒のマスと縦の棒のマスが市松に並ぶ。"""
+    t = _tile("sankuzushi", size)
+    C = size // 2
+    assert _components(t == 1) == 12 and _components(t == 0) == 1
+    a, b = t[:C, :C], t[:C, C:]
+    assert np.array_equal(a, b.T) and np.array_equal(t[C:, C:], a)
+    assert (a[:, C // 8:-C // 8] == a[:, C // 8:C // 8 + 1]).all()     # 横の棒（行の中は同じ色）
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_matsukawabishi_shapes(size):
+    """形は 2 つ（格子の所と真ん中）で離れている。左右・上下に対称で、真ん中の形はずらした同じ形。"""
+    t = _tile("matsukawabishi", size)
+    assert _components(t == 1, eight=True) == 2 and _components(t == 0) == 1
+    assert np.array_equal(t, t[:, ::-1]) and np.array_equal(t, t[::-1])
+    assert np.array_equal(t, np.roll(np.roll(t, size // 2, 0), size // 2, 1))
+    # 段の付いた形: 真ん中の行がいちばん広く、小さなひし形の所で幅が一度狭くなってから、また広がる
+    h = size // 2
+    widths = t[h - h // 2 - 1:h + 1, h - h // 2:h + h // 2].sum(axis=1)[::-1]
+    assert widths[0] == widths.max() and any(widths[i] < widths[i + 1] for i in range(len(widths) - 1))
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_fundo_weights(size):
+    """横向きの分銅（柄）と縦向きの分銅（地）が 2 つずつ、互い違い。柄と地は 90° 回すと入れ替わる。"""
+    t = _tile("fundo", size)
+    assert _components(t == 1) == 2 and _components(t == 0) == 2
+    assert t.mean() == 0.5
+    assert np.array_equal(np.rot90(t), 1 - t)
+    d = size // 2
+    row, col = t[d // 2], t[:, d // 2]                          # 柄の分銅の真ん中を通る横と縦
+    assert row[:d].sum() < col[:d].sum()                         # 左右がへこみ、上下はふくらむ
+
+
+@pytest.mark.parametrize("key,count", [("gyogi", 8), ("kanoko", 8), ("kakudoshi", 16)])
+@pytest.mark.parametrize("size", SIZES)
+def test_komon_dots(key, size, count):
+    """江戸小紋の点（既定の密度 2）: 1 つのタイルに決まった数の点が離れて並ぶ（斜めにもくっつかない）。点は対称。"""
+    t = _tile(key, size)
+    assert _components(t == 1, eight=True) == count
+    assert np.array_equal(t, t.T)
+    if key != "kanoko":                     # 鹿の子は粒を半ドットずらすので、上下の反転は 1 ドットずれる
+        assert np.array_equal(t, t[::-1])
+    else:
+        assert np.array_equal(np.roll(t[::-1], 1, axis=0), t)
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_kanoko_holes(size):
+    """鹿の子の粒は、真ん中に地の穴が空いている（地のつながりは、外の地 1 つと穴 8 つ）。"""
+    t = _tile("kanoko", size)
+    assert _components(t == 0) == 1 + 8
+    assert t[0, 0] == 0 and t[0, :size // 8 + 1].any()                # 粒の真ん中（(0, 0) のドット）が穴で、そのまわりが粒
+
+
+@pytest.mark.parametrize("size", [s for s in SIZES if s >= MOTIFS["octagon"].min_pixel])
+def test_octagon_tiles(size):
+    """八角形 4 つと小さな正方形 4 つが離れて並び、あいだの地は全部つながる。"""
+    t = _tile("octagon", size)
+    assert _components(t == 1, eight=True) == 8 and _components(t == 0) == 1
+    assert np.array_equal(t, t.T) and np.array_equal(t, t[::-1]) and np.array_equal(t, t[:, ::-1])
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_herringbone_twill(size):
+    """4 本ごとに斜めの筋の向きが逆になり、折り返す所で筋がずれる（同じ並びの列がとなり合わない）。"""
+    t = _tile("herringbone", size)
+    c = size // 8
+    cells = t[::c, ::c]
+    assert cells.mean() == 0.5
+    assert np.array_equal(cells[:, 1], np.roll(cells[:, 0], -1)) and np.array_equal(cells[:, 5], np.roll(cells[:, 4], 1))
+    assert not np.array_equal(cells[:, 3], cells[:, 4]) and not np.array_equal(cells[:, 7], cells[:, 0])
+
+
+@pytest.mark.parametrize("size", [s for s in SIZES if s >= MOTIFS["argyle"].min_pixel])
+def test_argyle_lines(size):
+    """ひし形の市松に、色を入れ替えた細い線。線を除くと、ひし形の境が 2:1 の傾きで並ぶ市松になる。"""
+    t = _tile("argyle", size)
+    P = size // 2
+    x, y = np.meshgrid(np.arange(size) + 0.5, np.arange(size) + 0.5)
+    fill = ((np.floor((x - y / 2) / P) + np.floor((x + y / 2) / P)) % 2 == 0)
+    lines = t != fill
+    assert 0.05 < lines.mean() < 0.2                             # 線は細い
+    assert lines.sum(axis=1).min() >= 2                          # どの行にも 2 本の線が通る
+    assert t.mean() == 0.5
+
+
+@pytest.mark.parametrize("key", ["argyle", "octagon"])
+def test_new_16_is_skipped_with_warning(key):
+    res = make_pattern(PatternSettings(key, png_width=64), "a")
+    assert 16 not in res.pixel_tiles and any("16 px" in w for w in res.warnings)
+
+
 CHIDORI_KEY = ("####..##", "#####..#", "######..", "####.##.", "##......", ".##.....", "..##....", "#..#....")
 
 
@@ -311,7 +416,8 @@ def test_chidori_houndstooth(size):
 
 
 @pytest.mark.parametrize("key", ["ichimatsu", "meander", "shippo", "star", "celtic", "tatewaku", "yagasuri", "ajiro",
-                                 "higaki", "komochi", "chidori", "amime", "wachigai", "spiral"])
+                                 "higaki", "komochi", "chidori", "amime", "wachigai", "spiral", "mimasu", "sankuzushi",
+                                 "matsukawabishi", "fundo", "gyogi", "kakudoshi", "octagon", "herringbone"])
 def test_pixel_and_vector_agree(key):
     """塗り分けの文様は、ドット絵と高解像度の絵がほぼ同じ形（同じ元から描いている）。"""
     m = MOTIFS[key]
@@ -405,7 +511,7 @@ def test_catalog_has_every_motif():
             assert m[field], (key, field)
         assert m["sources"] and all({"title", "rights", "checked"} <= set(s) for s in m["sources"])
         assert m["region"] in ("日本", "古代ギリシャ", "古代ケルト", "ケルト（中世初期）", "イスラム幾何学",
-                               "ヨーロッパの織物")   # 権利の問題が少ない地域だけ
+                               "ヨーロッパの織物", "ヨーロッパの編み物（スコットランド）")   # 権利の問題が少ない地域だけ
 
 
 # ---- CLI ----

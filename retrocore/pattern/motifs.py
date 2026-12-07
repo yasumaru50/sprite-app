@@ -12,8 +12,10 @@
 **ドット絵**（`pixel(size, dot_line, density, reps)`）: size × size のタイルを、縮めるのではなくドット単位で直接描く
 （番号の配列。uint8）。`reps` は確かめ用で、同じ格子のまま size × reps の広さを描く（`reps=2` の絵は、
 `reps=1` のタイルを 2 × 2 に並べた物と同じになるはず。テストでつなぎ目を確かめるのに使う）。
-- 地と柄のどちらかで塗り分ける文様（市松・メアンダー・青海波・七宝・鱗・立涌・矢絣・網代・檜垣・輪違い・子持ち格子・網目・千鳥格子・六芒星・八芒星・ケルトの組紐）は、ドットの中心で形の内か外かを決める
+- 地と柄のどちらかで塗り分ける文様（市松・メアンダー・青海波・七宝・鱗・立涌・矢絣・網代・檜垣・輪違い・子持ち格子・網目・千鳥格子・六芒星・八芒星・ケルトの組紐・三枡・算崩し・松皮菱・分銅つなぎ・行儀・鹿の子・角通し・八角形と四角形・ヘリンボーン）は、
+  ドットの中心で形の内か外かを決める
 - 線の文様（麻の葉・亀甲・籠目・菱）は、整数の格子の上に、ドット絵で崩れない傾き（1:2・2:1・縦・横）の線を引く
+- アーガイルは、塗り分けたひし形の上に、2:1 の傾きの線を色を入れ替えて引く
 
 文様を足すときは `Motif` を 1 つ作って `MOTIFS` に足し、`catalog.json` に名前・意味・元の資料を書く。
 """
@@ -909,6 +911,342 @@ def hexagram_pixel(size: int, dot_line: int, density: int, reps: int = 1):
     return out.astype(np.uint8)
 
 
+# ---------------------------------------------------------------- 三枡
+# 大きさの違う正方形を 3 つ入れ子にした形（枡を 3 つ重ねて上から見た形）を、正方形のマスに 1 つずつ並べる。
+# マスの大きさ C = 幅 / 密度・u = C/16。マスの縁からの距離（u で測る）が 1〜3・4〜6 の所が線（太さ 2u・あいだ u）で、
+# いちばん内（7 から内）は塗った 2u の四角。となりのマスとは 2u 空く。
+MIMASU_BANDS = ((1, 3), (4, 6), (7, 9))       # 縁からの距離（u を単位にした (始め, 終わり)）。真ん中は 8u なので、いちばん内は塗った 2u の四角
+
+
+def mimasu_vector(width: float, line: float, density: int):
+    C = width / density
+    u = C / 16
+    prims = []
+    for j in range(density):
+        for i in range(density):
+            x, y = i * C, j * C
+            for a, b in MIMASU_BANDS:
+                prims.append(("rect", x + a * u, y + a * u, C - 2 * a * u, C - 2 * a * u, FG))
+                if b < 8:
+                    prims.append(("rect", x + b * u, y + b * u, C - 2 * b * u, C - 2 * b * u, BG))
+    return width, width, prims
+
+
+def mimasu_pixel(size: int, dot_line: int, density: int, reps: int = 1):
+    _check_step(size, 16 * density, "三枡")
+    C = size // density
+    u = C / 16
+    x, y = _grid(size, reps)
+    lx, ly = np.mod(x, C), np.mod(y, C)
+    edge = np.minimum(np.minimum(lx, C - lx), np.minimum(ly, C - ly)) / u      # 縁からの距離（ドットの中心）
+    out = np.zeros(x.shape, bool)
+    for a, b in MIMASU_BANDS:
+        out |= (edge > a) & (edge < b)
+    return out.astype(np.uint8)
+
+
+# ---------------------------------------------------------------- 算崩し
+# 占いに使う算木（細い棒）を 3 本ずつ組にして、正方形のマスに横と縦を互い違いに並べた形（市松に置く）。
+# マスの大きさ C = 幅 / (2 × 密度)・u = C/8。棒は太さ 2u・あいだ u（横に置くマスでは縦の 0〜2u・3u〜5u・6u〜8u）。
+# 棒の長さはマスの両端を u ずつ空ける（となりの、向きの違うマスの棒とくっつかないように）。
+SANKUZUSHI_BARS = ((0, 2), (3, 5), (6, 8))
+
+
+def sankuzushi_vector(width: float, line: float, density: int):
+    C = width / (2 * density)
+    u = C / 8
+    prims = []
+    for j in range(2 * density):
+        for i in range(2 * density):
+            x, y = i * C, j * C
+            for a, b in SANKUZUSHI_BARS:
+                if (i + j) % 2 == 0:        # 横の棒
+                    prims.append(("rect", x + u, y + a * u, C - 2 * u, (b - a) * u, FG))
+                else:
+                    prims.append(("rect", x + a * u, y + u, (b - a) * u, C - 2 * u, FG))
+    return width, width, prims
+
+
+def sankuzushi_pixel(size: int, dot_line: int, density: int, reps: int = 1):
+    _check_step(size, 16 * density, "算崩し")
+    C = size // (2 * density)
+    u = C / 8
+    x, y = _grid(size, reps)
+    horiz = (np.floor(x / C) + np.floor(y / C)) % 2 == 0
+    along = np.where(horiz, np.mod(x, C), np.mod(y, C)) / u        # 棒の向きの位置
+    across = np.where(horiz, np.mod(y, C), np.mod(x, C)) / u       # 棒に直角な向きの位置
+    out = (along > 1) & (along < 7)
+    bar = np.zeros(x.shape, bool)
+    for a, b in SANKUZUSHI_BARS:
+        bar |= (across > a) & (across < b)
+    return (out & bar).astype(np.uint8)
+
+
+# ---------------------------------------------------------------- 松皮菱
+# 横に長いひし形の上と下に、半分の大きさのひし形を重ねた形（松の木の皮がはがれた形に見立てる）。
+# 間隔 S の正方形の格子と、その真ん中（S/2, S/2 ずらした所）に置く。大きなひし形は半分の幅 a = 7S/16・半分の高さ b = S/5、
+# 小さなひし形は (a/2, b/2) で、大きなひし形の上と下の角に中心を置く（全体の高さは 3b = 3S/5。となりの形とは離れる）。S = 幅 / 密度。
+# ドット絵はドットの中心で内か外かを決める（S は 16 の倍数）。
+MATSUKAWA_A = 7 / 16
+MATSUKAWA_B = 1 / 5
+
+
+def _matsukawa_parts(cx: float, cy: float, S: float):
+    a, b = MATSUKAWA_A * S, MATSUKAWA_B * S
+    return [(cx, cy, a, b), (cx, cy - b, a / 2, b / 2), (cx, cy + b, a / 2, b / 2)]
+
+
+def matsukawabishi_vector(width: float, line: float, density: int):
+    S = width / density
+    prims = []
+    for j in range(-1, density + 1):
+        for i in range(-1, density + 1):
+            for cx, cy in ((i * S, j * S), ((i + 0.5) * S, (j + 0.5) * S)):
+                for px, py, a, b in _matsukawa_parts(cx, cy, S):
+                    prims.append(("poly", [(px, py - b), (px + a, py), (px, py + b), (px - a, py)], FG))
+    return width, width, prims
+
+
+def matsukawabishi_pixel(size: int, dot_line: int, density: int, reps: int = 1):
+    _check_step(size, 16 * density, "松皮菱")
+    S = size / density
+    x, y = _grid(size, reps)
+    out = np.zeros(x.shape, bool)
+    for ox in (0.0, 0.5):
+        lx = np.mod(x - ox * S + S / 2, S) - S / 2          # いちばん近い中心からの位置
+        ly = np.mod(y - ox * S + S / 2, S) - S / 2
+        for px, py, a, b in _matsukawa_parts(0.0, 0.0, S):
+            out |= np.abs(lx - px) / a + np.abs(ly - py) / b < 1
+    return out.astype(np.uint8)
+
+
+# ---------------------------------------------------------------- 分銅つなぎ
+# 七宝と同じ並びの円（半径 R = d/√2・間隔 d）の弧のうち、市松の片方の円は上と下の弧、もう片方は左と右の弧だけを使ってつなぐ。
+# 弧で囲まれた所が、円の左右（または上下）を弧で削った分銅（天秤のおもり）の形になる。横向きの分銅を柄、縦向きを地で塗り分ける。
+# 柄の円の中で、左右のとなりの円（地の円）と重なる所だけが地になる。マスの大きさ d = 幅 / (2 × 密度)。タイルは 2d の正方形。
+def _arc(cx: float, cy: float, R: float, t0: float, t1: float, steps: int = 24):
+    return [(cx + R * math.cos(t0 + (t1 - t0) * k / steps), cy + R * math.sin(t0 + (t1 - t0) * k / steps))
+            for k in range(steps + 1)]
+
+
+def fundo_vector(width: float, line: float, density: int):
+    d = width / (2 * density)
+    R = d / math.sqrt(2)
+    q = math.pi / 4
+    prims = []
+    for j in range(-1, 2 * density + 1):
+        for i in range(-1, 2 * density + 1):
+            if (i + j) % 2:
+                continue
+            cx, cy = (i + 0.5) * d, (j + 0.5) * d
+            pts = _arc(cx, cy, R, q, 3 * q)                          # 下の弧（y は下向き）
+            pts += _arc(cx - d, cy, R, q, -q)[1:]                     # 左のとなりの円の右の弧（へこんだ辺）
+            pts += _arc(cx, cy, R, 5 * q, 7 * q)[1:]                  # 上の弧
+            pts += _arc(cx + d, cy, R, 5 * q, 3 * q)[1:-1]            # 右のとなりの円の左の弧
+            prims.append(("poly", pts, FG))
+    return width, width, prims
+
+
+def fundo_pixel(size: int, dot_line: int, density: int, reps: int = 1):
+    _check_step(size, 4 * density, "分銅つなぎ")
+    d = size / (2 * density)
+    R = d / math.sqrt(2)
+    x, y = _grid(size, reps)
+    bi, bj = np.floor(x / d), np.floor(y / d)
+    out = np.zeros(x.shape, bool)
+    for dj in (-1, 0, 1):
+        for di in (-1, 0, 1):
+            i, j = bi + di, bj + dj
+            cx, cy = (i + 0.5) * d, (j + 0.5) * d
+            inside = ((i + j) % 2 == 0) & (np.hypot(x - cx, y - cy) < R)
+            side = (np.hypot(x - cx + d, y - cy) < R) | (np.hypot(x - cx - d, y - cy) < R)
+            out |= inside & ~side
+    return out.astype(np.uint8)
+
+
+# ---------------------------------------------------------------- 行儀・鹿の子・角通し（江戸小紋）
+# 行儀: 小さな点を斜め 45° の格子（間隔 p の格子の、i + j が偶数の所）に並べる。点の半径 0.4p。
+# 鹿の子: 絞り染めの粒。行儀と同じ並びに、真ん中に地の穴が空いた小さな四角（半分の辺 0.4p・穴 0.15p）を置く。
+# 角通し: 小さな正方形（辺 c/2）を縦横にまっすぐ並べる。マスの大きさ c。
+# p・c = 幅 / (2 × 密度)。既定の密度は 2（1 つのタイルに横 4 つ）。ドット絵はドットの中心で決める。
+# 鹿の子のドット絵は粒を半ドットずらして、粒の真ん中をドットの中心に置く（16 px でも 3 × 3 の粒に 1 ドットの穴が残り、
+# 斜めのとなりの粒とくっつかない）。
+GYOGI_R = 0.4
+KANOKO_HALF = 0.4
+KANOKO_HOLE = 0.15
+
+
+def _diag_lattice(width: float, density: int):
+    p = width / (2 * density)
+    return p, [(i * p, j * p) for j in range(-1, 2 * density + 2) for i in range(-1, 2 * density + 2) if (i + j) % 2 == 0]
+
+
+def gyogi_vector(width: float, line: float, density: int):
+    p, centers = _diag_lattice(width, density)
+    return width, width, [("circle", cx, cy, GYOGI_R * p, FG) for cx, cy in centers]
+
+
+def _diag_offset(size: int, density: int, reps: int, shift: float = 0.0):
+    """いちばん近い点（斜めの格子）からの位置 (dx, dy) と間隔 p。shift は点の位置を右下へずらす量（ドット）。"""
+    p = size / (2 * density)
+    x, y = _grid(size, reps)
+    x, y = x - shift, y - shift
+    u, v = (x - y) / (2 * p), (x + y) / (2 * p)           # 斜めの格子の番号（整数の所に点）
+    cu, cv = np.floor(u + 0.5), np.floor(v + 0.5)
+    cx, cy = (cu + cv) * p, (cv - cu) * p
+    return x - cx, y - cy, p
+
+
+def gyogi_pixel(size: int, dot_line: int, density: int, reps: int = 1):
+    _check_step(size, 4 * density, "行儀")
+    dx, dy, p = _diag_offset(size, density, reps)
+    return (np.hypot(dx, dy) < GYOGI_R * p).astype(np.uint8)
+
+
+def kanoko_vector(width: float, line: float, density: int):
+    p, centers = _diag_lattice(width, density)
+    h, k = KANOKO_HALF * p, KANOKO_HOLE * p
+    prims = []
+    for cx, cy in centers:
+        prims += [("rect", cx - h, cy - h, 2 * h, 2 * h, FG), ("rect", cx - k, cy - k, 2 * k, 2 * k, BG)]
+    return width, width, prims
+
+
+def kanoko_pixel(size: int, dot_line: int, density: int, reps: int = 1):
+    _check_step(size, 4 * density, "鹿の子")
+    dx, dy, p = _diag_offset(size, density, reps, shift=0.5)       # 粒の真ん中をドットの中心にする（穴が 1 ドットで描ける）
+    cheb = np.maximum(np.abs(dx), np.abs(dy))
+    return ((cheb < KANOKO_HALF * p) & (cheb > KANOKO_HOLE * p)).astype(np.uint8)
+
+
+def kakudoshi_vector(width: float, line: float, density: int):
+    c = width / (2 * density)
+    return width, width, [("rect", (i + 0.25) * c, (j + 0.25) * c, c / 2, c / 2, FG)
+                          for j in range(2 * density) for i in range(2 * density)]
+
+
+def kakudoshi_pixel(size: int, dot_line: int, density: int, reps: int = 1):
+    _check_step(size, 8 * density, "角通し")
+    c = size / (2 * density)
+    x, y = _grid(size, reps)
+    lx, ly = np.mod(x, c) / c, np.mod(y, c) / c
+    return ((lx > 0.25) & (lx < 0.75) & (ly > 0.25) & (ly < 0.75)).astype(np.uint8)
+
+
+# ---------------------------------------------------------------- 八角形と四角形（イスラム幾何学）
+# 正八角形を正方形の格子（間隔 p）に並べ、八角形のあいだの、45° 回した小さな正方形（菱形）を置く。
+# 八角形は中心から辺まで h = p/2 − g/2（g = p/8 は八角形どうしの隙間）。斜めの辺も中心から h（|dx| + |dy| < h√2）。
+# 格子の角に置く小さな正方形は、八角形の斜めの辺から g 離す（|dx| + |dy| < p − h√2 − g）。
+# タイルは 2p の正方形（p = 幅 / (2 × 密度)）。ドット絵はドットの中心で決める。
+# 16 px（p = 8）では八角形と正方形の角が斜めに触れて隙間が切れるので、ドット絵は 32 px から（`min_pixel`）。
+OCTAGON_GAP = 1 / 8
+
+
+def _octagon_sizes(p: float):
+    g = OCTAGON_GAP * p
+    h = p / 2 - g / 2
+    return h, h * math.sqrt(2), p - h * math.sqrt(2) - g
+
+
+def octagon_vector(width: float, line: float, density: int):
+    p = width / (2 * density)
+    h, k, r = _octagon_sizes(p)
+    e = k - h                                     # 八角形の角の位置（中心から、縦・横の辺の端まで）
+    prims = []
+    for j in range(-1, 2 * density + 2):
+        for i in range(-1, 2 * density + 2):
+            cx, cy = i * p, j * p
+            prims.append(("poly", [(cx + e, cy - h), (cx + h, cy - e), (cx + h, cy + e), (cx + e, cy + h),
+                                   (cx - e, cy + h), (cx - h, cy + e), (cx - h, cy - e), (cx - e, cy - h)], FG))
+            qx, qy = cx + p / 2, cy + p / 2
+            prims.append(("poly", [(qx, qy - r), (qx + r, qy), (qx, qy + r), (qx - r, qy)], FG))
+    return width, width, prims
+
+
+def octagon_pixel(size: int, dot_line: int, density: int, reps: int = 1):
+    _check_step(size, 16 * density, "八角形と四角形")
+    p = size / (2 * density)
+    h, k, r = _octagon_sizes(p)
+    x, y = _grid(size, reps)
+    dx = np.mod(x + p / 2, p) - p / 2
+    dy = np.mod(y + p / 2, p) - p / 2
+    octa = (np.abs(dx) < h) & (np.abs(dy) < h) & (np.abs(dx) + np.abs(dy) < k)
+    qx = np.mod(x, p) - p / 2
+    qy = np.mod(y, p) - p / 2
+    square = np.abs(qx) + np.abs(qy) < r
+    return (octa | square).astype(np.uint8)
+
+
+# ---------------------------------------------------------------- ヘリンボーン（杉綾）
+# 2 本ずつずらす綾織り（2/2 の綾）の斜めの筋を、4 本ごとに向きを逆にした織り方（魚の骨・杉の葉の形）。
+# 向きを変える所では筋を 2 本分ずらして、山形（ジグザグ）ではなく切れ目のある杉綾にする。
+# 経糸は柄の色・緯糸は地の色。8 × 4 本で 1 回分（タイルは 8 × 8 本）。糸の太さ c = 幅 / (8 × 密度)。
+def _herringbone_cells(n: int) -> np.ndarray:
+    i = np.arange(n)
+    x, y = i[None, :], i[:, None]
+    first = (x % 8) < 4
+    mx = np.where(first, x % 8, 7 - x % 8 + 2)              # 4 本ごとに折り返し、折り返す所で筋を半分ずらす（杉綾の切れ目）
+    return (np.mod(mx + y, 4) < 2).astype(np.uint8)
+
+
+def herringbone_vector(width: float, line: float, density: int):
+    n = 8 * density
+    c = width / n
+    cells = _herringbone_cells(n)
+    prims = []
+    for yy in range(n):
+        for xx in range(n):
+            if cells[yy, xx]:
+                prims.append(("rect", xx * c, yy * c, c, c, FG))
+    return width, width, prims
+
+
+def herringbone_pixel(size: int, dot_line: int, density: int, reps: int = 1):
+    _check_step(size, 8 * density, "ヘリンボーン")
+    c = size // (8 * density)
+    cells = _herringbone_cells(8 * density * reps)
+    return np.repeat(np.repeat(cells, c, axis=0), c, axis=1).astype(np.uint8)
+
+
+# ---------------------------------------------------------------- アーガイル
+# 縦長のひし形（横 P・縦 2P。辺は 2:1 の傾き）を市松に塗り分け、ひし形の真ん中を通る細い斜めの線を重ねる。
+# 線は塗りの色を入れ替えて描く（柄のひし形の上では地の色・地のひし形の上では柄の色）。
+# s1 = x − y/2・s2 = x + y/2 で、ひし形の境は s1・s2 が P の倍数の所、線は P/2 + kP の所。タイルは 2P の正方形（P = 幅 / (2 × 密度)）。
+# ドット絵の線は 1 ドット（`_draw_line`）。ベクターの線の太さは `line`（既定はタイルの幅の 1%）。
+# 16 px（P = 8）では線がひし形を細かく切って形が残らないので、ドット絵は 32 px から（`min_pixel`）。
+def argyle_vector(width: float, line: float, density: int):
+    P = width / (2 * density)
+    n = 2 * density
+    prims = []
+    for a in range(-n - 2, 2 * n + 3):
+        for b in range(-2, 2 * n + 3):
+            s1, s2 = a * P, b * P
+            if (a + b) % 2 == 0:
+                pts = [(s1, s2), (s1 + P, s2), (s1 + P, s2 + P), (s1, s2 + P)]
+                prims.append(("poly", [((u + v) / 2, v - u) for u, v in pts], FG))
+    for a in range(-n - 2, 2 * n + 3):              # 線: 1 つのひし形を通る分ごとに、下の色と逆の色で
+        for b in range(-2, 2 * n + 3):
+            c = BG if (a + b) % 2 == 0 else FG
+            s1 = (a + 0.5) * P
+            for (u0, v0), (u1, v1) in (((s1, b * P), (s1, (b + 1) * P)), ((b * P, s1), ((b + 1) * P, s1))):
+                prims.append(("line", (u0 + v0) / 2, v0 - u0, (u1 + v1) / 2, v1 - u1, line, c))
+    return width, width, prims
+
+
+def argyle_pixel(size: int, dot_line: int, density: int, reps: int = 1):
+    _check_step(size, 4 * density, "アーガイル")
+    P = size // (2 * density)
+    N = size * reps
+    x, y = _grid(size, reps)
+    fill = ((np.floor((x - y / 2) / P) + np.floor((x + y / 2) / P)) % 2 == 0)
+    lines = np.zeros((N, N), np.uint8)
+    for i in range(N // P):
+        x0 = i * P + P // 2
+        _draw_line(lines, x0, 0, x0 + N // 2, N)
+        _draw_line(lines, x0, 0, x0 - N // 2, N)
+    return (fill ^ (lines == FG)).astype(np.uint8)
+
+
 def _repeatable(fn):
     """密度が「くり返す回数」の文様は、幅と密度を reps 倍にすれば同じ格子のまま reps × reps 回分になる。"""
     def vector(width: float, line: float, density: int, reps: int = 1):
@@ -943,4 +1281,16 @@ MOTIFS: dict[str, Motif] = {
     "hexagram": Motif("hexagram", _repeatable(hexagram_vector), hexagram_pixel, 1, None, "1 つのタイルに横・縦に何回くり返すか", 16),
     "star": Motif("star", _repeatable(star_vector), star_pixel, 1, None, "1 つのタイルに横・縦に何回くり返すか", 4),
     "celtic": Motif("celtic", _repeatable(celtic_vector), celtic_pixel, 1, None, "1 つのタイルに横・縦に何回くり返すか", 16),
+    "mimasu": Motif("mimasu", _repeatable(mimasu_vector), mimasu_pixel, 1, None, "1 つのタイルに横・縦に何回くり返すか", 16),
+    "sankuzushi": Motif("sankuzushi", _repeatable(sankuzushi_vector), sankuzushi_pixel, 1, None, "1 つのタイルに横・縦に何回くり返すか", 16),
+    "matsukawabishi": Motif("matsukawabishi", _repeatable(matsukawabishi_vector), matsukawabishi_pixel, 1, None, "1 つのタイルに横・縦に何回くり返すか", 16),
+    "fundo": Motif("fundo", _repeatable(fundo_vector), fundo_pixel, 1, None, "1 つのタイルに横・縦に何回くり返すか", 4),
+    "gyogi": Motif("gyogi", _repeatable(gyogi_vector), gyogi_pixel, 2, None, "1 つのタイルに横・縦に何回くり返すか", 4),
+    "kanoko": Motif("kanoko", _repeatable(kanoko_vector), kanoko_pixel, 2, None, "1 つのタイルに横・縦に何回くり返すか", 4),
+    "kakudoshi": Motif("kakudoshi", _repeatable(kakudoshi_vector), kakudoshi_pixel, 2, None, "1 つのタイルに横・縦に何回くり返すか", 8),
+    "octagon": Motif("octagon", _repeatable(octagon_vector), octagon_pixel, 1, None, "1 つのタイルに横・縦に何回くり返すか", 16,
+                     min_pixel=32),
+    "herringbone": Motif("herringbone", _repeatable(herringbone_vector), herringbone_pixel, 1, None, "1 つのタイルに横・縦に何回くり返すか", 8),
+    "argyle": Motif("argyle", _repeatable(argyle_vector), argyle_pixel, 1, 1.0, "1 つのタイルに横・縦に何回くり返すか", 4,
+                    min_pixel=32),
 }
