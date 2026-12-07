@@ -335,5 +335,481 @@
       }
     ],
     "design_note": "星の大きさと間隔・並べ方・配色はこのプログラムで決めた。ドット絵は斜めの辺を 2:1 の傾きに置き換えて描き直した"
+  },
+  "mimasu": {
+    "name": "三枡",
+    "reading": "みます",
+    "name_en": "Mimasu (three nested measures)",
+    "region": "日本",
+    "meaning": "大きさの違う正方形の枡を 3 つ入れ子に重ねた形。枡は米や酒を量る道具で、「ますます（増す増す）繁盛する」に通じる縁起の良い形とされる。歌舞伎の市川家の紋としても知られる。",
+    "meaning_en": "Three square wooden measuring boxes nested one inside another. Because masu (measure) sounds like 'to increase', the shape is a sign of growing prosperity. It is also well known as a family crest in kabuki.",
+    "sources": [
+      {
+        "title": "日本の一般的な和柄（特定の作品・作家の図案ではない）",
+        "rights": "形そのものは伝統の文様",
+        "checked": false,
+        "note": "出品の前に、参考にした古い資料を 1 つ選び、番号と出典の書き方をここに書く"
+      }
+    ],
+    "design_note": "枡の線の太さ・あいだ・並べ方・配色はこのプログラムで決めた"
+  },
+  "sankuzushi": {
+    "name": "算崩し",
+    "reading": "さんくずし",
+    "name_en": "Sankuzushi (scattered counting rods)",
+    "region": "日本",
+    "meaning": "占いや計算に使う算木（細い棒）を 3 本ずつ組にして、縦と横に互い違いに並べた文様。算木を崩して並べた形からこの名で呼ばれる。すっきりとした幾何学の形で、着物の帯や小物に使われる。",
+    "meaning_en": "Counting rods, used for divination and calculation, set in groups of three and laid alternately across and upright. The name means 'scattered rods'. A crisp geometric pattern often seen on obi sashes and small goods.",
+    "sources": [
+      {
+        "title": "日本の一般的な和柄（特定の作品・作家の図案ではない）",
+        "rights": "形そのものは伝統の文様",
+        "checked": false,
+        "note": "出品の前に、参考にした古い資料を 1 つ選び、番号と出典の書き方をここに書く"
+      }
+    ],
+    "design_note": "棒の太さ・あいだ・市松の並べ方・配色はこのプログラムで決めた"
+  },
+  "matsukawabishi": {
+    "name": "松皮菱",
+    "reading": "まつかわびし",
+    "name_en": "Matsukawabishi (pine bark diamond)",
+    "region": "日本",
+    "meaning": "大きな菱形の上と下に小さな菱形を重ねた、段の付いた菱の文様。松の木の皮がはがれた形に見立てたもので、常緑の松にちなみ、長寿や繁栄の願いが込められる。",
+    "meaning_en": "A stepped diamond: a large diamond with smaller diamonds added above and below, likened to flakes of pine bark. As the pine stays green all year, the pattern carries a wish for long life and prosperity.",
+    "sources": [
+      {
+        "title": "日本の一般的な和柄（特定の作品・作家の図案ではない）",
+        "rights": "形そのものは伝統の文様",
+        "checked": false,
+        "note": "出品の前に、参考にした古い資料を 1 つ選び、番号と出典の書き方をここに書く"
+      }
+    ],
+    "design_note": "ひし形の大きさの比・並べ方・配色はこのプログラムで決めた。ドット絵はひし形をドットの中心で塗り分けて描き直した"
+  },
+  "fundo": {
+    "name": "分銅つなぎ",
+    "reading": "ふんどうつなぎ",
+    "name_en": "Fundo tsunagi (linked scale weights)",
+    "region": "日本",
+    "meaning": "同じ大きさの円の弧を、向きを変えながらつないだ文様。弧で囲まれた形が、天秤で重さを量るときのおもり（分銅）に似ていることからこの名がある。分銅は宝尽くしの 1 つで、富の象徴とされることもある。",
+    "meaning_en": "Arcs of equal circles joined while changing direction. The shapes they enclose look like the weights of a balance scale, which gives the pattern its name. The weight is one of the traditional 'treasures' and is sometimes read as a sign of wealth.",
+    "sources": [
+      {
+        "title": "日本の一般的な和柄（特定の作品・作家の図案ではない）",
+        "rights": "形そのものは伝統の文様",
+        "checked": false,
+        "note": "出品の前に、参考にした古い資料を 1 つ選び、番号と出典の書き方をここに書く"
+      }
+    ],
+    "design_note": "円の並べ方（七宝と同じ格子）・縦と横の分銅を 2 色で塗り分ける形・配色はこのプログラムで決めた"
+  },
+  "gyogi": {
+    "name": "行儀",
+    "reading": "ぎょうぎ",
+    "name_en": "Gyogi (diagonal dots)",
+    "region": "日本",
+    "meaning": "細かい点を斜め 45° の向きにきちんと並べた、江戸小紋の代表的な柄。礼儀正しくお辞儀をする姿に見立てた名とされ、格式のある柄として扱われる。",
+    "meaning_en": "Tiny dots set in neat diagonal rows, one of the classic Edo komon patterns. The name ('good manners') is said to come from the image of people bowing politely, and it is treated as a formal pattern.",
+    "sources": [
+      {
+        "title": "日本の一般的な和柄（特定の作品・作家の図案ではない）",
+        "rights": "形そのものは伝統の文様",
+        "checked": false,
+        "note": "出品の前に、参考にした古い資料を 1 つ選び、番号と出典の書き方をここに書く"
+      }
+    ],
+    "design_note": "点の大きさ・間隔・配色はこのプログラムで決めた"
+  },
+  "kanoko": {
+    "name": "鹿の子",
+    "reading": "かのこ",
+    "name_en": "Kanoko (fawn spots)",
+    "region": "日本",
+    "meaning": "布を細かくつまんで糸でくくる絞り染めの粒を並べた文様。粒の真ん中が白く残る様子が子鹿の背の斑点に似ていることからこの名がある。手間のかかる染めで、華やかな晴れ着に使われてきた。",
+    "meaning_en": "Rows of tiny tie-dye spots, each with a small undyed centre, made by pinching and binding the cloth. The spots resemble those on a fawn's back. Because the dyeing takes great effort, it was used on festive kimono.",
+    "sources": [
+      {
+        "title": "日本の一般的な和柄（特定の作品・作家の図案ではない）",
+        "rights": "形そのものは伝統の文様",
+        "checked": false,
+        "note": "出品の前に、参考にした古い資料を 1 つ選び、番号と出典の書き方をここに書く"
+      }
+    ],
+    "design_note": "粒の形（穴の空いた四角）・大きさ・並べ方・配色はこのプログラムで決めた"
+  },
+  "kakudoshi": {
+    "name": "角通し",
+    "reading": "かくどおし",
+    "name_en": "Kakudoshi (rows of squares)",
+    "region": "日本",
+    "meaning": "小さな正方形を縦と横にまっすぐ並べた、江戸小紋の代表的な柄。縦にも横にも筋が通っていることから、筋を通す・まっすぐな生き方の意味が込められるといわれる。",
+    "meaning_en": "Small squares set in straight rows and columns, one of the classic Edo komon patterns. Because the rows run true in both directions, it is said to stand for an upright, principled way of life.",
+    "sources": [
+      {
+        "title": "日本の一般的な和柄（特定の作品・作家の図案ではない）",
+        "rights": "形そのものは伝統の文様",
+        "checked": false,
+        "note": "出品の前に、参考にした古い資料を 1 つ選び、番号と出典の書き方をここに書く"
+      }
+    ],
+    "design_note": "四角の大きさ・間隔・配色はこのプログラムで決めた"
+  },
+  "octagon": {
+    "name": "八角形と四角形（イスラム幾何学）",
+    "reading": "はっかっけいとしかっけい",
+    "name_en": "Octagons and squares",
+    "region": "イスラム幾何学",
+    "meaning": "正八角形を並べ、そのあいだに 45° 回した小さな正方形を置いた幾何学の文様。イスラム建築のタイルや床の石張り、木の格子などに広く見られる、正方形の格子から作る基本の形の 1 つ。",
+    "meaning_en": "Regular octagons set side by side with small squares turned 45° between them. A basic figure built on the square grid, found widely in tiles, stone floors and wooden screens of Islamic architecture.",
+    "sources": [
+      {
+        "title": "イスラム幾何学の一般的な形（正方形の格子から作る基本の文様。特定の建物・作家の図案ではない）",
+        "rights": "形そのものは伝統の文様",
+        "checked": false,
+        "note": "出品の前に、参考にした古い資料（Owen Jones, The Grammar of Ornament (1856) の Arabian / Moresque の章など）を 1 つ選び、図版の番号をここに書く"
+      }
+    ],
+    "design_note": "八角形のあいだの隙間・正方形の大きさ・配色はこのプログラムで決めた"
+  },
+  "herringbone": {
+    "name": "ヘリンボーン（杉綾）",
+    "reading": "へりんぼーん",
+    "name_en": "Herringbone",
+    "region": "ヨーロッパの織物",
+    "meaning": "綾織りの斜めの筋を一定の幅ごとに逆向きにした織り方の柄。ニシン（herring）の骨の形に見えることからこの名があり、日本では杉の葉に見立てて杉綾と呼ばれる。ツイードなどの毛織物の柄として知られる。",
+    "meaning_en": "A twill weave whose diagonal ribs reverse direction at regular intervals, like the bones of a herring. In Japan it is called sugi-aya, likened to cedar leaves. It is well known from tweed and other woollen cloth.",
+    "sources": [
+      {
+        "title": "一般的な織物の組織（2/2 の綾を折り返した杉綾。特定の作品・商品の柄ではない）",
+        "rights": "織物の組織そのもの",
+        "checked": false,
+        "note": "出品の前に、参考にした織物の組織の資料を 1 つ選び、出典の書き方をここに書く"
+      }
+    ],
+    "design_note": "組織（2/2 の綾を 4 本ごとに折り返し、2 本分ずらす）から計算して描いた。配色はこのプログラムで決めた"
+  },
+  "argyle": {
+    "name": "アーガイル",
+    "reading": "あーがいる",
+    "name_en": "Argyle",
+    "region": "ヨーロッパの編み物（スコットランド）",
+    "meaning": "縦長のひし形を市松に並べ、その上に細い斜めの線を重ねた柄。スコットランド西部のアーガイル地方の、タータンの柄に由来するといわれ、靴下やセーターの編み物の柄として広まった。",
+    "meaning_en": "Diamonds set in a checkerboard with thin diagonal lines laid over them. It is said to come from the tartans of Argyll in western Scotland, and became popular on knitted socks and sweaters.",
+    "sources": [
+      {
+        "title": "一般的な編み物の柄（ひし形と斜めの線。特定の商品・ブランドの柄ではない）",
+        "rights": "形そのものは伝統の柄",
+        "checked": false,
+        "note": "出品の前に、参考にした古い資料を 1 つ選び、出典の書き方をここに書く"
+      }
+    ],
+    "design_note": "ひし形の比（横 1・縦 2）・線の太さ・線の色を下の色と入れ替える描き方・配色はこのプログラムで決めた"
+  },
+  "bishamon": {
+    "name": "毘沙門亀甲",
+    "reading": "びしゃもんきっこう",
+    "name_en": "Bishamon kikko (Bishamon tortoise shell)",
+    "region": "日本",
+    "meaning": "亀甲（六角形）を 3 つ、1 つの角で触れ合うようにつなぎ、内側の線を取ったＹの字の形を並べた文様。四天王の毘沙門天の鎧にこの文様が描かれることからこの名があるとされ、亀甲と同じく長寿の吉祥の意味に、守りの意味が重なる。",
+    "meaning_en": "Three hexagons joined at one corner, with the inner lines removed, form a Y shape that repeats across the surface. The name comes from Bishamonten, one of the Four Heavenly Kings, whose armour is said to bear this pattern. Like other tortoise-shell patterns it stands for long life, with a sense of protection added.",
+    "sources": [
+      {
+        "title": "日本の一般的な和柄（特定の作品・作家の図案ではない）",
+        "rights": "形そのものは伝統の文様",
+        "checked": false,
+        "note": "出品の前に、参考にした古い資料を 1 つ選び、番号と出典の書き方をここに書く"
+      }
+    ],
+    "design_note": "六角形の組み方（どの 3 つを 1 組にするか）・線の太さ・配色はこのプログラムで決めた。ドット絵は斜めの辺を 2:1 の傾きに置き換えて描き直した"
+  },
+  "tasuki": {
+    "name": "襷（二重の菱格子）",
+    "reading": "たすき",
+    "name_en": "Tasuki (double diagonal lattice)",
+    "region": "日本",
+    "meaning": "斜めの線を交差させた格子の文様。着物の袖をたくし上げる襷を交差させた形に見立てたもので、菱格子とも呼ばれ、平安時代から公家の装束に使われた有職文様の 1 つ。",
+    "meaning_en": "A lattice of crossing diagonal lines, likened to the crossed cords (tasuki) used to tie back kimono sleeves. Also called the diamond lattice, it has been used on court costume since the Heian period.",
+    "sources": [
+      {
+        "title": "日本の一般的な和柄（特定の作品・作家の図案ではない）",
+        "rights": "形そのものは伝統の文様",
+        "checked": false,
+        "note": "出品の前に、参考にした古い資料を 1 つ選び、番号と出典の書き方をここに書く"
+      }
+    ],
+    "design_note": "線を 2 本ずつにした形・線の太さ・間隔・配色はこのプログラムで決めた"
+  },
+  "takijima": {
+    "name": "滝縞",
+    "reading": "たきじま",
+    "name_en": "Takijima (waterfall stripes)",
+    "region": "日本",
+    "meaning": "太い縞から細い縞へと、太さを少しずつ変えて並べた縞。流れ落ちる滝の水の筋に見立てたもので、勢いよく流れる様子から、物事が滞りなく進む意味が込められるといわれる。",
+    "meaning_en": "Stripes that grow gradually thinner, likened to the streams of water in a waterfall. The vigorous flow is said to stand for things going smoothly.",
+    "sources": [
+      {
+        "title": "日本の一般的な和柄（特定の作品・作家の図案ではない）",
+        "rights": "形そのものは伝統の文様",
+        "checked": false,
+        "note": "出品の前に、参考にした古い資料を 1 つ選び、番号と出典の書き方をここに書く"
+      }
+    ],
+    "design_note": "縞の太さの並び（4・3・2・1）・あいだ・配色はこのプログラムで決めた"
+  },
+  "yoroke": {
+    "name": "よろけ縞",
+    "reading": "よろけじま",
+    "name_en": "Yoroke-jima (wavering stripes)",
+    "region": "日本",
+    "meaning": "まっすぐでなく、ゆらゆらと揺れる縦の縞。よろけるように曲がる線が、流れる水やそよぐ風を思わせ、江戸時代から浴衣や手ぬぐいの柄として親しまれた。",
+    "meaning_en": "Vertical stripes that sway instead of running straight. The wavering lines suggest flowing water or a breeze, and have been popular on yukata and tenugui cloths since the Edo period.",
+    "sources": [
+      {
+        "title": "日本の一般的な和柄（特定の作品・作家の図案ではない）",
+        "rights": "形そのものは伝統の文様",
+        "checked": false,
+        "note": "出品の前に、参考にした古い資料を 1 つ選び、番号と出典の書き方をここに書く"
+      }
+    ],
+    "design_note": "揺れの大きさ・縞の太さ・配色はこのプログラムで決めた"
+  },
+  "yamamichi": {
+    "name": "山道",
+    "reading": "やまみち",
+    "name_en": "Yamamichi (mountain path)",
+    "region": "日本",
+    "meaning": "山の形に折れ曲がる線を重ねた文様。山の道や連なる山並みに見立てたもので、縞の一種として着物や帯に使われる。上り下りを繰り返して続く道に、人生の歩みを重ねて見ることもある。",
+    "meaning_en": "Lines bent into peaks and valleys, likened to a winding mountain path or a range of mountains. A kind of stripe used on kimono and obi; the path that keeps rising and falling is sometimes read as the course of life.",
+    "sources": [
+      {
+        "title": "日本の一般的な和柄（特定の作品・作家の図案ではない）",
+        "rights": "形そのものは伝統の文様",
+        "checked": false,
+        "note": "出品の前に、参考にした古い資料を 1 つ選び、番号と出典の書き方をここに書く"
+      }
+    ],
+    "design_note": "山の角度（45°）・縞の太さ・配色はこのプログラムで決めた"
+  },
+  "same": {
+    "name": "鮫",
+    "reading": "さめ",
+    "name_en": "Same (sharkskin dots)",
+    "region": "日本",
+    "meaning": "細かい点を扇の形の弧に沿って重ねるように並べた江戸小紋。鮫の皮の細かな粒に見立てたもので、鮫の皮が硬いことから、鎧のように身を守る厄除けの意味があるとされる。遠目には無地に見えるほど細かく染めるのが特徴。",
+    "meaning_en": "Tiny dots set along overlapping fan-shaped arcs, one of the classic Edo komon patterns. It is likened to the fine grain of sharkskin; as sharkskin is tough, the pattern is said to protect the wearer like armour. From a distance it looks almost like a plain colour.",
+    "sources": [
+      {
+        "title": "日本の一般的な和柄（特定の作品・作家の図案ではない）",
+        "rights": "形そのものは伝統の文様",
+        "checked": false,
+        "note": "出品の前に、参考にした古い資料を 1 つ選び、番号と出典の書き方をここに書く"
+      }
+    ],
+    "design_note": "扇の並べ方（青海波と同じ円の並び）・点の輪の数・点の大きさ・配色はこのプログラムで決めた。下の扇に隠れる点は描かない"
+  },
+  "igeta": {
+    "name": "井桁",
+    "reading": "いげた",
+    "name_en": "Igeta (well curb)",
+    "region": "日本",
+    "meaning": "井戸の口を囲む木の枠を、上から見た「井」の字の形で表した文様。絣（かすり）の柄としてよく使われ、井桁絣は木綿の着物の代表的な柄の 1 つ。水が湧き続ける井戸にちなみ、尽きない豊かさの意味もあるとされる。",
+    "meaning_en": "The wooden curb around the mouth of a well, seen from above as the character 井. A common kasuri (ikat) motif and one of the classic patterns on cotton kimono. As a well keeps giving water, it is also read as a sign of lasting plenty.",
+    "sources": [
+      {
+        "title": "日本の一般的な和柄（特定の作品・作家の図案ではない）",
+        "rights": "形そのものは伝統の文様",
+        "checked": false,
+        "note": "出品の前に、参考にした古い資料を 1 つ選び、番号と出典の書き方をここに書く"
+      }
+    ],
+    "design_note": "「井」の形の太さ・大きさ・1 段おきにずらす並べ方・配色はこのプログラムで決めた"
+  },
+  "juji": {
+    "name": "十字絣",
+    "reading": "じゅうじがすり",
+    "name_en": "Juji-gasuri (cross ikat)",
+    "region": "日本",
+    "meaning": "小さな十字を規則正しく並べた絣（かすり）の柄。糸を染め分けてから織る絣の、いちばん基本的な形の 1 つで、木綿の普段着や野良着に広く使われた。",
+    "meaning_en": "Small crosses set in regular rows, one of the most basic kasuri (ikat) designs, made by dyeing the threads before weaving. It was widely used on everyday cotton clothes and work wear.",
+    "sources": [
+      {
+        "title": "日本の一般的な和柄（特定の作品・作家の図案ではない）",
+        "rights": "形そのものは伝統の文様",
+        "checked": false,
+        "note": "出品の前に、参考にした古い資料を 1 つ選び、番号と出典の書き方をここに書く"
+      }
+    ],
+    "design_note": "十字の太さ・大きさ・1 段おきにずらす並べ方・配色はこのプログラムで決めた"
+  },
+  "gingham": {
+    "name": "ギンガムチェック",
+    "reading": "ぎんがむちぇっく",
+    "name_en": "Gingham check",
+    "region": "ヨーロッパの織物",
+    "meaning": "2 色の糸を同じ本数ずつ並べて平織りにした格子。同じ色の糸が交わる所は濃い色と白の四角に、違う色が交わる所は混ざった色の四角になる。英語の名はマレー語の言葉に由来するといわれ、18 世紀からヨーロッパの綿織物として広まった。",
+    "meaning_en": "A check woven in plain weave with two colours of thread set in equal bands. Where same-coloured threads cross you get solid squares; where they differ you get a mixed, lighter square. The name is said to come from a Malay word, and it spread in Europe as a cotton cloth from the 18th century.",
+    "sources": [
+      {
+        "title": "一般的な織物の組織（平織りのギンガム。特定の作品・商品の柄ではない）",
+        "rights": "織物の組織そのもの",
+        "checked": false,
+        "note": "出品の前に、参考にした織物の組織の資料を 1 つ選び、出典の書き方をここに書く"
+      }
+    ],
+    "design_note": "組織（平織り・8 本ずつの 2 色）から計算して描いた。配色はこのプログラムで決めた"
+  },
+  "diamond_twill": {
+    "name": "ダイヤモンド・ツイル（菱綾）",
+    "reading": "だいやもんどついる",
+    "name_en": "Diamond twill",
+    "region": "ヨーロッパの織物",
+    "meaning": "綾織りの斜めの筋を、縦と横の両方で折り返して、ひし形が並ぶようにした織り方の柄。ヨーロッパの手織りの毛織物やリネンに古くから見られ、日本では菱綾とも呼ばれる。",
+    "meaning_en": "A twill whose diagonal ribs are reversed both across and along the cloth so that diamonds appear. It has long been found in hand-woven European wool and linen.",
+    "sources": [
+      {
+        "title": "一般的な織物の組織（2/2 の綾を縦横に折り返した物。特定の作品・商品の柄ではない）",
+        "rights": "織物の組織そのもの",
+        "checked": false,
+        "note": "出品の前に、参考にした織物の組織の資料を 1 つ選び、出典の書き方をここに書く"
+      }
+    ],
+    "design_note": "組織（2/2 の綾を縦横に 4 本ごとに折り返す）から計算して描いた。配色はこのプログラムで決めた"
+  },
+  "celtic_key": {
+    "name": "ケルトのキーパターン",
+    "reading": "けるとのきーぱたーん",
+    "name_en": "Celtic key pattern",
+    "region": "ケルト（中世初期）",
+    "meaning": "直角に折れ曲がる線を斜め 45° の向きに走らせた、鍵の形の文様。中世初期のアイルランドやブリテンの写本の飾りや、石の十字架の彫刻に多く見られる。迷路のように続く線が、永遠や魂の旅を表すと説明されることが多い。",
+    "meaning_en": "Right-angled key shapes running on the diagonal, as seen in early medieval Irish and British manuscripts and on carved stone crosses. The maze-like path is often explained as a sign of eternity or of the soul's journey.",
+    "sources": [
+      {
+        "title": "J. Romilly Allen, Celtic Art in Pagan and Christian Times (1904)",
+        "rights": "パブリックドメイン",
+        "checked": false,
+        "note": "出品の前に、参考にした図版の番号をここに書く"
+      }
+    ],
+    "design_note": "鍵の形（8 × 8 マス）を 45° 回す作り方・線の太さ・配色はこのプログラムで決めた"
+  },
+  "hanabishi": {
+    "name": "花菱",
+    "reading": "はなびし",
+    "name_en": "Hanabishi (flower diamond)",
+    "region": "日本",
+    "meaning": "4 枚の花びらをひし形に並べた花の文様。平安時代から公家の装束や調度に使われた有職文様の 1 つで、家紋としても広く用いられた。華やかさと格式を表す。",
+    "meaning_en": "A flower of four petals arranged in a diamond. One of the court patterns (yusoku mon'yo) used on costume and furnishings since the Heian period, and widely used as a family crest. It conveys elegance and dignity.",
+    "sources": [
+      {
+        "title": "日本の一般的な和柄（特定の作品・作家の図案ではない）",
+        "rights": "形そのものは伝統の文様",
+        "checked": false,
+        "note": "出品の前に、参考にした古い資料を 1 つ選び、番号と出典の書き方をここに書く"
+      }
+    ],
+    "design_note": "花びらの形（だ円）・大きさ・並べ方・配色はこのプログラムで決めた"
+  },
+  "irekobishi": {
+    "name": "入子菱",
+    "reading": "いれこびし",
+    "name_en": "Irekobishi (nested diamonds)",
+    "region": "日本",
+    "meaning": "大きなひし形の中に小さなひし形を入れ子に重ねた文様。入れ子の箱のように重なる形から、物事が重なって栄える意味が込められる。帯や小物、能の装束などに使われる。",
+    "meaning_en": "Diamonds nested one inside another like a set of boxes. The repeated layers carry a wish for good things to pile up. Used on obi, small goods and Noh costume.",
+    "sources": [
+      {
+        "title": "日本の一般的な和柄（特定の作品・作家の図案ではない）",
+        "rights": "形そのものは伝統の文様",
+        "checked": false,
+        "note": "出品の前に、参考にした古い資料を 1 つ選び、番号と出典の書き方をここに書く"
+      }
+    ],
+    "design_note": "ひし形の比（45°）・入れ子の数と太さ・配色はこのプログラムで決めた"
+  },
+  "yukiwa": {
+    "name": "雪輪",
+    "reading": "ゆきわ",
+    "name_en": "Yukiwa (snow ring)",
+    "region": "日本",
+    "meaning": "雪の結晶を、縁に 6 つのくぼみのある円で表した文様。雪は豊作の兆しとされることから、五穀豊穣の願いが込められる。季節を問わず、涼しげな柄として夏の着物にも使われる。",
+    "meaning_en": "A snow crystal drawn as a circle with six notches around its edge. Snow was seen as a sign of a good harvest, so the pattern carries that wish; its cool look also makes it popular on summer kimono.",
+    "sources": [
+      {
+        "title": "日本の一般的な和柄（特定の作品・作家の図案ではない）",
+        "rights": "形そのものは伝統の文様",
+        "checked": false,
+        "note": "出品の前に、参考にした古い資料を 1 つ選び、番号と出典の書き方をここに書く"
+      }
+    ],
+    "design_note": "円の大きさ・くぼみの大きさ・並べ方・配色はこのプログラムで決めた"
+  },
+  "arare": {
+    "name": "霰",
+    "reading": "あられ",
+    "name_en": "Arare (hailstones)",
+    "region": "日本",
+    "meaning": "大小の点を散らした文様。空から降る霰の粒に見立てたもので、江戸小紋の柄としても親しまれる。規則正しく並べた行儀や鮫とちがい、点の大きさと位置にゆらぎがあるのが特徴。",
+    "meaning_en": "Dots of different sizes scattered like falling hailstones, a familiar Edo komon design. Unlike the orderly gyogi or same patterns, the dots vary in size and position.",
+    "sources": [
+      {
+        "title": "日本の一般的な和柄（特定の作品・作家の図案ではない）",
+        "rights": "形そのものは伝統の文様",
+        "checked": false,
+        "note": "出品の前に、参考にした古い資料を 1 つ選び、番号と出典の書き方をここに書く"
+      }
+    ],
+    "design_note": "点の位置と大きさ（8 個）はこのプログラムで決めた（くり返してもつながるように選んだ）"
+  },
+  "okina": {
+    "name": "翁格子",
+    "reading": "おきなごうし",
+    "name_en": "Okina goshi (grandfather lattice)",
+    "region": "日本",
+    "meaning": "太い線の格子の中に、細い線の格子を入れた文様。太い線を翁（おじいさん）、細い線を孫に見立てて、子孫が増え栄えるようにという願いが込められる。",
+    "meaning_en": "A bold lattice with finer lattice lines inside it. The bold lines are likened to a grandfather and the fine ones to his grandchildren, a wish for a growing and prosperous family.",
+    "sources": [
+      {
+        "title": "日本の一般的な和柄（特定の作品・作家の図案ではない）",
+        "rights": "形そのものは伝統の文様",
+        "checked": false,
+        "note": "出品の前に、参考にした古い資料を 1 つ選び、番号と出典の書き方をここに書く"
+      }
+    ],
+    "design_note": "太い線と細い線の太さ・間隔・配色はこのプログラムで決めた"
+  },
+  "windowpane": {
+    "name": "ウィンドウペン",
+    "reading": "うぃんどうぺん",
+    "name_en": "Windowpane check",
+    "region": "ヨーロッパの織物",
+    "meaning": "窓ガラスの桟のように、細い線で大きな四角を区切った格子。19 世紀ごろからイギリスの紳士服の生地の柄として広まった。",
+    "meaning_en": "Thin lines dividing the cloth into large squares, like the frames of a window. It became popular on British menswear cloth from around the 19th century.",
+    "sources": [
+      {
+        "title": "一般的な織物の柄（細い線の格子。特定の作品・商品の柄ではない）",
+        "rights": "織物の組織そのもの",
+        "checked": false,
+        "note": "出品の前に、参考にした織物の組織の資料を 1 つ選び、出典の書き方をここに書く"
+      }
+    ],
+    "design_note": "線の太さ・間隔・配色はこのプログラムで決めた"
+  },
+  "glen": {
+    "name": "グレンチェック",
+    "reading": "ぐれんちぇっく",
+    "name_en": "Glen check (Glen plaid)",
+    "region": "ヨーロッパの織物",
+    "meaning": "千鳥格子の部分と細い縞の部分を組み合わせた、綾織りの大きな格子。スコットランドの谷（グレン）の名にちなむ毛織物の柄で、紳士服の生地として広く知られる。",
+    "meaning_en": "A large twill check that combines houndstooth blocks with blocks of fine lines. A Scottish woollen pattern named after a glen (valley), well known as a menswear cloth.",
+    "sources": [
+      {
+        "title": "一般的な織物の組織（2/2 の綾で、4 本ずつと 2 本ずつの 2 色の糸を組み合わせた物。特定の作品・商品の柄ではない）",
+        "rights": "織物の組織そのもの",
+        "checked": false,
+        "note": "出品の前に、参考にした織物の組織の資料を 1 つ選び、出典の書き方をここに書く"
+      }
+    ],
+    "design_note": "組織（2/2 の綾・4 本ずつ 2 色 × 3 回と 2 本ずつ 2 色 × 6 回）から計算して描いた。配色はこのプログラムで決めた"
   }
 }
