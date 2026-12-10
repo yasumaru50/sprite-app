@@ -124,6 +124,7 @@
         <button type="button" class="tool" data-tool="fill" aria-pressed="false" title="塗りつぶし（G）">塗りつぶし <kbd>G</kbd></button>
         <button type="button" class="tool" data-tool="rect" aria-pressed="false" title="四角で塗る（R）。ドラッグした四角の中を 1 色で塗る">四角で塗る <kbd>R</kbd></button>
         <button type="button" class="tool" data-tool="picker" aria-pressed="false" title="スポイト（I）。右クリックでもスポイト">スポイト <kbd>I</kbd></button>
+        <button type="button" class="tool" data-tool="select" aria-pressed="false" title="範囲を選ぶ（S）。きらめきを付ける範囲。Esc で選ぶのをやめる">範囲を選ぶ <kbd>S</kbd></button>
         <button type="button" class="tool" data-tool="hand" aria-pressed="false" title="手のひら（H）。スペースを押しながらドラッグでも動かせる">手のひら <kbd>H</kbd></button>
         <select id="fill-mode" title="塗りつぶしのしかた" aria-label="塗りつぶしのしかた">
           <option value="connected">つながった同じ色を塗る</option>
@@ -164,6 +165,21 @@
         <button type="button" class="small secondary" id="save-gif" disabled>GIF で保存</button>
         <span class="note">「,」「.」で前・次のコマ。光のちらつきは、コマを複製して光の周りを 1 段暗い色で塗ると作れます。</span>
       </div>
+      <h3>きらめき（水面のきらきら）</h3>
+      <p class="note" style="margin:0 0 6px">「範囲を選ぶ」で光らせたい所（水面など）を囲み、「きらめきのコマを作る」。範囲の中の明るいドットを、コマごとに別の所を選んで光の色に塗ります。
+        範囲を選ばなければ絵の全部。コマが 2 つ以上あれば、そのコマの動きの上に重ねます。</p>
+      <div class="toolbar">
+        <label class="check">明るいほうから <select id="sp-k"><option>1</option><option selected>2</option><option>3</option><option>4</option></select> 色を光らせる</label>
+        <label class="check">光の色 <span class="chip" id="sp-light-chip"></span> <b id="sp-light-label">—</b></label>
+        <button type="button" class="small secondary" id="sp-light-cur" disabled title="パレットで選んでいる色を光の色にする">今の色を光の色に</button>
+      </div>
+      <div class="toolbar">
+        <label class="check">光る割合 <input type="number" id="sp-rate" min="1" max="100" step="1" value="12"> %</label>
+        <label class="check">コマの数 <input type="number" id="sp-frames" min="2" max="32" step="1" value="4"></label>
+        <label class="check">1 コマ <input type="number" id="sp-ms" min="20" max="10000" step="10" value="150"> ミリ秒</label>
+        <button type="button" class="small" id="sp-make" disabled>きらめきのコマを作る</button>
+      </div>
+      <div class="note" id="sp-info"></div>
     </section>
 
     <aside>
@@ -246,7 +262,7 @@
           <ul class="note" style="padding-left:1.2em;margin:6px 0 0">
             <li>マウスのホイールで拡大・縮小、スペースを押しながらドラッグ（またはホイールのボタンでドラッグ）で動かす</li>
             <li>右クリック・Alt を押しながらクリックで、その場所の色を選ぶ（スポイト）</li>
-            <li><kbd>B</kbd> 鉛筆　<kbd>G</kbd> 塗りつぶし　<kbd>R</kbd> 四角で塗る　<kbd>I</kbd> スポイト　<kbd>H</kbd> 手のひら</li>
+            <li><kbd>B</kbd> 鉛筆　<kbd>G</kbd> 塗りつぶし　<kbd>R</kbd> 四角で塗る　<kbd>I</kbd> スポイト　<kbd>S</kbd> 範囲を選ぶ（<kbd>Esc</kbd> でやめる）　<kbd>H</kbd> 手のひら</li>
             <li><kbd>Ctrl</kbd>+<kbd>Z</kbd> 元に戻す　<kbd>Ctrl</kbd>+<kbd>Y</kbd> やり直す　<kbd>＋</kbd><kbd>−</kbd> 拡大・縮小　<kbd>0</kbd> 全体を表示</li>
             <li><kbd>Q</kbd> を押している間、直す前の絵（1 コマ目の開いたとき）を表示</li>
             <li><kbd>,</kbd> <kbd>.</kbd> 前・次のコマ　<kbd>P</kbd> 再生・止める</li>
@@ -299,6 +315,8 @@ let dirty = false;       // 保存してから変えたか
 let spaceDown = false;
 let drag = null;         // 今のドラッグ
 let rectSel = null;      // 四角で塗るの四角 {x0,y0,x1,y1}
+let sel = null;          // 選んだ範囲 {x0,y0,x1,y1}（範囲を選ぶ）
+let spLight = null;      // きらめきの光の色の番号（null = パレットのいちばん明るい色）
 let hover = null;        // マウスの下のドット
 let colorEditSnap = null;
 let needDraw = false;
@@ -644,11 +662,11 @@ function loadDoc(d) {
     bctx.putImageData(bd, 0, 0);
   }
   undoStack = []; redoStack = [];
-  previewPal = null; rectSel = null; drag = null;
+  previewPal = null; rectSel = null; drag = null; sel = null; spLight = null;
   cur = opaqueIndices()[0] ?? 0;
   dirty = false;
   $("empty").hidden = true;
-  for (const id of ["save-png", "save-work", "save-gif", "key-add", "fr-dup", "fr-play", "fr-ms", "fr-ms-all", "pal-load", "pal-gpl", "pal-hex", "pal-reset", "tone-preview", "cur-color", "cur-hex", "cur-apply"])
+  for (const id of ["save-png", "save-work", "save-gif", "key-add", "fr-dup", "fr-play", "sp-make", "sp-light-cur", "fr-ms", "fr-ms-all", "pal-load", "pal-gpl", "pal-hex", "pal-reset", "tone-preview", "cur-color", "cur-hex", "cur-apply"])
     $(id).disabled = false;
   $("st-size").innerHTML = `<b>${doc.w}×${doc.h}</b> ドット・${doc.pal.length} 色`;
   fitView();
@@ -656,6 +674,7 @@ function loadDoc(d) {
   buildPalette();
   buildFrames();
   buildKeys();
+  updateSparkle();
   updateButtons();
   updateTone();
 }
@@ -766,6 +785,16 @@ function draw() {
     vctx.setLineDash([4 * dpr, 3 * dpr]);
     vctx.strokeStyle = "#000"; vctx.strokeRect(ox + r.x0 * s + 0.5, oy + r.y0 * s + 0.5, (r.x1 - r.x0 + 1) * s - 1, (r.y1 - r.y0 + 1) * s - 1);
     vctx.setLineDash([]);
+  }
+  // 選んだ範囲
+  if (sel) {
+    const r = normRect(sel);
+    vctx.lineWidth = Math.max(1, dpr);
+    vctx.setLineDash([5 * dpr, 4 * dpr]);
+    vctx.strokeStyle = "#ffffff"; vctx.strokeRect(ox + r.x0 * s + 0.5, oy + r.y0 * s + 0.5, (r.x1 - r.x0 + 1) * s - 1, (r.y1 - r.y0 + 1) * s - 1);
+    vctx.lineDashOffset = 5 * dpr;
+    vctx.strokeStyle = "#1a5fd0"; vctx.strokeRect(ox + r.x0 * s + 0.5, oy + r.y0 * s + 0.5, (r.x1 - r.x0 + 1) * s - 1, (r.y1 - r.y0 + 1) * s - 1);
+    vctx.setLineDash([]); vctx.lineDashOffset = 0; vctx.lineWidth = 1;
   }
   // マウスの下のドット
   if (hover && !drag && zoom >= 3 && tool !== "hand") {
@@ -952,6 +981,11 @@ stage.addEventListener("pointerdown", (e) => {
     const snap = snapshot();
     drag = { kind: "pencil", last: p, snap, changed: inside(p) ? setPix(p.x, p.y, cur) : false };
     requestDraw();
+  } else if (tool === "select") {
+    if (!inside(p)) { sel = null; updateSparkle(); requestDraw(); return; }
+    drag = { kind: "select" };
+    sel = { x0: p.x, y0: p.y, x1: p.x, y1: p.y };
+    requestDraw();
   } else if (tool === "rect") {
     if (!inside(p)) return;
     drag = { kind: "rect" };
@@ -983,6 +1017,9 @@ stage.addEventListener("pointermove", (e) => {
   } else if (drag.kind === "rect") {
     rectSel.x1 = p.x; rectSel.y1 = p.y;
     requestDraw();
+  } else if (drag.kind === "select") {
+    sel.x1 = p.x; sel.y1 = p.y;
+    requestDraw();
   }
 });
 function endDrag() {
@@ -993,6 +1030,7 @@ function endDrag() {
     if (fillRect(rectSel, cur)) { pushUndo(snap); renderAll(); updateCurrent(); }
     rectSel = null;
   }
+  if (drag.kind === "select") updateSparkle();
   stage.classList.remove("panning");
   drag = null;
   requestDraw();
@@ -1021,7 +1059,8 @@ window.addEventListener("keydown", (e) => {
   if ((e.ctrlKey || e.metaKey) && k === "y") { e.preventDefault(); redo(); return; }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (k === " ") { if (!spaceDown) { spaceDown = true; updateCursor(); } e.preventDefault(); return; }
-  const tools = { b: "pencil", g: "fill", r: "rect", i: "picker", h: "hand" };
+  const tools = { b: "pencil", g: "fill", r: "rect", i: "picker", s: "select", h: "hand" };
+  if (k === "escape" && sel) { sel = null; updateSparkle(); requestDraw(); return; }
   if (tools[k]) { setTool(tools[k]); return; }
   if (k === "+" || k === "=" || k === ";") { setZoom(zoom + 1); return; }
   if (k === "-") { setZoom(zoom - 1); return; }
@@ -1084,6 +1123,7 @@ function updateCurrent() {
     $("cur-color").value = rgbHex(pal[cur]);
   }
   $("cur-count").textContent = `この色のドット：${n.toLocaleString()} 個`;
+  updateSparkle();
 }
 function setPaletteColor(i, c) {
   doc.pal[i] = c;
@@ -1427,6 +1467,67 @@ $("save-gif").addEventListener("click", () => {
   if (doc.frames.length === 1) showMsg("コマが 1 つなので、動かない GIF になりました。動かすには「コマを複製」して、2 コマ目を塗り替えてください。", "info");
 });
 
+// ---- きらめき（範囲の中の明るいドットを、コマごとに選び直して光の色に塗る） ----
+function selRect() { return sel ? normRect(sel) : { x0: 0, y0: 0, x1: doc.w - 1, y1: doc.h - 1 }; }
+function lightIndex() {
+  if (spLight !== null && spLight < doc.pal.length && spLight !== doc.trans) return spLight;
+  let best = -1, bl = -1;
+  doc.pal.forEach((c, i) => { if (i !== doc.trans) { const l = lightness(c); if (l > bl) { bl = l; best = i; } } });
+  return best;
+}
+// 範囲の中にある色を明るい順に並べ、光の色を除いた上から k 色
+function sparkleBase(light) {
+  const r = selRect(), seen = new Set();
+  for (let y = r.y0; y <= r.y1; y++) for (let x = r.x0; x <= r.x1; x++) seen.add(doc.pix[y * doc.w + x]);
+  seen.delete(doc.trans); seen.delete(light);
+  return [...seen].sort((a, b) => lightness(doc.pal[b]) - lightness(doc.pal[a]) || a - b).slice(0, +$("sp-k").value);
+}
+function updateSparkle() {
+  if (!doc) return;
+  const light = lightIndex();
+  $("sp-light-chip").style.background = light >= 0 ? rgbHex(doc.pal[light]) : "";
+  $("sp-light-label").textContent = light >= 0 ? `${light} 番` : "—";
+  const base = sparkleBase(light), r = selRect();
+  let n = 0;
+  const set = new Set(base);
+  for (let y = r.y0; y <= r.y1; y++) for (let x = r.x0; x <= r.x1; x++) if (set.has(doc.pix[y * doc.w + x])) n++;
+  $("sp-info").textContent = (sel ? `範囲 ${r.x1 - r.x0 + 1}×${r.y1 - r.y0 + 1} ドット` : "範囲：絵の全部") +
+    `・光らせる元の色 ${base.length ? base.map((i) => i + " 番").join("・") : "なし"}（${n.toLocaleString()} ドット）`;
+}
+function mulberry32(a) {
+  return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+function makeSparkle(seed) {
+  if (!doc) return;
+  const light = lightIndex(), base = new Set(sparkleBase(light));
+  if (light < 0 || !base.size) { showMsg("範囲の中に、光らせる元の色がありません（光の色しか無い・透明だけ）。範囲か光の色を変えてください。", "warn"); return; }
+  const rate = intIn("sp-rate", 1, 100, 1, 12) / 100, count = intIn("sp-frames", 2, 32, 1, 4), ms = intIn("sp-ms", 20, 10000, 10, 150);
+  const r = selRect(), rnd = mulberry32(seed === undefined ? (Math.random() * 4294967296) >>> 0 : seed);
+  const src = doc.frames, many = src.length > 1;
+  frameOp(() => {
+    const out = [];
+    for (let f = 0; f < count; f++) {
+      const from = src[f % src.length], pix = from.pix.slice();
+      for (let y = r.y0; y <= r.y1; y++) for (let x = r.x0; x <= r.x1; x++) {
+        const k = y * doc.w + x;
+        if (base.has(pix[k]) && rnd() < rate) pix[k] = light;
+      }
+      out.push({ pix, ms: many ? from.ms : ms });
+    }
+    doc.frames = out;
+    doc.fi = 0;
+  });
+  showMsg(`きらめきのコマを ${count} つ作りました。「▶ 再生」で見られます。気に入らなければ「元に戻す」で戻して、もう一度押すと別の並びになります。`, "info");
+}
+$("sp-make").addEventListener("click", () => makeSparkle());
+$("sp-k").addEventListener("change", updateSparkle);
+$("sp-light-cur").addEventListener("click", () => {
+  if (!doc) return;
+  if (cur === doc.trans) { showMsg("透明は光の色にできません。", "warn"); return; }
+  spLight = cur;
+  updateSparkle();
+});
+
 // ---- 色を時間で変える（パレットを何枚か取っておき、その間の色を少しずつ作る） ----
 function intIn(id, lo, hi, step, def) {
   const v = Math.round(+$(id).value / step) * step;
@@ -1590,6 +1691,8 @@ window.finishApp = {
                         cur, zoom, fi: doc.fi, nframes: doc.frames.length, preview: previewPal && previewPal.map(rgbHex), undo: undoStack.length, redo: redoStack.length },
   gifBytes: () => encodeGif(doc.w, doc.h, doc.frames, doc.pal, doc.trans),
   timeGifBytes: () => encodeGif(doc.w, doc.h, timeline(), doc.pal, doc.trans),
+  makeSparkle: (seed) => makeSparkle(seed),
+  setSel: (r) => { sel = r; updateSparkle(); requestDraw(); },
   timeline: () => timeline().map((f) => ({ fi: f.fi, ms: f.ms, pal: f.pal.map(rgbHex) })),
   frames: () => doc.frames.map((f) => ({ ms: f.ms, pix: Array.from(f.pix) })),
   pngBytes: async () => new Uint8Array(await (await encodeIndexedPng(doc.w, doc.h, doc.pix, doc.pal, doc.trans)).arrayBuffer()),

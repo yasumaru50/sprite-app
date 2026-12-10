@@ -57,3 +57,10 @@ def test_html_has_the_time_palette_gif():
     for id_ in ("keys", "key-add", "time-steps", "time-step", "time-hold", "time-loop", "time-play", "time-gif"):
         assert f'id="{id_}"' in html
     assert "palette_keys" in html
+
+
+def test_html_has_the_sparkle():
+    html = _html()
+    assert 'data-tool="select"' in html
+    for id_ in ("sp-k", "sp-light-cur", "sp-rate", "sp-frames", "sp-ms", "sp-make", "sp-info"):
+        assert f'id="{id_}"' in html
