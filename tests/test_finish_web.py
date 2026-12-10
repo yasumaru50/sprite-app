@@ -42,3 +42,11 @@ def test_palette_file_matches_sprite_and_still():
 def test_other_apps_do_not_embed_finish():
     for name in ("sprite/web/sprite-app.html", "still/web/still-app.html", "pattern/web/pattern-app.html"):
         assert "Finish App" not in (ROOT / "apps" / name).read_text(encoding="utf-8")
+
+
+def test_html_has_the_frame_tools():
+    html = _html()
+    for id_ in ("frames", "fr-dup", "fr-del", "fr-left", "fr-right", "fr-ms", "fr-play", "onion", "save-gif"):
+        assert f'id="{id_}"' in html
+    # 作業のファイルは版 2（コマ）を書き、版 1 も読める
+    assert 'version: 2' in html and "[1, 2].includes(j.version)" in html
