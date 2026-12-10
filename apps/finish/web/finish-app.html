@@ -84,6 +84,15 @@
   .gradient { height: 14px; border-radius: 4px; border: 1px solid var(--line); margin: 6px 0; }
   input[type=range] { width: 120px; }
   details > summary { cursor: pointer; font-weight: 600; }
+  .frames { display: flex; gap: 6px; overflow-x: auto; padding: 4px 2px 8px; }
+  .frame { flex: none; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 3px; border: 2px solid transparent;
+           border-radius: 6px; background: transparent; color: var(--text); font-size: 0.78em; cursor: pointer;
+           font-variant-numeric: tabular-nums; }
+  .frame[aria-pressed=true] { border-color: var(--accent); background: var(--selected); }
+  .frame canvas { height: 48px; max-width: 120px; image-rendering: pixelated; image-rendering: crisp-edges;
+                  border: 1px solid var(--line); display: block; }
+  input[type=number] { font: inherit; width: 5.5em; padding: 3px 6px; border: 1px solid var(--line); border-radius: 6px;
+                       background: var(--panel); color: var(--text); }
   kbd { font-family: ui-monospace, Consolas, monospace; font-size: 0.85em; border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; }
 </style>
 </head>
@@ -134,6 +143,23 @@
         <div class="empty" id="empty">「画像を開く」で、Still App・Sprite App で保存した PNG を選んでください。</div>
       </div>
       <div class="statusbar" id="statusbar"><span id="st-size"></span><span id="st-pos"></span><span id="st-hint"></span></div>
+      <h3>コマ（少し動かす）</h3>
+      <div class="frames" id="frames"></div>
+      <div class="toolbar">
+        <button type="button" class="small secondary" id="fr-dup" disabled title="今のコマを写して、すぐ後ろに足す">コマを複製</button>
+        <button type="button" class="small secondary" id="fr-del" disabled>コマを消す</button>
+        <button type="button" class="small secondary" id="fr-left" disabled title="今のコマを 1 つ前へ">← 前へ</button>
+        <button type="button" class="small secondary" id="fr-right" disabled title="今のコマを 1 つ後ろへ">後ろへ →</button>
+        <span class="sep"></span>
+        <label class="check">時間 <input type="number" id="fr-ms" min="20" max="10000" step="10" value="100" disabled> ミリ秒</label>
+        <button type="button" class="small secondary" id="fr-ms-all" disabled>全部のコマを同じ時間に</button>
+      </div>
+      <div class="toolbar">
+        <button type="button" class="small" id="fr-play" disabled title="再生・止める（P）">▶ 再生</button>
+        <label class="check"><input type="checkbox" id="onion" checked> 前のコマを薄く重ねる</label>
+        <button type="button" class="small secondary" id="save-gif" disabled>GIF で保存</button>
+        <span class="note">「,」「.」で前・次のコマ。光のちらつきは、コマを複製して光の周りを 1 段暗い色で塗ると作れます。</span>
+      </div>
     </section>
 
     <aside>
@@ -197,7 +223,8 @@
             <li>右クリック・Alt を押しながらクリックで、その場所の色を選ぶ（スポイト）</li>
             <li><kbd>B</kbd> 鉛筆　<kbd>G</kbd> 塗りつぶし　<kbd>R</kbd> 四角で塗る　<kbd>I</kbd> スポイト　<kbd>H</kbd> 手のひら</li>
             <li><kbd>Ctrl</kbd>+<kbd>Z</kbd> 元に戻す　<kbd>Ctrl</kbd>+<kbd>Y</kbd> やり直す　<kbd>＋</kbd><kbd>−</kbd> 拡大・縮小　<kbd>0</kbd> 全体を表示</li>
-            <li><kbd>Q</kbd> を押している間、直す前の絵を表示</li>
+            <li><kbd>Q</kbd> を押している間、直す前の絵（1 コマ目の開いたとき）を表示</li>
+            <li><kbd>,</kbd> <kbd>.</kbd> 前・次のコマ　<kbd>P</kbd> 再生・止める</li>
             <li>塗れるのはパレットの色だけです。新しい色が欲しいときは、使っていない番号の色を変えてください</li>
           </ul>
         </details>
@@ -214,7 +241,8 @@
 // ---------------------------------------------------------------------------------------------
 const MAX_COLORS = 256;
 const ZOOM_MIN = 1, ZOOM_MAX = 16;
-const UNDO_LIMIT = 200;
+const UNDO_LIMIT = 100;
+const DEFAULT_MS = 100;
 const GPL_COLUMNS = 8;   // Sprite App・Still App の .gpl と同じ
 const TONE_PRESETS = [
   { name: "夕焼け", stops: ["#1d1a40", "#c8323c", "#ffb347"] },
@@ -229,7 +257,9 @@ const $ = (id) => document.getElementById(id);
 const view = $("view"), stage = $("stage");
 const vctx = view.getContext("2d");
 
-let doc = null;          // { name, w, h, pix, pal, trans, origPix, origPal }
+let doc = null;          // { name, w, h, frames: [{pix, ms}], fi, pix（= frames[fi].pix）, pal, trans, origPix, origPal }
+let onionCanvas = null;  // 前のコマ（薄く重ねる）
+let playTimer = null;
 let off = null, offCtx = null, offData = null, offU32 = null;   // 今の絵（パレットの色にしたもの）
 let beforeCanvas = null; // 直す前の絵
 let undoStack = [], redoStack = [];
@@ -459,24 +489,29 @@ function unb64(s) {
 }
 function workJson() {
   return JSON.stringify({
-    app: "finish", version: 1, name: doc.name, width: doc.w, height: doc.h,
-    palette: doc.pal.map(rgbHex), transparent: doc.trans, pixels: b64(doc.pix),
+    app: "finish", version: 2, name: doc.name, width: doc.w, height: doc.h,
+    palette: doc.pal.map(rgbHex), transparent: doc.trans,
+    frames: doc.frames.map((f) => ({ pixels: b64(f.pix), ms: f.ms })),
     original: { palette: doc.origPal.map(rgbHex), pixels: b64(doc.origPix) },
   }, null, 1) + "\n";
 }
 function readWork(text) {
   const j = JSON.parse(text);
-  if (j.app !== "finish" || j.version !== 1) throw new Error("Finish App の作業のファイルではありません");
+  if (j.app !== "finish" || ![1, 2].includes(j.version)) throw new Error("Finish App の作業のファイルではありません（新しい版で作ったものかもしれません）");
   const w = j.width | 0, h = j.height | 0;
   const pal = j.palette.map(parseHex);
-  const pix = unb64(j.pixels);
+  const frames = j.version === 1 ? [{ pix: unb64(j.pixels), ms: DEFAULT_MS }]
+    : j.frames.map((f) => ({ pix: unb64(f.pixels), ms: Math.max(20, Math.min(10000, f.ms | 0 || DEFAULT_MS)) }));
+  if (!frames.length) throw new Error("作業のファイルにコマがありません");
+  const pix = frames[0].pix;
   const origPal = j.original ? j.original.palette.map(parseHex) : copyPal(pal);
   const origPix = j.original ? unb64(j.original.pixels) : pix.slice();
   if (!(w > 0 && h > 0) || pix.length !== w * h || origPix.length !== w * h || pal.some((c) => !c) || origPal.some((c) => !c)
       || pal.length < 1 || pal.length > MAX_COLORS || origPal.length !== pal.length) throw new Error("作業のファイルが壊れています");
-  for (const arr of [pix, origPix]) for (let k = 0; k < arr.length; k++) if (arr[k] >= pal.length) throw new Error("作業のファイルが壊れています");
+  if (frames.some((f) => f.pix.length !== w * h)) throw new Error("作業のファイルが壊れています");
+  for (const arr of [...frames.map((f) => f.pix), origPix]) for (let k = 0; k < arr.length; k++) if (arr[k] >= pal.length) throw new Error("作業のファイルが壊れています");
   const trans = j.transparent === null || j.transparent === undefined ? null : j.transparent | 0;
-  return { name: j.name || "finish", w, h, pix, pal, trans, origPix, origPal };
+  return { name: j.name || "finish", w, h, pix, frames, pal, trans, origPix, origPal };
 }
 
 // ---- パレットのファイル（.gpl・.hex。Sprite App・Still App と同じ書き方。並べ替えない） ----
@@ -552,7 +587,11 @@ async function openFile(file) {
 }
 
 function loadDoc(d) {
-  doc = { name: d.name, w: d.w, h: d.h, pix: d.pix, pal: d.pal, trans: d.trans, origPix: d.origPix, origPal: d.origPal };
+  stopPlay();
+  const frames = d.frames || [{ pix: d.pix, ms: DEFAULT_MS }];
+  doc = { name: d.name, w: d.w, h: d.h, frames, fi: 0, pix: frames[0].pix, pal: d.pal, trans: d.trans, origPix: d.origPix, origPal: d.origPal };
+  onionCanvas = document.createElement("canvas");
+  onionCanvas.width = doc.w; onionCanvas.height = doc.h;
   off = document.createElement("canvas");
   off.width = doc.w; off.height = doc.h;
   offCtx = off.getContext("2d");
@@ -572,12 +611,13 @@ function loadDoc(d) {
   cur = opaqueIndices()[0] ?? 0;
   dirty = false;
   $("empty").hidden = true;
-  for (const id of ["save-png", "save-work", "pal-load", "pal-gpl", "pal-hex", "pal-reset", "tone-preview", "cur-color", "cur-hex", "cur-apply"])
+  for (const id of ["save-png", "save-work", "save-gif", "fr-dup", "fr-play", "fr-ms", "fr-ms-all", "pal-load", "pal-gpl", "pal-hex", "pal-reset", "tone-preview", "cur-color", "cur-hex", "cur-apply"])
     $(id).disabled = false;
   $("st-size").innerHTML = `<b>${doc.w}×${doc.h}</b> ドット・${doc.pal.length} 色`;
   fitView();
   renderAll();
   buildPalette();
+  buildFrames();
   updateButtons();
   updateTone();
 }
@@ -595,7 +635,24 @@ function renderAll() {
   const p = doc.pix;
   for (let k = 0; k < p.length; k++) offU32[k] = lut[p[k]];
   offCtx.putImageData(offData, 0, 0);
+  pendingPut = false;
+  if (doc.fi > 0) paintFrame(onionCanvas, doc.frames[doc.fi - 1].pix);
+  updateThumbs();
   requestDraw();
+}
+function paintFrame(canvas, pix) {
+  const cx = canvas.getContext("2d");
+  const d = cx.createImageData(doc.w, doc.h), u = new Uint32Array(d.data.buffer);
+  for (let k = 0; k < pix.length; k++) u[k] = lut[pix[k]];
+  cx.putImageData(d, 0, 0);
+}
+function updateThumbs(only) {
+  document.querySelectorAll("#frames .frame canvas").forEach((c, i) => {
+    if (i < doc.frames.length && (only === undefined || only === i)) {
+      if (i === doc.fi) c.getContext("2d").drawImage(off, 0, 0);
+      else paintFrame(c, doc.frames[i].pix);
+    }
+  });
 }
 let pendingPut = false;
 function setPix(x, y, v) {
@@ -642,7 +699,13 @@ function draw() {
     vctx.restore();
   }
   vctx.imageSmoothingEnabled = false;
-  vctx.drawImage(showBefore || holdBefore ? beforeCanvas : off, ox, oy, iw, ih);
+  const before = showBefore || holdBefore;
+  vctx.drawImage(before ? beforeCanvas : off, ox, oy, iw, ih);
+  if (!before && !playTimer && $("onion").checked && doc.fi > 0) {
+    vctx.globalAlpha = 0.3;
+    vctx.drawImage(onionCanvas, ox, oy, iw, ih);
+    vctx.globalAlpha = 1;
+  }
   // 格子の線
   if ($("grid").checked && zoom >= 4) {
     vctx.strokeStyle = "rgba(128,128,128,0.35)";
@@ -720,7 +783,7 @@ stage.addEventListener("wheel", (e) => {
 }, { passive: false });
 
 // ---- 元に戻す ----
-function snapshot() { return { pix: doc.pix.slice(), pal: copyPal(doc.pal) }; }
+function snapshot() { return { frames: doc.frames.map((f) => ({ pix: f.pix.slice(), ms: f.ms })), fi: doc.fi, pal: copyPal(doc.pal) }; }
 function pushUndo(snap) {
   undoStack.push(snap);
   if (undoStack.length > UNDO_LIMIT) undoStack.shift();
@@ -730,8 +793,9 @@ function pushUndo(snap) {
 }
 function restore(s) {
   const palChanged = s.pal.some((c, i) => rgbHex(c) !== rgbHex(doc.pal[i]));
-  doc.pix = s.pix; doc.pal = s.pal;
+  doc.frames = s.frames; doc.fi = Math.min(s.fi, s.frames.length - 1); doc.pix = doc.frames[doc.fi].pix; doc.pal = s.pal;
   previewPal = null;
+  buildFrames();
   renderAll();
   if (palChanged) buildPalette(); else updateCurrent();
   updateTone();
@@ -833,6 +897,7 @@ function pick(p) {
 stage.addEventListener("contextmenu", (e) => e.preventDefault());
 stage.addEventListener("pointerdown", (e) => {
   if (!doc) return;
+  stopPlay();
   stage.setPointerCapture(e.pointerId);
   const p = toImage(e);
   if (e.button === 1 || tool === "hand" || spaceDown) {
@@ -883,10 +948,10 @@ stage.addEventListener("pointermove", (e) => {
 });
 function endDrag() {
   if (!drag) return;
-  if (drag.kind === "pencil" && drag.changed) { pushUndo(drag.snap); updateCurrent(); }
+  if (drag.kind === "pencil" && drag.changed) { pushUndo(drag.snap); updateCurrent(); if (pendingPut) { offCtx.putImageData(offData, 0, 0); pendingPut = false; } updateThumbs(doc.fi); }
   if (drag.kind === "rect" && rectSel) {
     const snap = snapshot();
-    if (fillRect(rectSel, cur)) { pushUndo(snap); updateCurrent(); }
+    if (fillRect(rectSel, cur)) { pushUndo(snap); renderAll(); updateCurrent(); }
     rectSel = null;
   }
   stage.classList.remove("panning");
@@ -923,6 +988,9 @@ window.addEventListener("keydown", (e) => {
   if (k === "-") { setZoom(zoom - 1); return; }
   if (k === "0") { fitView(); return; }
   if (k === "q" && !holdBefore) { holdBefore = true; requestDraw(); }
+  if (doc && k === ",") { stopPlay(); gotoFrame(doc.fi - 1); }
+  if (doc && k === ".") { stopPlay(); gotoFrame(doc.fi + 1); }
+  if (doc && k === "p") togglePlay();
 });
 window.addEventListener("keyup", (e) => {
   if (e.key === " ") { spaceDown = false; updateCursor(); }
@@ -1140,6 +1208,181 @@ $("tone-apply").addEventListener("click", () => {
   renderAll(); buildPalette(); updateTone();
 });
 
+// ---- コマ ----
+function buildFrames() {
+  const el = $("frames");
+  el.textContent = "";
+  doc.frames.forEach((f, i) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "frame";
+    b.setAttribute("aria-pressed", String(i === doc.fi));
+    b.title = `${i + 1} コマ目（${f.ms} ミリ秒）`;
+    const c = document.createElement("canvas");
+    c.width = doc.w; c.height = doc.h;
+    if (doc.trans !== null) c.className = "checker";
+    const s = document.createElement("span");
+    s.textContent = `${i + 1}・${f.ms}ms`;
+    b.append(c, s);
+    b.addEventListener("click", () => { stopPlay(); gotoFrame(i); });
+    el.appendChild(b);
+  });
+  updateFrameButtons();
+  updateThumbs();
+}
+function updateFrameButtons() {
+  const n = doc.frames.length;
+  $("fr-del").disabled = n < 2;
+  $("fr-left").disabled = doc.fi === 0;
+  $("fr-right").disabled = doc.fi === n - 1;
+  if (document.activeElement !== $("fr-ms")) $("fr-ms").value = String(doc.frames[doc.fi].ms);
+  document.querySelectorAll("#frames .frame").forEach((b, i) => b.setAttribute("aria-pressed", String(i === doc.fi)));
+}
+function gotoFrame(i) {
+  if (!doc) return;
+  const n = doc.frames.length;
+  i = ((i % n) + n) % n;
+  finishColorEdit();
+  doc.fi = i;
+  doc.pix = doc.frames[i].pix;
+  renderAll();
+  updateFrameButtons();
+  updateCurrent();
+  updatePos();
+  const b = document.querySelectorAll("#frames .frame")[i];
+  if (b && b.scrollIntoView) b.scrollIntoView({ block: "nearest", inline: "nearest" });
+}
+function frameOp(fn) {
+  if (!doc) return;
+  stopPlay();
+  finishColorEdit();
+  const snap = snapshot();
+  fn();
+  doc.pix = doc.frames[doc.fi].pix;
+  pushUndo(snap);
+  buildFrames();
+  renderAll();
+  updateCurrent();
+}
+$("fr-dup").addEventListener("click", () => frameOp(() => {
+  const f = doc.frames[doc.fi];
+  doc.frames.splice(doc.fi + 1, 0, { pix: f.pix.slice(), ms: f.ms });
+  doc.fi++;
+}));
+$("fr-del").addEventListener("click", () => {
+  if (!doc || doc.frames.length < 2) return;
+  frameOp(() => { doc.frames.splice(doc.fi, 1); doc.fi = Math.min(doc.fi, doc.frames.length - 1); });
+});
+function moveFrame(d) {
+  const j = doc.fi + d;
+  if (j < 0 || j >= doc.frames.length) return;
+  frameOp(() => { const f = doc.frames.splice(doc.fi, 1)[0]; doc.frames.splice(j, 0, f); doc.fi = j; });
+}
+$("fr-left").addEventListener("click", () => moveFrame(-1));
+$("fr-right").addEventListener("click", () => moveFrame(1));
+function readMs() {
+  const v = Math.round(+$("fr-ms").value / 10) * 10;
+  return Number.isFinite(v) ? Math.max(20, Math.min(10000, v)) : DEFAULT_MS;
+}
+$("fr-ms").addEventListener("change", () => {
+  if (!doc) return;
+  const ms = readMs();
+  $("fr-ms").value = String(ms);
+  if (doc.frames[doc.fi].ms !== ms) frameOp(() => { doc.frames[doc.fi].ms = ms; });
+});
+$("fr-ms-all").addEventListener("click", () => {
+  if (!doc) return;
+  const ms = readMs();
+  if (doc.frames.some((f) => f.ms !== ms)) frameOp(() => doc.frames.forEach((f) => { f.ms = ms; }));
+});
+$("onion").addEventListener("change", requestDraw);
+function stopPlay() {
+  if (!playTimer) return;
+  clearTimeout(playTimer);
+  playTimer = null;
+  $("fr-play").textContent = "▶ 再生";
+  requestDraw();
+}
+function togglePlay() {
+  if (!doc) return;
+  if (playTimer) { stopPlay(); return; }
+  if (doc.frames.length < 2) { showMsg("再生するには、コマを 2 つ以上にしてください（「コマを複製」）。", "info"); return; }
+  finishColorEdit();
+  $("fr-play").textContent = "■ 止める";
+  const step = () => {
+    playTimer = setTimeout(() => { gotoFrame(doc.fi + 1); step(); }, doc.frames[doc.fi].ms);
+  };
+  step();
+  requestDraw();
+}
+$("fr-play").addEventListener("click", togglePlay);
+
+// ---- GIF を書く（パレットはそのまま。透明の番号は透明。くり返し再生） ----
+function lzw(minCode, data) {
+  const out = [];
+  const clear = 1 << minCode, eoi = clear + 1;
+  let size = minCode + 1, next = eoi + 1, acc = 0, bits = 0;
+  const dict = new Map();
+  const emit = (c) => { acc |= c << bits; bits += size; while (bits >= 8) { out.push(acc & 255); acc >>>= 8; bits -= 8; } };
+  emit(clear);
+  let prefix = data[0];
+  for (let i = 1; i < data.length; i++) {
+    const k = data[i], key = (prefix << 8) | k, v = dict.get(key);
+    if (v !== undefined) { prefix = v; continue; }
+    emit(prefix);
+    if (next < 4096) {
+      dict.set(key, next++);
+      if (next > (1 << size) && size < 12) size++;
+    } else {
+      emit(clear);
+      dict.clear();
+      size = minCode + 1; next = eoi + 1;
+    }
+    prefix = k;
+  }
+  emit(prefix);
+  emit(eoi);
+  if (bits > 0) out.push(acc & 255);
+  return out;
+}
+function encodeGif(w, h, frames, pal, trans) {
+  let cb = 1;
+  while ((1 << cb) < pal.length) cb++;
+  const bytes = [];
+  const u16 = (v) => bytes.push(v & 255, (v >> 8) & 255);
+  for (const ch of "GIF89a") bytes.push(ch.charCodeAt(0));
+  u16(w); u16(h);
+  bytes.push(0x80 | ((cb - 1) << 4) | (cb - 1), 0, 0);
+  for (let i = 0; i < (1 << cb); i++) { const c = pal[i] || [0, 0, 0]; bytes.push(c[0], c[1], c[2]); }
+  bytes.push(0x21, 0xff, 11);
+  for (const ch of "NETSCAPE2.0") bytes.push(ch.charCodeAt(0));
+  bytes.push(3, 1, 0, 0, 0);   // くり返し（回数 0 = ずっと）
+  const minCode = Math.max(2, cb);
+  for (const f of frames) {
+    bytes.push(0x21, 0xf9, 4, trans !== null ? (2 << 2) | 1 : (1 << 2));
+    u16(Math.max(2, Math.round(f.ms / 10)));
+    bytes.push(trans !== null ? trans : 0, 0);
+    bytes.push(0x2c); u16(0); u16(0); u16(w); u16(h); bytes.push(0);
+    bytes.push(minCode);
+    const data = lzw(minCode, f.pix);
+    for (let i = 0; i < data.length; i += 255) {
+      const n = Math.min(255, data.length - i);
+      bytes.push(n);
+      for (let k = 0; k < n; k++) bytes.push(data[i + k]);
+    }
+    bytes.push(0);
+  }
+  bytes.push(0x3b);
+  return new Uint8Array(bytes);
+}
+$("save-gif").addEventListener("click", () => {
+  if (!doc) return;
+  finishColorEdit();
+  if (previewPal && !confirm("色調の見本はまだ決まっていません。見本の前の色で保存しますか？")) return;
+  download(new Blob([encodeGif(doc.w, doc.h, doc.frames, doc.pal, doc.trans)], { type: "image/gif" }), stem(doc.name) + "_finish.gif");
+  if (doc.frames.length === 1) showMsg("コマが 1 つなので、動かない GIF になりました。動かすには「コマを複製」して、2 コマ目を塗り替えてください。", "info");
+});
+
 // ---- 開く・保存のボタン ----
 $("open-btn").addEventListener("click", () => $("open-file").click());
 $("open-file").addEventListener("change", (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) openFile(f); });
@@ -1148,7 +1391,8 @@ $("save-png").addEventListener("click", async () => {
   finishColorEdit();
   if (previewPal && !confirm("色調の見本はまだ決まっていません。見本の前の色で保存しますか？")) return;
   try {
-    download(await encodeIndexedPng(doc.w, doc.h, doc.pix, doc.pal, doc.trans), stem(doc.name) + "_finish.png");
+    const tag = doc.frames.length > 1 ? `_finish_${doc.fi + 1}.png` : "_finish.png";
+    download(await encodeIndexedPng(doc.w, doc.h, doc.pix, doc.pal, doc.trans), stem(doc.name) + tag);
     dirty = false;
   } catch (e) {
     showMsg("PNG を作れませんでした：" + (e && e.message ? e.message : e), "error");
@@ -1172,7 +1416,9 @@ requestDraw();
 window.finishApp = {
   openBytes: (bytes, name) => openFile(new File([bytes], name)),
   state: () => doc && { w: doc.w, h: doc.h, pal: doc.pal.map(rgbHex), trans: doc.trans, pix: Array.from(doc.pix),
-                        cur, zoom, preview: previewPal && previewPal.map(rgbHex), undo: undoStack.length, redo: redoStack.length },
+                        cur, zoom, fi: doc.fi, nframes: doc.frames.length, preview: previewPal && previewPal.map(rgbHex), undo: undoStack.length, redo: redoStack.length },
+  gifBytes: () => encodeGif(doc.w, doc.h, doc.frames, doc.pal, doc.trans),
+  frames: () => doc.frames.map((f) => ({ ms: f.ms, pix: Array.from(f.pix) })),
   pngBytes: async () => new Uint8Array(await (await encodeIndexedPng(doc.w, doc.h, doc.pix, doc.pal, doc.trans)).arrayBuffer()),
   workJson: () => workJson(),
   paletteText: (ext) => { const cols = opaqueIndices().map((i) => doc.pal[i]); return ext === ".gpl" ? formatGpl(cols, stem(doc.name)) : formatHex(cols); },
