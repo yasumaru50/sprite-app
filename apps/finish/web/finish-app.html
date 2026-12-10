@@ -91,6 +91,10 @@
   .frame[aria-pressed=true] { border-color: var(--accent); background: var(--selected); }
   .frame canvas { height: 48px; max-width: 120px; image-rendering: pixelated; image-rendering: crisp-edges;
                   border: 1px solid var(--line); display: block; }
+  .keyrow { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; flex-wrap: wrap; }
+  .keyrow input[type=text] { width: 4.5em; font-family: inherit; }
+  .strip { display: flex; height: 18px; width: 96px; border: 1px solid var(--line); border-radius: 3px; overflow: hidden; flex: none; }
+  .strip i { flex: 1; }
   input[type=number] { font: inherit; width: 5.5em; padding: 3px 6px; border: 1px solid var(--line); border-radius: 6px;
                        background: var(--panel); color: var(--text); }
   kbd { font-family: ui-monospace, Consolas, monospace; font-size: 0.85em; border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; }
@@ -216,6 +220,27 @@
       </section>
 
       <section class="panel">
+        <h2>色を時間で変える（GIF）</h2>
+        <p class="note">昼 → 夕焼け → 夜のように、パレットを何枚か取っておくと、その間の色を少しずつ作って GIF にします。
+          色調の見本を表示したまま「今の色を足す」を押すと、見本の色を足せます。コマがあれば、コマの動きも一緒に入ります。</p>
+        <div id="keys"></div>
+        <div class="row">
+          <button type="button" class="small secondary" id="key-add" disabled>今の色を足す</button>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <label class="check">間のコマ <input type="number" id="time-steps" min="1" max="60" step="1" value="8"></label>
+          <label class="check">1 コマ <input type="number" id="time-step" min="20" max="10000" step="10" value="100"> ミリ秒</label>
+          <label class="check">それぞれの色で止める <input type="number" id="time-hold" min="20" max="60000" step="10" value="1000"> ミリ秒</label>
+          <label class="check"><input type="checkbox" id="time-loop" checked> 最後の色から最初の色へ戻る</label>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <button type="button" class="small" id="time-play" disabled>▶ 再生</button>
+          <button type="button" class="small secondary" id="time-gif" disabled>GIF で保存</button>
+        </div>
+        <div id="time-msg" class="note" style="margin-top:6px"></div>
+      </section>
+
+      <section class="panel">
         <details>
           <summary>使い方とキー</summary>
           <ul class="note" style="padding-left:1.2em;margin:6px 0 0">
@@ -260,6 +285,8 @@ const vctx = view.getContext("2d");
 let doc = null;          // { name, w, h, frames: [{pix, ms}], fi, pix（= frames[fi].pix）, pal, trans, origPix, origPal }
 let onionCanvas = null;  // 前のコマ（薄く重ねる）
 let playTimer = null;
+let timeTimer = null;    // 色を時間で変える の再生
+let timeBack = null;
 let off = null, offCtx = null, offData = null, offU32 = null;   // 今の絵（パレットの色にしたもの）
 let beforeCanvas = null; // 直す前の絵
 let undoStack = [], redoStack = [];
@@ -492,6 +519,8 @@ function workJson() {
     app: "finish", version: 2, name: doc.name, width: doc.w, height: doc.h,
     palette: doc.pal.map(rgbHex), transparent: doc.trans,
     frames: doc.frames.map((f) => ({ pixels: b64(f.pix), ms: f.ms })),
+    palette_keys: doc.keys.map((k) => ({ name: k.name, palette: k.pal.map(rgbHex) })),
+    time: timeSettings(),
     original: { palette: doc.origPal.map(rgbHex), pixels: b64(doc.origPix) },
   }, null, 1) + "\n";
 }
@@ -511,7 +540,9 @@ function readWork(text) {
   if (frames.some((f) => f.pix.length !== w * h)) throw new Error("作業のファイルが壊れています");
   for (const arr of [...frames.map((f) => f.pix), origPix]) for (let k = 0; k < arr.length; k++) if (arr[k] >= pal.length) throw new Error("作業のファイルが壊れています");
   const trans = j.transparent === null || j.transparent === undefined ? null : j.transparent | 0;
-  return { name: j.name || "finish", w, h, pix, frames, pal, trans, origPix, origPal };
+  const keys = (j.palette_keys || []).map((k) => ({ name: String(k.name || ""), pal: (k.palette || []).map(parseHex) }));
+  if (keys.some((k) => k.pal.length !== pal.length || k.pal.some((c) => !c))) throw new Error("作業のファイルが壊れています（時間の色）");
+  return { name: j.name || "finish", w, h, pix, frames, pal, trans, origPix, origPal, keys, time: j.time };
 }
 
 // ---- パレットのファイル（.gpl・.hex。Sprite App・Still App と同じ書き方。並べ替えない） ----
@@ -589,7 +620,13 @@ async function openFile(file) {
 function loadDoc(d) {
   stopPlay();
   const frames = d.frames || [{ pix: d.pix, ms: DEFAULT_MS }];
-  doc = { name: d.name, w: d.w, h: d.h, frames, fi: 0, pix: frames[0].pix, pal: d.pal, trans: d.trans, origPix: d.origPix, origPal: d.origPal };
+  stopTime();
+  doc = { name: d.name, w: d.w, h: d.h, frames, fi: 0, pix: frames[0].pix, pal: d.pal, trans: d.trans, origPix: d.origPix, origPal: d.origPal,
+          keys: d.keys || [] };
+  if (d.time) {
+    for (const [id, key] of [["time-steps", "steps"], ["time-step", "step_ms"], ["time-hold", "hold_ms"]]) if (d.time[key]) $(id).value = String(d.time[key]);
+    if (typeof d.time.loop === "boolean") $("time-loop").checked = d.time.loop;
+  }
   onionCanvas = document.createElement("canvas");
   onionCanvas.width = doc.w; onionCanvas.height = doc.h;
   off = document.createElement("canvas");
@@ -611,13 +648,14 @@ function loadDoc(d) {
   cur = opaqueIndices()[0] ?? 0;
   dirty = false;
   $("empty").hidden = true;
-  for (const id of ["save-png", "save-work", "save-gif", "fr-dup", "fr-play", "fr-ms", "fr-ms-all", "pal-load", "pal-gpl", "pal-hex", "pal-reset", "tone-preview", "cur-color", "cur-hex", "cur-apply"])
+  for (const id of ["save-png", "save-work", "save-gif", "key-add", "fr-dup", "fr-play", "fr-ms", "fr-ms-all", "pal-load", "pal-gpl", "pal-hex", "pal-reset", "tone-preview", "cur-color", "cur-hex", "cur-apply"])
     $(id).disabled = false;
   $("st-size").innerHTML = `<b>${doc.w}×${doc.h}</b> ドット・${doc.pal.length} 色`;
   fitView();
   renderAll();
   buildPalette();
   buildFrames();
+  buildKeys();
   updateButtons();
   updateTone();
 }
@@ -701,7 +739,7 @@ function draw() {
   vctx.imageSmoothingEnabled = false;
   const before = showBefore || holdBefore;
   vctx.drawImage(before ? beforeCanvas : off, ox, oy, iw, ih);
-  if (!before && !playTimer && $("onion").checked && doc.fi > 0) {
+  if (!before && !playTimer && !timeTimer && $("onion").checked && doc.fi > 0) {
     vctx.globalAlpha = 0.3;
     vctx.drawImage(onionCanvas, ox, oy, iw, ih);
     vctx.globalAlpha = 1;
@@ -898,6 +936,7 @@ stage.addEventListener("contextmenu", (e) => e.preventDefault());
 stage.addEventListener("pointerdown", (e) => {
   if (!doc) return;
   stopPlay();
+  stopTime();
   stage.setPointerCapture(e.pointerId);
   const p = toImage(e);
   if (e.button === 1 || tool === "hand" || spaceDown) {
@@ -1306,6 +1345,7 @@ function stopPlay() {
 function togglePlay() {
   if (!doc) return;
   if (playTimer) { stopPlay(); return; }
+  stopTime();
   if (doc.frames.length < 2) { showMsg("再生するには、コマを 2 つ以上にしてください（「コマを複製」）。", "info"); return; }
   finishColorEdit();
   $("fr-play").textContent = "■ 止める";
@@ -1345,7 +1385,7 @@ function lzw(minCode, data) {
   if (bits > 0) out.push(acc & 255);
   return out;
 }
-function encodeGif(w, h, frames, pal, trans) {
+function encodeGif(w, h, frames, pal, trans) {   // frames: [{pix, ms, pal?}]。pal のあるコマは、そのコマだけの色の表を持つ
   let cb = 1;
   while ((1 << cb) < pal.length) cb++;
   const bytes = [];
@@ -1362,7 +1402,11 @@ function encodeGif(w, h, frames, pal, trans) {
     bytes.push(0x21, 0xf9, 4, trans !== null ? (2 << 2) | 1 : (1 << 2));
     u16(Math.max(2, Math.round(f.ms / 10)));
     bytes.push(trans !== null ? trans : 0, 0);
-    bytes.push(0x2c); u16(0); u16(0); u16(w); u16(h); bytes.push(0);
+    bytes.push(0x2c); u16(0); u16(0); u16(w); u16(h);
+    if (f.pal) {
+      bytes.push(0x80 | (cb - 1));
+      for (let i = 0; i < (1 << cb); i++) { const c = f.pal[i] || [0, 0, 0]; bytes.push(c[0], c[1], c[2]); }
+    } else bytes.push(0);
     bytes.push(minCode);
     const data = lzw(minCode, f.pix);
     for (let i = 0; i < data.length; i += 255) {
@@ -1381,6 +1425,133 @@ $("save-gif").addEventListener("click", () => {
   if (previewPal && !confirm("色調の見本はまだ決まっていません。見本の前の色で保存しますか？")) return;
   download(new Blob([encodeGif(doc.w, doc.h, doc.frames, doc.pal, doc.trans)], { type: "image/gif" }), stem(doc.name) + "_finish.gif");
   if (doc.frames.length === 1) showMsg("コマが 1 つなので、動かない GIF になりました。動かすには「コマを複製」して、2 コマ目を塗り替えてください。", "info");
+});
+
+// ---- 色を時間で変える（パレットを何枚か取っておき、その間の色を少しずつ作る） ----
+function intIn(id, lo, hi, step, def) {
+  const v = Math.round(+$(id).value / step) * step;
+  const out = Number.isFinite(v) && v > 0 ? Math.max(lo, Math.min(hi, v)) : def;
+  $(id).value = String(out);
+  return out;
+}
+function timeSettings() {
+  return { steps: intIn("time-steps", 1, 60, 1, 8), step_ms: intIn("time-step", 20, 10000, 10, 100),
+           hold_ms: intIn("time-hold", 20, 60000, 10, 1000), loop: $("time-loop").checked };
+}
+function buildKeys() {
+  const el = $("keys");
+  el.textContent = "";
+  doc.keys.forEach((k, i) => {
+    const row = document.createElement("div");
+    row.className = "keyrow";
+    const strip = document.createElement("span");
+    strip.className = "strip";
+    k.pal.forEach((c, n) => { if (n !== doc.trans) { const s = document.createElement("i"); s.style.background = rgbHex(c); strip.appendChild(s); } });
+    const name = document.createElement("input");
+    name.type = "text"; name.value = k.name; name.setAttribute("aria-label", `${i + 1} 番目の色の名前`);
+    name.addEventListener("change", () => { k.name = name.value; dirty = true; });
+    const look = document.createElement("button");
+    look.type = "button"; look.className = "small secondary"; look.textContent = "見る";
+    look.title = "この色を見本として表示する（「このパレットにする」で絵の色にできる）";
+    look.addEventListener("click", () => {
+      stopTime(); finishColorEdit();
+      previewPal = copyPal(k.pal);
+      renderAll(); buildPalette(); updateTone();
+    });
+    const over = document.createElement("button");
+    over.type = "button"; over.className = "small secondary"; over.textContent = "今の色にする";
+    over.title = "取っておいた色を、今の色（見本を表示していれば見本の色）で置き換える";
+    over.addEventListener("click", () => { k.pal = copyPal(previewPal || doc.pal); dirty = true; buildKeys(); });
+    const del = document.createElement("button");
+    del.type = "button"; del.className = "small secondary"; del.textContent = "消す";
+    del.addEventListener("click", () => { stopTime(); doc.keys.splice(i, 1); dirty = true; buildKeys(); });
+    const no = document.createElement("b");
+    no.textContent = String(i + 1);
+    row.append(no, strip, name, look, over, del);
+    el.appendChild(row);
+  });
+  if (!doc.keys.length) el.innerHTML = '<p class="note">まだありません。今の色（昼）を足し、色調を変えて（夕焼け・夜）また足してください。</p>';
+  $("time-play").disabled = $("time-gif").disabled = doc.keys.length < 2;
+}
+$("key-add").addEventListener("click", () => {
+  if (!doc) return;
+  finishColorEdit();
+  const names = ["昼", "夕焼け", "夜", "朝"];
+  doc.keys.push({ name: names[doc.keys.length] || String(doc.keys.length + 1), pal: copyPal(previewPal || doc.pal) });
+  dirty = true;
+  buildKeys();
+});
+function lerpPal(a, b, t) {
+  return a.map((c, i) => [0, 1, 2].map((ch) => Math.round(c[ch] + (b[i][ch] - c[ch]) * t)));
+}
+// GIF のコマの並び：色の移り変わり（止める・間の色）と、コマの動きを、時間の上で合わせる
+function timeline() {
+  const s = timeSettings(), K = doc.keys, n = K.length;
+  const segs = [];
+  const last = s.loop ? n : n - 1;
+  for (let i = 0; i < last; i++) {
+    const a = K[i].pal, b = K[(i + 1) % n].pal;
+    segs.push({ ms: s.hold_ms, pal: a });
+    for (let k = 1; k < s.steps; k++) segs.push({ ms: s.step_ms, pal: lerpPal(a, b, k / s.steps) });
+  }
+  if (!s.loop) segs.push({ ms: s.hold_ms, pal: K[n - 1].pal });
+  const F = doc.frames, out = [];
+  let t = 0, si = 0, segEnd = segs[0].ms, fi = 0, frEnd = F.length > 1 ? F[0].ms : Infinity;
+  const total = segs.reduce((a, g) => a + g.ms, 0);
+  while (t < total) {
+    const end = Math.min(segEnd, frEnd);
+    out.push({ pix: F[fi].pix, fi, pal: segs[si].pal, ms: end - t });
+    t = end;
+    if (t >= segEnd && ++si < segs.length) segEnd += segs[si].ms;
+    if (t >= frEnd) { fi = (fi + 1) % F.length; frEnd += F[fi].ms; }
+  }
+  return out;
+}
+const TIME_MAX_FRAMES = 2000;
+function checkedTimeline() {
+  const seq = timeline();
+  if (seq.length > TIME_MAX_FRAMES) {
+    $("time-msg").textContent = `GIF のコマが ${seq.length} になり、多すぎます（${TIME_MAX_FRAMES} まで）。間のコマを減らすか、コマの時間を長くしてください。`;
+    return null;
+  }
+  const sec = seq.reduce((a, f) => a + f.ms, 0) / 1000;
+  $("time-msg").textContent = `GIF：${seq.length} コマ・1 回り ${sec.toFixed(1)} 秒`;
+  return seq;
+}
+function stopTime() {
+  if (!timeTimer) return;
+  clearTimeout(timeTimer);
+  timeTimer = null;
+  $("time-play").textContent = "▶ 再生";
+  previewPal = null;
+  if (doc) { const fi = timeBack; timeBack = null; gotoFrame(fi === null ? 0 : fi); buildPalette(); updateTone(); }
+}
+$("time-play").addEventListener("click", () => {
+  if (!doc) return;
+  if (timeTimer) { stopTime(); return; }
+  stopPlay();
+  finishColorEdit();
+  const seq = checkedTimeline();
+  if (!seq) return;
+  timeBack = doc.fi;
+  $("time-play").textContent = "■ 止める";
+  let i = 0;
+  const step = () => {
+    const f = seq[i];
+    previewPal = f.pal;
+    doc.fi = f.fi; doc.pix = doc.frames[f.fi].pix;
+    renderAll();
+    timeTimer = setTimeout(() => { i = (i + 1) % seq.length; step(); }, f.ms);
+  };
+  step();
+});
+$("time-gif").addEventListener("click", () => {
+  if (!doc || doc.keys.length < 2) return;
+  stopTime();
+  finishColorEdit();
+  const seq = checkedTimeline();
+  if (!seq) return;
+  download(new Blob([encodeGif(doc.w, doc.h, seq, doc.pal, doc.trans)], { type: "image/gif" }), stem(doc.name) + "_time.gif");
 });
 
 // ---- 開く・保存のボタン ----
@@ -1418,6 +1589,8 @@ window.finishApp = {
   state: () => doc && { w: doc.w, h: doc.h, pal: doc.pal.map(rgbHex), trans: doc.trans, pix: Array.from(doc.pix),
                         cur, zoom, fi: doc.fi, nframes: doc.frames.length, preview: previewPal && previewPal.map(rgbHex), undo: undoStack.length, redo: redoStack.length },
   gifBytes: () => encodeGif(doc.w, doc.h, doc.frames, doc.pal, doc.trans),
+  timeGifBytes: () => encodeGif(doc.w, doc.h, timeline(), doc.pal, doc.trans),
+  timeline: () => timeline().map((f) => ({ fi: f.fi, ms: f.ms, pal: f.pal.map(rgbHex) })),
   frames: () => doc.frames.map((f) => ({ ms: f.ms, pix: Array.from(f.pix) })),
   pngBytes: async () => new Uint8Array(await (await encodeIndexedPng(doc.w, doc.h, doc.pix, doc.pal, doc.trans)).arrayBuffer()),
   workJson: () => workJson(),
