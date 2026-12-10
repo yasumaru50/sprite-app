@@ -50,3 +50,10 @@ def test_html_has_the_frame_tools():
         assert f'id="{id_}"' in html
     # 作業のファイルは版 2（コマ）を書き、版 1 も読める
     assert 'version: 2' in html and "[1, 2].includes(j.version)" in html
+
+
+def test_html_has_the_time_palette_gif():
+    html = _html()
+    for id_ in ("keys", "key-add", "time-steps", "time-step", "time-hold", "time-loop", "time-play", "time-gif"):
+        assert f'id="{id_}"' in html
+    assert "palette_keys" in html
