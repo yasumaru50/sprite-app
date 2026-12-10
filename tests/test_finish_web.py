@@ -83,3 +83,9 @@ def test_still_no_longer_has_clear_and_animate():
     assert not (ROOT / "retrocore" / "still" / "animate.py").exists()
     html = (ROOT / "apps" / "still" / "web" / "template.html").read_text(encoding="utf-8")
     assert 'id="fold-clear"' not in html and 'id="fold-anim"' not in html
+
+
+def test_html_has_brush_and_clipboard():
+    html = _html()
+    for id_ in ("brush", "cb-copy", "cb-cut", "cb-paste", "cb-skip"):
+        assert f'id="{id_}"' in html
