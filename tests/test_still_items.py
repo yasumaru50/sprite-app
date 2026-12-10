@@ -139,8 +139,8 @@ def test_changed_items_are_recorded(inputs):
     assert list(pre["changed"]) == ["find_grid", "width", "smooth"]
     assert pre["changed"]["smooth"] == {"preset": "off", "used": "weak"}
     assert pre["changed"]["width"] == {"preset": None, "used": 64}
-    # 比率に合わせて切り抜く（aspect・anchor）・四角く切り抜く（crop）・透明にする（clear）は、使わないときは values に書かない（前と同じバイト列）
-    assert list(pre["values"]) == [k for k in ITEMS if k not in ("crop", "aspect", "anchor", "clear")]
+    # 比率に合わせて切り抜く（aspect・anchor）・四角く切り抜く（crop）は、使わないときは values に書かない（前と同じバイト列）
+    assert list(pre["values"]) == [k for k in ITEMS if k not in ("crop", "aspect", "anchor")]
     assert pre["values"]["colors"] == 32 and pre["values"]["max_size"] == [1920, 1080]
     # 初めの設定と同じ値を渡しても「変えた」にはならない
     same = convert_still_bytes(inputs["scene"], "s.png", {"colors": 16, "four_bit": True, "smooth": "off"})["info"]
