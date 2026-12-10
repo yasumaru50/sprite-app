@@ -122,28 +122,7 @@
   .mode-mark { color: var(--error-line); font-weight: 600; font-size: 0.9em; }
   details.fold > summary .fold-what { color: var(--muted); font-weight: normal; font-size: 0.82em; }
   details.fold > .fold-body { padding: 4px 12px 12px; }
-  /* 色を入れ替えて動かす（GIF） */
-  .anim-effects { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
-  .anim-effects button { padding: 4px 12px; font-size: 0.9em; background: transparent; color: var(--accent); }
-  .anim-effects button[aria-pressed=true] { background: var(--accent); color: var(--accent-text); }
-  .anim-editor { margin-top: 10px; padding: 10px; border: 1px solid var(--line); border-radius: 6px; }
   button.small { padding: 3px 10px; font-size: 0.85em; }
-  .text-input { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel);
-                color: var(--text); width: 9em; }
-  .anim-stage canvas { display: block; image-rendering: pixelated; image-rendering: crisp-edges; pointer-events: none; }
-  .anim-rect { position: absolute; border: 2px solid #ffd400; outline: 1px solid #000; pointer-events: none; }
-  .anim-rect.other { border: 1px dashed #4cc3ff; outline: none; }
-  .anim-swatches .swatch { cursor: pointer; border: 2px solid transparent; border-radius: 6px; background: transparent;
-                           padding: 2px; font: inherit; font-size: 0.75em; color: var(--muted); }
-  .anim-swatches .swatch[aria-pressed=true] { border-color: var(--accent); }
-  .anim-preview { height: auto; min-height: 80px; max-height: 480px; margin-top: 10px; }
-  .anim-preview img { image-rendering: pixelated; image-rendering: crisp-edges; }
-  /* 選んだ色を透明にする: 透明の所は市松模様で見せる（表示だけ。保存する PNG は透明） */
-  #out-stage img.result { background-color: #ffffff; background-image: linear-gradient(45deg, #c8c8c8 25%, transparent 25%, transparent 75%, #c8c8c8 75%),
-                          linear-gradient(45deg, #c8c8c8 25%, transparent 25%, transparent 75%, #c8c8c8 75%);
-                          background-size: 16px 16px; background-position: 0 0, 8px 8px; }
-  #out-stage.picking img.result { cursor: crosshair; }
-  .clear-list { margin: 6px 0 0; padding-left: 1.4em; font-size: 0.88em; }
 </style>
 </head>
 <body>
@@ -340,32 +319,6 @@
       <div class="view"><h2>結果</h2><div class="stage" id="out-stage"><span class="empty">まだ変換していません</span></div>
         <div class="meta" id="out-meta"></div></div>
     </div>
-    <!-- 選んだ色を透明にする（変換の工程のいちばん最後の項目。結果の絵をクリックして選ぶので、結果のすぐ下に置く。既定で閉じる） -->
-    <details class="fold" id="fold-clear">
-      <summary><span class="fold-name">選んだ色を透明にする</span><span class="fold-mark" id="clear-mark" hidden></span><span class="fold-what">結果の絵の周りなどをクリックして透明にし、透明の PNG で保存する（小物・素材用）</span></summary>
-      <div class="fold-body">
-        <p class="note" id="clear-lead" data-help-name="選んだ色を透明にする">開いている間は、上の「結果」の絵のドットをクリックすると透明にします。透明の所は市松模様で見せます。</p>
-        <div class="controls">
-          <div class="field">
-            <span class="label" id="clear-label">クリックで透明にする所</span>
-            <label class="check"><input type="radio" name="clear-how" id="clear-how-point" value="point" checked> つながった所（同じ色で上下左右につながった所）</label>
-            <label class="check"><input type="radio" name="clear-how" id="clear-how-color" value="color"> その色を全部</label>
-            <small class="help guide" data-help-at="clear-label" data-guide="clear"></small>
-          </div>
-          <div class="field">
-            <span class="label">ボタン</span>
-            <span class="pair">
-              <button type="button" class="secondary" id="clear-corners" disabled>四隅から</button>
-              <button type="button" class="secondary" id="clear-undo" disabled>1 つ戻す</button>
-              <button type="button" class="secondary" id="clear-reset" disabled>全部やめる</button>
-            </span>
-            <small class="help">「四隅から」は 4 つの角のドットをクリックしたのと同じです（背景が 1〜2 色のときに 1 回で済みます）</small>
-          </div>
-        </div>
-        <div class="note" id="clear-status" role="status" aria-live="polite">まだ透明にしていません。</div>
-        <ol class="clear-list" id="clear-list"></ol>
-      </div>
-    </details>
     <h2 style="font-size:1em;margin:14px 0 0" id="pal-title">パレット</h2>
     <div class="note help" data-help-at="pal-title">左から暗い順（0 番がいちばん暗い色。パレットを読んだときはファイルの順のまま）。上が番号と色、下が RGB 各 0〜15（4096 色に丸めたとき）と使ったドット数</div>
     <div class="swatches" id="swatches"></div>
@@ -378,89 +331,6 @@
     </div>
     <small class="help guide" id="palette-save-help" data-guide-extra="save_palette"></small>
 
-    <!-- 色を入れ替えて動かす（GIF）。変換の工程ではないので、変換の項目の「必要なときに開く」とは別。既定で閉じる -->
-    <details class="fold" id="fold-anim">
-      <summary>色を入れ替えて動かす（GIF）<span class="fold-what">選んだ場所の色だけを入れ替えて、窓の瞬き・滝の流れなどの小さな動きを付ける</span></summary>
-      <div class="fold-body">
-        <p class="note" id="anim-lead" data-help-name="色を入れ替えて動かす">ドットは動かさず、色だけを入れ替えます（新しい色は作りません）。効果は 4 つまで。</p>
-        <small class="help guide" data-help-at="anim-lead" data-guide-anim="animate"></small>
-        <div class="controls">
-          <div class="field">
-            <span class="label" id="anim-src-label">使う絵</span>
-            <label class="check"><input type="radio" name="anim-src" id="anim-src-result" value="result" checked> 今の変換の結果を使う</label>
-            <label class="check"><input type="radio" name="anim-src" id="anim-src-file" value="file"> PNG を読み込む</label>
-            <input type="file" id="anim-file" accept="image/png,.png" aria-label="動かす PNG" disabled>
-            <span class="note" id="anim-src-status" role="status" aria-live="polite">まだ絵がありません（変換するか、PNG を読み込んでください）</span>
-            <small class="help">仕上げた PNG（Pixelorama で直したものなど）も使えます。インデックスカラーの PNG なら、色の番号は PNG のパレットの順です</small>
-          </div>
-          <div class="field">
-            <label for="anim-scale">GIF の拡大</label>
-            <select id="anim-scale"></select>
-            <small class="help">GIF の 1 ドットを何倍の正方形にするか（CLI の --scale）</small>
-          </div>
-        </div>
-
-        <div class="anim-effects" id="anim-tabs" role="group" aria-label="効果"></div>
-        <div class="anim-editor" id="anim-editor" hidden>
-          <div class="controls">
-            <div class="field">
-              <label for="anim-mode" id="anim-mode-label">動き方</label>
-              <select id="anim-mode"></select>
-              <small class="help guide" data-help-at="anim-mode-label" data-guide-anim="blink"></small>
-              <small class="help guide" data-help-at="anim-mode-label" data-guide-anim="cycle"></small>
-            </div>
-            <div class="field">
-              <span class="label" id="anim-colors-label">色の並び（下のパレットをクリックした順）</span>
-              <span class="pair"><output id="anim-colors" aria-labelledby="anim-colors-label">（まだ選んでいません）</output>
-                <button type="button" class="secondary small" id="anim-colors-back">1 つ戻す</button>
-                <button type="button" class="secondary small" id="anim-colors-clear">並びを消す</button></span>
-              <small class="help guide" data-help-at="anim-colors-label" data-guide-anim="colors"></small>
-            </div>
-            <div class="field">
-              <label for="anim-ms" id="anim-ms-label">時間（ミリ秒。10 単位）</label>
-              <input type="number" id="anim-ms" min="10" step="10">
-              <small class="help guide" data-help-at="anim-ms-label" data-guide-anim="timing"></small>
-            </div>
-            <div class="field">
-              <label for="anim-lengths">長さ（色ごとの回数。空なら全部 1）</label>
-              <input type="text" id="anim-lengths" placeholder="例 6,1" inputmode="numeric" class="text-input">
-            </div>
-            <div class="field" id="anim-direction-field">
-              <label for="anim-direction">向き</label>
-              <select id="anim-direction"></select>
-            </div>
-            <div class="field" id="anim-stagger-field">
-              <label class="check" id="anim-stagger-label"><input type="checkbox" id="anim-stagger"> ずらす</label>
-              <span class="pair">種 <input type="number" id="anim-seed" min="0" step="1" value="0" aria-label="ずらしの種"></span>
-              <small class="help guide" data-help-at="anim-stagger-label" data-guide-anim="stagger"></small>
-            </div>
-          </div>
-          <div class="field crop-field" style="margin-top:10px">
-            <span class="label" id="anim-rects-label">場所（絵の上をドラッグして四角を描く。いくつでも）</span>
-            <div class="crop-stage anim-stage" id="anim-stage" aria-labelledby="anim-rects-label"><span class="empty">絵があると、ここで四角を描けます</span></div>
-            <span class="note" id="anim-rects-list" role="status" aria-live="polite"></span>
-            <span class="pair"><button type="button" class="secondary small" id="anim-rect-back">最後の四角を消す</button>
-              <button type="button" class="secondary small" id="anim-rect-clear">四角を全部消す</button>
-              <button type="button" class="secondary small" id="anim-remove">この効果を消す</button></span>
-            <small class="help guide" data-help-at="anim-rects-label" data-guide-anim="rects"></small>
-          </div>
-          <div class="swatches anim-swatches" id="anim-swatches" aria-label="パレット（クリックで色の並びに足す）"></div>
-        </div>
-
-        <div class="actions">
-          <button type="button" id="anim-run" disabled>動きを見る（GIF を作る）</button>
-          <a class="button secondary" id="anim-dl-gif" aria-disabled="true">GIF を保存</a>
-          <a class="button secondary" id="anim-dl-json" aria-disabled="true">JSON を保存</a>
-          <button type="button" class="secondary" id="anim-save-settings" disabled>効果の設定を保存</button>
-          <label class="button secondary" for="anim-settings-file">効果の設定を読む</label>
-          <input type="file" id="anim-settings-file" accept=".json,application/json" hidden>
-        </div>
-        <div id="anim-error" class="message error" hidden></div>
-        <div id="anim-warn" class="message warn" hidden></div>
-        <div class="stage anim-preview" id="anim-preview"><span class="empty">「動きを見る」を押すと、ここで動きます</span></div>
-        <div class="meta" id="anim-meta"></div>
-      </div>
-    </details>
   </section>
 
   <footer>
@@ -477,7 +347,6 @@
 // ---- Web Worker（変換中も画面が固まらないよう、Python は別のスレッドで動かす） ----
 let pyodide = null;
 let stillForWeb = null, paletteReadForWeb = null, paletteSaveForWeb = null, imageSizeForWeb = null;
-let animSourceForWeb = null, animateForWeb = null, animSettingsForWeb = null, clearPickForWeb = null;
 async function init(indexURL, sources) {
   importScripts(indexURL + "pyodide.js");
   pyodide = await loadPyodide({ indexURL });
@@ -491,27 +360,18 @@ async function init(indexURL, sources) {
   pyodide.runPython([
     "import sys",
     `sys.path.insert(0, "${root}")`,
-    "from retrocore.still.convert import still_for_web, palette_read_for_web, palette_save_for_web, image_size_for_web, clear_pick_for_web",
+    "from retrocore.still.convert import still_for_web, palette_read_for_web, palette_save_for_web, image_size_for_web",
     "def still_app_convert(js_bytes, name, settings_json):",
     "    return still_for_web(js_bytes.to_bytes(), name, settings_json)",
     "def still_app_palette_read(js_bytes, name):",
     "    return palette_read_for_web(js_bytes.to_bytes(), name)",
     "def still_app_image_size(js_bytes):",
     "    return image_size_for_web(js_bytes.to_bytes())",
-    "from retrocore.still.animate import source_for_web, animate_for_web, settings_read_for_web",
-    "def still_app_anim_source(js_bytes):",
-    "    return source_for_web(js_bytes.to_bytes())",
-    "def still_app_animate(js_bytes, name, settings_json):",
-    "    return animate_for_web(js_bytes.to_bytes(), name, settings_json)",
   ].join("\n"));
-  animSourceForWeb = pyodide.globals.get("still_app_anim_source");
-  animateForWeb = pyodide.globals.get("still_app_animate");
-  animSettingsForWeb = pyodide.globals.get("settings_read_for_web");
   stillForWeb = pyodide.globals.get("still_app_convert");
   paletteReadForWeb = pyodide.globals.get("still_app_palette_read");
   paletteSaveForWeb = pyodide.globals.get("palette_save_for_web");
   imageSizeForWeb = pyodide.globals.get("still_app_image_size");
-  clearPickForWeb = pyodide.globals.get("clear_pick_for_web");
 }
 self.onmessage = async (ev) => {
   const msg = ev.data;
@@ -526,25 +386,9 @@ self.onmessage = async (ev) => {
       // 切り抜く範囲の数の元になる、画像の大きさ（Python が読む画素。向きを直す・直さないの両方）
       const json = imageSizeForWeb(new Uint8Array(msg.bytes));
       self.postMessage({ type: "result", id: msg.id, result: JSON.parse(json) });
-    } else if (msg.type === "clear-pick") {
-      // 選んだ色を透明にする（その色を全部）: クリックしたドットの、透明にする前の色の番号
-      const json = clearPickForWeb(msg.x, msg.y);
-      self.postMessage({ type: "result", id: msg.id, result: JSON.parse(json) });
     } else if (msg.type === "palette-read") {
       // パレットを読む: CLI の --palette と同じ読み方
       const json = paletteReadForWeb(new Uint8Array(msg.bytes), msg.name);
-      self.postMessage({ type: "result", id: msg.id, result: JSON.parse(json) });
-    } else if (msg.type === "anim-source") {
-      // 色を入れ替えて動かす: 絵の大きさとパレット（番号の順）
-      const json = animSourceForWeb(new Uint8Array(msg.bytes));
-      self.postMessage({ type: "result", id: msg.id, result: JSON.parse(json) });
-    } else if (msg.type === "animate") {
-      // 色を入れ替えて動かす: CLI の animate と同じ関数で GIF と JSON を作る
-      const json = animateForWeb(new Uint8Array(msg.bytes), msg.name, JSON.stringify(msg.settings));
-      self.postMessage({ type: "result", id: msg.id, result: JSON.parse(json) });
-    } else if (msg.type === "anim-settings") {
-      // 効果の設定を確かめる（保存・読み込み。CLI の --effects と同じ読み方）
-      const json = animSettingsForWeb(msg.text);
       self.postMessage({ type: "result", id: msg.id, result: JSON.parse(json) });
     } else if (msg.type === "palette-save") {
       // パレットを保存: CLI の --save-palette と同じ中身（PNG の番号の順）
@@ -585,14 +429,6 @@ for (const el of document.querySelectorAll("[data-guide]")) {
 }
 for (const el of document.querySelectorAll("[data-guide-extra]")) {   // 項目でないもの（パレット）
   const g = SPEC.guide.extras[el.dataset.guideExtra];
-  guideLines(el, g.lines);
-  const cli = document.createElement("span");
-  cli.className = "guide-cli";
-  cli.textContent = `CLI の ${g.cli}`;
-  el.appendChild(cli);
-}
-for (const el of document.querySelectorAll("[data-guide-anim]")) {   // 色を入れ替えて動かす（CLI の animate）
-  const g = SPEC.guide.animate[el.dataset.guideAnim];
   guideLines(el, g.lines);
   const cli = document.createElement("span");
   cli.className = "guide-cli";
@@ -851,37 +687,8 @@ function currentSettings() {
     outline: $("outline").checked,
     canvas: cw === "" ? null : [intField("canvas-w", "キャンバスの幅"), intField("canvas-h", "キャンバスの高さ")],
     ...(stillPalette.colors ? { palette: stillPalette.colors } : {}),   // 選んだときだけ送る（無いときは前と同じ）
-    ...(clearSetting() ? { clear: clearSetting() } : {}),   // 透明にする所（使うときだけ。CLI の --clear・--clear-color・--clear-corners）
   };
 }
-// ---- 選んだ色を透明にする（CLI の --clear X,Y・--clear-color 番号・--clear-corners と同じ値）。押した順に覚え、「1 つ戻す」で後ろから消す ----
-const clearActs = [];   // {type: "point", x, y} | {type: "color", index, hex} | {type: "corners"}
-function clearSetting() {
-  if (!clearActs.length) return null;
-  return { points: clearActs.filter((a) => a.type === "point").map((a) => [a.x, a.y]),
-           colors: clearActs.filter((a) => a.type === "color").map((a) => a.index),
-           corners: clearActs.some((a) => a.type === "corners") };
-}
-function clearRefresh(info) {
-  const n = clearActs.length;
-  $("clear-mark").hidden = !n;
-  $("clear-mark").textContent = n ? `（${n} 件）` : "";
-  $("clear-undo").disabled = $("clear-reset").disabled = !n || busy;
-  $("clear-corners").disabled = !outImg || busy || clearActs.some((a) => a.type === "corners");
-  $("out-stage").classList.toggle("picking", $("fold-clear").open && !!outImg);
-  const list = $("clear-list");
-  list.innerHTML = "";
-  for (const a of clearActs) {
-    const li = document.createElement("li");
-    li.textContent = a.type === "point" ? `つながった所 ${a.x},${a.y}` : a.type === "color" ? `その色を全部 ${a.index} 番（${a.hex}）` : "四隅から";
-    list.appendChild(li);
-  }
-  if (info !== undefined) {
-    $("clear-status").textContent = !n ? "まだ透明にしていません。"
-      : info ? `透明にしたドット ${info.cleared}（透明の番号 ${info.index}。保存する PNG は透明つき）` : "透明にできませんでした（「1 つ戻す」で戻せます）。";
-  }
-}
-
 // ---- 画面の表示 ----
 let worker = null, nextId = 1, ready = false, busy = false;
 const pending = new Map();
@@ -992,7 +799,6 @@ $("show-outline-overlay").addEventListener("change", render);
 
 function clearResult(text) {
   outImg = null;
-  animResultChanged(null, "");   // 色を入れ替えて動かす: 前の結果は使わない（変換し直したら、その結果に替える）
   overlayImg = dotsOverlayImg = outlineImg = ditherImg = null;
   for (const u of [outPngUrl, outJsonUrl, overlayUrl, dotsOverlayUrl, outlineUrl, ditherUrl]) if (u) URL.revokeObjectURL(u);
   outPngUrl = outJsonUrl = overlayUrl = dotsOverlayUrl = outlineUrl = ditherUrl = null;
@@ -1150,8 +956,6 @@ async function useFile(file) {
   try { crop.img = await loadImage(srcUrl); } catch (e) { crop.img = null; }
   crop.sizes = null;
   cropSet(null);
-  clearActs.length = 0;   // 透明にする所も画像ごとのもの
-  clearRefresh("");
   cropRender();
   if (ready) await cropFetchSizes();
   $("src-meta").textContent = srcImg ? `${file.name}（${srcImg.naturalWidth}×${srcImg.naturalHeight}px）` : file.name;
@@ -1200,20 +1004,18 @@ const ITEM_NAMES = { orient: "写真の向き", crop: "四角く切り抜く", f
   anchor: "切る位置", max_size: "大きさの上限",
   smooth: "色の塊をまとめる", colors: "色数", four_bit: "4096 色に丸める", keep_darkest: "いちばん暗い色",
   merge_similar: "似た色をまとめる", dither: "ディザ", tidy_dots: "孤立したドット", tidy_pattern: "模様を整える", outline: "輪郭の線",
-  canvas: "余白（キャンバス）", clear: "選んだ色を透明にする" };
+  canvas: "余白（キャンバス）" };
 function outName() { return srcFile && srcFile.name ? srcFile.name.replace(/\.[^.]+$/, "") : "still"; }
 
-// quiet: 透明にする所だけを変えたとき（結果の絵を消さずに、届いてから替える。変換の前までは取っておいた結果を使うので速い）
-async function runConvert(quiet = false) {
+async function runConvert() {
   if (busy || !ready || !srcBytes) return;
   let settings;
   try { settings = currentSettings(); } catch (e) { showError(e.message); return; }
   showError("");
   busy = true;
   updateButtons();
-  clearRefresh();
-  if (!quiet) clearResult("変換しています…");
-  setStatus(quiet ? "透明にしています…" : "変換しています…（大きな画像では数十秒かかることがあります）", true);
+  clearResult("変換しています…");
+  setStatus("変換しています…（大きな画像では数十秒かかることがあります）", true);
   const t0 = performance.now();
   try {
     const { result } = await call({ type: "convert", bytes: srcBytes.slice().buffer, name: srcFile.name, settings });
@@ -1221,12 +1023,9 @@ async function runConvert(quiet = false) {
       clearResult("変換できませんでした");
       showError(result.error, result.detail ? result.detail + "\nブラウザ: " + navigator.userAgent : "", result.candidates || []);
       setStatus("", false);
-      clearRefresh(null);
       return;
     }
-    if (quiet) clearResult("");
     const png = decodeBase64(result.png_base64);
-    animResultChanged(png, `${outName()}.png`);   // 色を入れ替えて動かす（今の変換の結果を使うとき）
     outPngUrl = URL.createObjectURL(new Blob([png], { type: "image/png" }));
     outJsonUrl = URL.createObjectURL(new Blob([result.json_text], { type: "application/json" }));
     outImg = await loadImage(outPngUrl);
@@ -1252,7 +1051,6 @@ async function runConvert(quiet = false) {
       + (result.tidy_dots ? `、孤立したドットを置き換えた数 ${result.tidy_dots.changed}` : "")
       + (result.outline ? `、輪郭の線を引いたドット ${result.outline.drawn}` : "")
       + (result.pattern ? `、模様を整えた範囲 ${result.pattern.regions} か所（${result.pattern.changed} ドット）` : "")
-      + (result.clear ? `、透明にしたドット ${result.clear.cleared}` : "")
       + (info.preset ? `。初めの設定から変えた項目: ${Object.keys(info.preset.changed).map((k) => ITEM_NAMES[k] || k).join("・")}` : "");
     if (result.overlay_base64) {
       overlayUrl = URL.createObjectURL(new Blob([decodeBase64(result.overlay_base64)], { type: "image/png" }));
@@ -1292,49 +1090,17 @@ async function runConvert(quiet = false) {
     $("dl-palette-gpl").disabled = $("dl-palette-hex").disabled = false;
     showWarnings(result.warnings);
     render();
-    setStatus(`${quiet ? "透明にしました" : "変換しました"}（${((performance.now() - t0) / 1000).toFixed(1)} 秒）。`, false);
-    clearRefresh(result.clear || null);
+    setStatus(`変換しました（${((performance.now() - t0) / 1000).toFixed(1)} 秒）。`, false);
   } catch (e) {
     clearResult("変換できませんでした");
     showError("思いがけないエラーで変換できませんでした。", (e && e.detail) || String(e));
     setStatus("", false);
-    clearRefresh(null);
   } finally {
     busy = false;
     updateButtons();
-    clearRefresh();
   }
 }
 $("run").addEventListener("click", () => runConvert());
-
-// 選んだ色を透明にする: 開いている間、結果の絵のドットをクリックすると透明にする（位置は出力のドットの単位）
-$("out-stage").addEventListener("click", async (ev) => {
-  if (!$("fold-clear").open || !outImg || busy || ev.target !== outImg) return;
-  const r = outImg.getBoundingClientRect();
-  const x = Math.floor((ev.clientX - r.left) * outImg.naturalWidth / r.width);
-  const y = Math.floor((ev.clientY - r.top) * outImg.naturalHeight / r.height);
-  if (x < 0 || y < 0 || x >= outImg.naturalWidth || y >= outImg.naturalHeight) return;
-  if ($("clear-how-color").checked) {
-    const { result } = await call({ type: "clear-pick", x, y });
-    if (!result.ok) { $("clear-status").textContent = result.error; return; }
-    if (clearActs.some((a) => a.type === "color" && a.index === result.index)) {
-      $("clear-status").textContent = `${result.index} 番の色は、もう「その色を全部」で透明にしています。`;
-      return;
-    }
-    clearActs.push({ type: "color", index: result.index, hex: result.hex });
-  } else {
-    clearActs.push({ type: "point", x, y });
-  }
-  runConvert(true);
-});
-$("clear-corners").addEventListener("click", () => {
-  if (clearActs.some((a) => a.type === "corners")) return;
-  clearActs.push({ type: "corners" });
-  runConvert(true);
-});
-$("clear-undo").addEventListener("click", () => { clearActs.pop(); runConvert(true); });
-$("clear-reset").addEventListener("click", () => { clearActs.length = 0; runConvert(true); });
-$("fold-clear").addEventListener("toggle", () => clearRefresh());
 
 // ---- パレット（CLI の --palette・--save-palette と同じ関数） ----
 function paletteShow(text) {
@@ -1377,325 +1143,6 @@ async function paletteSave(ext) {
 $("dl-palette-gpl").addEventListener("click", () => paletteSave("gpl"));
 $("dl-palette-hex").addEventListener("click", () => paletteSave("hex"));
 
-// ---- 色を入れ替えて動かす（GIF）。CLI の `python -m apps.still animate` と同じ関数（retrocore/still/animate.py）を通す ----
-const ANIM = SPEC.animate;
-const anim = { result: null, src: null, img: null, imgUrl: null, zoom: 1, effects: [], cur: -1,
-               gifUrl: null, jsonUrl: null, gifImg: null, busy: false, drawing: null };
-for (let z = ANIM.scale.min; z <= ANIM.scale.max; z++) $("anim-scale").add(new Option(`${z} 倍`, String(z)));
-$("anim-scale").value = String(ANIM.scale.default);
-for (const m of ANIM.modes) $("anim-mode").add(new Option(m.label, m.value));
-for (const d of ANIM.directions) $("anim-direction").add(new Option(d.label, d.value));
-$("anim-ms").max = ANIM.max_ms;
-const MODE_LABEL = Object.fromEntries(ANIM.modes.map((m) => [m.value, m.label]));
-function animNewEffect() {
-  return { mode: "blink", colors: [], ms: ANIM.default_ms, lengths: "", rects: [], direction: "forward", stagger: false, seed: 0 };
-}
-function animBase() {
-  const name = anim.src ? anim.src.name : "still.png";
-  return `${name.replace(/\.[^.]+$/, "")}_anim`;
-}
-function animSettings() {   // Python（CLI の --effects と同じ形）に渡す設定
-  return {
-    effects: anim.effects.map((e) => ({
-      mode: e.mode, colors: e.colors.slice(), ms: e.ms === "" ? null : Number(e.ms),
-      lengths: e.lengths.trim(), rects: e.rects.map((r) => r.slice()),
-      ...(e.mode === "cycle" ? { direction: e.direction } : { stagger: e.stagger, ...(e.stagger ? { seed: Number(e.seed) || 0 } : {}) }),
-    })),
-    scale: Number($("anim-scale").value),
-  };
-}
-function animShowError(text) { $("anim-error").hidden = !text; $("anim-error").textContent = text || ""; }
-function animShowWarnings(list) {
-  $("anim-warn").hidden = !list.length;
-  $("anim-warn").textContent = list.map((w) => `警告: ${w}`).join("\n");
-}
-function animClearOutput(text) {
-  for (const u of [anim.gifUrl, anim.jsonUrl]) if (u) URL.revokeObjectURL(u);
-  anim.gifUrl = anim.jsonUrl = anim.gifImg = null;
-  setLink("anim-dl-gif", null);
-  setLink("anim-dl-json", null);
-  $("anim-preview").innerHTML = `<span class="empty">${text || "「動きを見る」を押すと、ここで動きます"}</span>`;
-  $("anim-meta").textContent = "";
-  animShowWarnings([]);
-}
-function animUpdateButtons() {
-  const ok = ready && !!anim.src && anim.effects.length > 0 && !anim.busy;
-  $("anim-run").disabled = !ok;
-  $("anim-save-settings").disabled = !ready || anim.effects.length === 0 || anim.busy;
-}
-function animChanged() {   // 設定を変えたら、前の GIF は消す（古い GIF を保存しないように）
-  animClearOutput(anim.src && anim.effects.length ? "設定を変えました。「動きを見る」を押してください" : "");
-  animRenderTabs();
-  animRenderEditor();
-  animDrawRects();
-  animUpdateButtons();
-}
-function animRenderTabs() {
-  const box = $("anim-tabs");
-  box.innerHTML = "";
-  anim.effects.forEach((e, i) => {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.setAttribute("aria-pressed", String(i === anim.cur));
-    b.textContent = `効果 ${i + 1}（${MODE_LABEL[e.mode]}${e.colors.length ? " " + e.colors.join(",") : ""}）`;
-    b.addEventListener("click", () => { anim.cur = i; animRenderTabs(); animRenderEditor(); animDrawRects(); });
-    box.appendChild(b);
-  });
-  const add = document.createElement("button");
-  add.type = "button";
-  add.id = "anim-add";
-  add.textContent = anim.effects.length ? "＋ 効果を足す" : "＋ 効果を足す（ここから始めます）";
-  add.disabled = anim.effects.length >= ANIM.max_effects;
-  if (add.disabled) add.title = `効果は ${ANIM.max_effects} つまでです`;
-  add.addEventListener("click", () => {
-    anim.effects.push(animNewEffect());
-    anim.cur = anim.effects.length - 1;
-    animChanged();
-  });
-  box.appendChild(add);
-}
-function animRenderEditor() {
-  const e = anim.effects[anim.cur];
-  $("anim-editor").hidden = !e;
-  if (!e) return;
-  $("anim-mode").value = e.mode;
-  $("anim-colors").textContent = e.colors.length ? e.colors.join(",") + (e.colors.length < 2 ? "（あと 1 つ以上）" : "") : "（まだ選んでいません）";
-  $("anim-ms").value = String(e.ms);
-  $("anim-lengths").value = e.lengths;
-  $("anim-direction").value = e.direction;
-  $("anim-stagger").checked = e.stagger;
-  $("anim-seed").value = String(e.seed);
-  $("anim-seed").disabled = !e.stagger;
-  $("anim-direction-field").hidden = e.mode !== "cycle";
-  $("anim-stagger-field").hidden = e.mode !== "blink";
-  $("anim-rects-list").textContent = e.rects.length
-    ? e.rects.map((r, i) => `四角 ${i + 1}: X ${r[0]}・Y ${r[1]}・幅 ${r[2]}・高さ ${r[3]}`).join("　")
-    : "四角がありません（絵の全体が場所になります）";
-  $("anim-rect-back").disabled = $("anim-rect-clear").disabled = !e.rects.length;
-  for (const el of $("anim-swatches").querySelectorAll(".swatch")) {
-    const k = e.colors.indexOf(Number(el.dataset.index));
-    el.setAttribute("aria-pressed", String(k >= 0));
-    el.querySelector(".order").textContent = k >= 0 ? `${k + 1} 番目` : "";
-  }
-}
-function animRenderSource() {
-  const stage = $("anim-stage");
-  stage.innerHTML = "";
-  $("anim-swatches").innerHTML = "";
-  if (!anim.src || !anim.img) {
-    stage.innerHTML = '<span class="empty">絵があると、ここで四角を描けます</span>';
-    return;
-  }
-  const { width: w, height: h } = anim.src;
-  const room = stage.parentElement.clientWidth - 2;
-  const maxW = Math.max(160, Math.min(room > 0 ? room : 640, 900)), maxH = 480;
-  let z = Math.min(8, maxW / w, maxH / h);
-  if (z >= 1) z = Math.floor(z);
-  anim.zoom = z;
-  anim.img.style.cssText = `width:${w * z}px;height:${h * z}px;image-rendering:pixelated`;
-  anim.img.alt = "動かす場所を描く絵";
-  const clip = document.createElement("div");
-  clip.className = "crop-stage-clip";
-  clip.id = "anim-rects";
-  stage.append(anim.img, clip);
-  for (const p of anim.src.palette) {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = "swatch";
-    b.dataset.index = String(p.index);
-    b.innerHTML = '<span class="chip"></span><b></b><span class="order"></span>';
-    b.querySelector(".chip").style.background = p.alpha < 128 ? "repeating-conic-gradient(#bbb 0 25%, #fff 0 50%) 0 0 / 10px 10px" : p.hex;
-    b.querySelector("b").textContent = `${p.index} ${p.hex}`;
-    b.title = `${p.index} 番 ${p.hex}（${p.count} ドット）。クリックで色の並びに足す`;
-    b.addEventListener("click", () => animPickColor(p.index));
-    $("anim-swatches").appendChild(b);
-  }
-  animDrawRects();
-}
-function animDrawRects() {
-  const clip = $("anim-rects");
-  if (!clip) return;
-  clip.innerHTML = "";
-  const z = anim.zoom;
-  const put = (r, cls) => {
-    const d = document.createElement("div");
-    d.className = cls;
-    d.style.left = `${r[0] * z}px`;
-    d.style.top = `${r[1] * z}px`;
-    d.style.width = `${r[2] * z}px`;
-    d.style.height = `${r[3] * z}px`;
-    clip.appendChild(d);
-  };
-  anim.effects.forEach((e, i) => { if (i !== anim.cur) for (const r of e.rects) put(r, "anim-rect other"); });
-  const e = anim.effects[anim.cur];
-  if (e) for (const r of e.rects) put(r, "anim-rect");
-  if (anim.drawing) put(anim.drawing, "anim-rect");
-}
-function animPickColor(index) {
-  const e = anim.effects[anim.cur];
-  if (!e) return;
-  if (e.colors.includes(index)) {
-    $("anim-colors").textContent = `${e.colors.join(",")}（${index} 番はもう並びにあります）`;
-    return;
-  }
-  e.colors.push(index);
-  animChanged();
-}
-// 絵の上をドラッグして四角を描く（四角く切り抜くと同じ作り。座標はドットの単位で、始めと今のドットを両方含む四角）
-function animPoint(ev) {
-  const b = anim.img.getBoundingClientRect();
-  const x = Math.floor((ev.clientX - b.left) / anim.zoom), y = Math.floor((ev.clientY - b.top) / anim.zoom);
-  return [Math.min(anim.src.width - 1, Math.max(0, x)), Math.min(anim.src.height - 1, Math.max(0, y))];
-}
-function animRectOf([ax, ay], [bx, by]) {
-  return [Math.min(ax, bx), Math.min(ay, by), Math.abs(bx - ax) + 1, Math.abs(by - ay) + 1];
-}
-attachRectDrag($("anim-stage"), {
-  canStart: () => !!(anim.img && anim.src && anim.effects[anim.cur]),
-  point: animPoint,
-  onStart: (a) => { anim.drawing = animRectOf(a, a); animDrawRects(); },
-  onMove: (a, b) => { anim.drawing = animRectOf(a, b); animDrawRects(); },
-  onEnd: (done) => {
-    const r = anim.drawing;
-    anim.drawing = null;
-    if (done && r) anim.effects[anim.cur].rects.push(r);
-    animChanged();
-  },
-});
-$("anim-mode").addEventListener("change", () => { anim.effects[anim.cur].mode = $("anim-mode").value; animChanged(); });
-$("anim-ms").addEventListener("input", () => { anim.effects[anim.cur].ms = $("anim-ms").value; animClearOutput("設定を変えました。「動きを見る」を押してください"); });
-$("anim-lengths").addEventListener("input", () => { anim.effects[anim.cur].lengths = $("anim-lengths").value; animClearOutput("設定を変えました。「動きを見る」を押してください"); });
-$("anim-direction").addEventListener("change", () => { anim.effects[anim.cur].direction = $("anim-direction").value; animChanged(); });
-$("anim-stagger").addEventListener("change", () => { anim.effects[anim.cur].stagger = $("anim-stagger").checked; animChanged(); });
-$("anim-seed").addEventListener("input", () => { anim.effects[anim.cur].seed = $("anim-seed").value; animClearOutput("設定を変えました。「動きを見る」を押してください"); });
-$("anim-scale").addEventListener("change", () => animClearOutput("設定を変えました。「動きを見る」を押してください"));
-$("anim-colors-back").addEventListener("click", () => { anim.effects[anim.cur].colors.pop(); animChanged(); });
-$("anim-colors-clear").addEventListener("click", () => { anim.effects[anim.cur].colors = []; animChanged(); });
-$("anim-rect-back").addEventListener("click", () => { anim.effects[anim.cur].rects.pop(); animChanged(); });
-$("anim-rect-clear").addEventListener("click", () => { anim.effects[anim.cur].rects = []; animChanged(); });
-$("anim-remove").addEventListener("click", () => {
-  anim.effects.splice(anim.cur, 1);
-  anim.cur = Math.min(anim.cur, anim.effects.length - 1);
-  animChanged();
-});
-
-// 使う絵（今の変換の結果か、読み込んだ PNG）
-async function animSetSource(bytes, name) {
-  anim.src = null;
-  if (anim.imgUrl) URL.revokeObjectURL(anim.imgUrl);
-  anim.img = anim.imgUrl = null;
-  if (!bytes) {
-    $("anim-src-status").textContent = $("anim-src-file").checked ? "PNG を選んでください" : "まだ絵がありません（変換するか、PNG を読み込んでください）";
-    animRenderSource();
-    animChanged();
-    return;
-  }
-  if (!ready) { $("anim-src-status").textContent = "準備ができてから選んでください"; return; }
-  const { result } = await call({ type: "anim-source", bytes: bytes.slice().buffer });
-  if (!result.ok) {
-    $("anim-src-status").textContent = `読めませんでした: ${result.error}`;
-    animRenderSource();
-    animChanged();
-    return;
-  }
-  anim.src = { bytes, name, ...result };
-  anim.imgUrl = URL.createObjectURL(new Blob([bytes], { type: "image/png" }));
-  anim.img = await loadImage(anim.imgUrl);
-  $("anim-src-status").textContent = `${name}（${result.width}×${result.height} ドット、パレット ${result.palette.length} 色。`
-    + `${result.indexed_png ? "PNG のパレットの順" : "暗い順"}）`;
-  if (!anim.effects.length) { anim.effects.push(animNewEffect()); anim.cur = 0; }
-  animRenderSource();
-  animChanged();
-}
-function animUseCurrent() {
-  if ($("anim-src-result").checked) animSetSource(anim.result && anim.result.bytes, anim.result && anim.result.name);
-}
-function animResultChanged(bytes, name) {   // 変換し直したとき（今の変換の結果を使うなら、その絵に替える）
-  anim.result = bytes ? { bytes, name } : null;
-  animUseCurrent();
-}
-for (const id of ["anim-src-result", "anim-src-file"]) {
-  $(id).addEventListener("change", () => {
-    $("anim-file").disabled = !$("anim-src-file").checked;
-    if ($("anim-src-result").checked) animUseCurrent();
-    else { $("anim-file").value = ""; animSetSource(null, ""); }
-  });
-}
-$("anim-file").addEventListener("change", async () => {
-  const f = $("anim-file").files[0];
-  if (!f) return;
-  animSetSource(new Uint8Array(await f.arrayBuffer()), f.name);
-});
-$("fold-anim").addEventListener("toggle", () => { if ($("fold-anim").open) animRenderSource(); });
-
-async function animRun() {
-  if (anim.busy || !anim.src) return;
-  animShowError("");
-  anim.busy = true;
-  animUpdateButtons();
-  animClearOutput("GIF を作っています…");
-  const t0 = performance.now();
-  try {
-    const { result } = await call({ type: "animate", bytes: anim.src.bytes.slice().buffer, name: anim.src.name, settings: animSettings() });
-    if (!result.ok) {
-      animClearOutput("GIF を作れませんでした");
-      animShowError(result.error + (result.detail ? "\n" + result.detail : ""));
-      return;
-    }
-    const base = animBase();
-    anim.gifUrl = URL.createObjectURL(new Blob([decodeBase64(result.gif_base64)], { type: "image/gif" }));
-    anim.jsonUrl = URL.createObjectURL(new Blob([result.json_text], { type: "application/json" }));
-    setLink("anim-dl-gif", anim.gifUrl, `${base}.gif`);
-    setLink("anim-dl-json", anim.jsonUrl, `${base}.json`);
-    anim.gifImg = await loadImage(anim.gifUrl);
-    anim.gifImg.id = "anim-gif";
-    anim.gifImg.alt = "色を入れ替えて動かした GIF";
-    anim.gifImg.style.width = `${anim.src.width * Math.max(1, anim.zoom)}px`;
-    $("anim-preview").innerHTML = "";
-    $("anim-preview").appendChild(anim.gifImg);
-    $("anim-meta").textContent = `${result.frames} コマ（GIF では ${result.gif.durations.length} 枚）、1 周 ${result.loop_ms} ミリ秒、`
-      + `拡大 ${result.gif.scale} 倍（${((performance.now() - t0) / 1000).toFixed(1)} 秒）。`
-      + result.effects.map((e, i) => `効果 ${i + 1}: 動くドット ${e.moving}`
-        + (e.blobs !== undefined ? `（塊 ${e.blobs} 個）` : "")
-        + (e.outside.reduce((a, b) => a + b, 0) ? `・並びの色は場所の外にも ${e.outside.reduce((a, b) => a + b, 0)} ドット（外は動きません）` : "")).join("　");
-    animShowWarnings(result.warnings);
-  } catch (e) {
-    animClearOutput("GIF を作れませんでした");
-    animShowError("思いがけないエラーで GIF を作れませんでした。\n" + ((e && e.detail) || String(e)));
-  } finally {
-    anim.busy = false;
-    animUpdateButtons();
-  }
-}
-$("anim-run").addEventListener("click", animRun);
-$("anim-save-settings").addEventListener("click", async () => {
-  animShowError("");
-  const { result } = await call({ type: "anim-settings", text: JSON.stringify(animSettings()) });
-  if (!result.ok) { animShowError(`保存できませんでした: ${result.error}`); return; }
-  const url = URL.createObjectURL(new Blob([result.text], { type: "application/json" }));
-  const a = document.createElement("a");
-  a.href = url; a.download = `${animBase().replace(/_anim$/, "")}.effects.json`;
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 10000);
-});
-$("anim-settings-file").addEventListener("change", async () => {
-  const f = $("anim-settings-file").files[0];
-  $("anim-settings-file").value = "";
-  if (!f) return;
-  animShowError("");
-  if (!ready) { animShowError("準備ができてから選んでください"); return; }
-  const { result } = await call({ type: "anim-settings", text: await f.text() });
-  if (!result.ok) { animShowError(`読めませんでした（${f.name}）: ${result.error}`); return; }
-  anim.effects = result.settings.effects.map((e) => ({
-    mode: e.mode, colors: e.colors.slice(), ms: e.ms, lengths: e.lengths.join(","), rects: e.rects.map((r) => r.slice()),
-    direction: e.direction || "forward", stagger: !!e.stagger, seed: e.seed || 0 }));
-  anim.cur = anim.effects.length ? 0 : -1;
-  $("anim-scale").value = String(result.settings.scale);
-  animChanged();
-});
-animRenderTabs();
-animUpdateButtons();
-
 async function boot() {
   setStatus("準備中です。Python（Pyodide）を読み込んでいます（初回は 10〜30 秒ほどかかります）…", true);
   try {
@@ -1704,7 +1151,6 @@ async function boot() {
     await call({ type: "init", indexURL: PYODIDE_URL, sources });
     ready = true;
     cropFetchSizes();
-    animUpdateButtons();
     setStatus(srcBytes ? "準備ができました。「② 変換する」を押してください。" : "準備ができました。画像を選んでください。", false);
   } catch (e) {
     setStatus("", false);

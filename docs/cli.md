@@ -752,7 +752,6 @@ python -m apps.still 写真.png --mode photo --colors 16 --4bit        # 写真�
 python -m apps.still 写真.jpg --mode photo --width 640 --colors 16 --4bit --dither 2x2   # 空などに 2×2 の網目
 python -m apps.still 写真.jpg --mode photo --aspect 16:9 --anchor 50,20   # 16:9（320×180）に切り抜く（少し上寄り）
 python -m apps.still 写真.jpg --mode photo --crop 800,300,1200,900      # 写真の一部（X,Y,幅,高さ）だけを横 320 マスに
-python -m apps.still 写真.jpg --mode photo --crop 800,300,1200,900 --clear-corners --clear 5,40 --out out/still/灯籠   # 周りを透明に
 python -m apps.still 写真.jpg --mode photo --width 640 --aspect 16:10 --colors 16 --4bit --dither 2x2   # 640×400
 ```
 
@@ -785,9 +784,6 @@ python -m apps.still 写真.jpg --mode photo --width 640 --aspect 16:10 --colors
 | `--save-palette FILE` | 結果のパレットを、PNG の番号の順のまま `.hex`・`.gpl` に保存する（並べ替えない。読み直すと同じ番号。何度でも指定できる） |
 | `--canvas WxH` | 絵を真ん中に置き、余白を足して W×H にする（奇数の余りは右・下に 1 多く）。余白はパレットのいちばん暗い色（0 番）。絵より小さい・上限より大きいときはエラー |
 | `--tidy-pattern` | ざらついた範囲（AI のディザ風の所が減色でばらばらの点になった所）を、2 色の決まった模様（2×2 の Bayer 型・濃さ 5 段）に整える（既定は切。下の手順 6） |
-| `--clear X,Y` | 選んだ色を透明にする（つながった所）: 出力のドットの位置（余白も含む。左上が 0,0）のドットと同じ色で、上下左右につながった所を透明にする（ペイントの塗りつぶしと同じ考え方）。何度でも書ける。下の手順 9 |
-| `--clear-color N` | 選んだ色を透明にする（その色を全部）: パレットの N 番の色のドットを全部透明にする。何度でも書ける |
-| `--clear-corners` | 4 つの角のドットを `--clear` で指したのと同じ（角が同じ塊なら 1 回分）。背景が 1〜2 色の絵の周りを 1 回で透明にする |
 | `-q` | 結果の表示を減らす |
 
 `--help` の項目の説明は、ブラウザ版の「？」の 1 行目と同じ文（`retrocore/still/guide.py`。そのあとに CLI だけの補足（既定の値など）を足す）。
@@ -842,15 +838,6 @@ python -m apps.still 写真.jpg --mode photo --width 640 --aspect 16:10 --colors
    新しい色は作らず、使われなくなった色はパレットから外す。0.25 は photo01 で 0.2 だと床のごみの縁にも線が付きすぎたため
 8. **キャンバス**（`--canvas` のときだけ）→ **PNG**（インデックスカラー。パレットは使った色だけ、暗い順。ビット深度は色数に合わせて 1・2・4・8。
    Pillow の版で圧縮が変わらないよう、標準の zlib で書く）と **JSON**
-9. **選んだ色を透明にする**（`--clear`・`--clear-color`・`--clear-corners` のときだけ。`retrocore/still/clear.py`）: 工程のいちばん最後（キャンバスの後）。
-   当てる順は 四隅から → つながった所（書いた順）→ その色を全部（書いた順）。アプリが物の形を見分けることはしない（どこを透明にするかは利用者が選ぶ）。
-   - 透明は色を作ることではない: PNG はインデックスカラーのまま、**パレットの終わりに透明の番号を 1 つ足し**（色は黒 #000000）、tRNS でその番号だけを透明にする。
-     今の色の番号は変えず、透明にして使われなくなった色もパレットに残す（`--palette` で番号をそろえたときも崩れない）。色が 1 つ増えるので、16 色の絵は 8 ビットの PNG になる
-   - パレットが 256 色でいっぱいのとき（`--palette` で 256 色を読んだときなど）・全部のドットが透明になるときは止める
-   - 指した所が絵の外・すでに透明（前に透明にした所）・パレットに無い番号・絵の中で使われていない番号のときは、警告して飛ばす（止めない）
-   - つながりは NumPy だけで探す（`pattern.label_regions`。640×400 で、うねった 1 ドットの帯のような形でも 0.01 秒、渦巻きの形で約 0.7 秒）
-   - 余白を足したとき、四隅は余白（いちばん暗い色）。絵のいちばん暗い色の輪郭が余白に触れていると、一緒に透明になる
-   - `--save-palette` で保存するパレットには透明の番号を入れない（色だけ）。透明にした PNG は `animate` にそのまま渡せる（透明のまま GIF になる）
 
 写真の下書きの工程（`--mode photo` の初めの設定。`retrocore/still/photo.py`）。`--smooth` が off でないとき、上の手順 1 の代わりに 2〜4 を通る（手順 3 からは同じ）。`--grid` と一緒のときは、2 で見つけたマスを 1 つずつ 4×4 の画素に縮め（`smooth_grid_dots()`。マスの区切りと JSON の `dots` はグリッド検出のまま）、`--smooth off` のときは手順 1 の `--width` と同じ:
 1. **読み込み**: EXIF の Orientation を見て回す（`ImageOps.exif_transpose`）。HEIC・HEIF は先頭のバイトで見分けて止める
@@ -906,14 +893,9 @@ JSON（`<出力名>.json`）の形:
 - 98 モードで `--tidy-dots` を使わないときの出力（JSON も）は、今風モードを足す前とバイト単位で同じ（`tests/test_still_modern.py`）
 - 初めの設定から項目を 1 つでも変えたときは、`settings` の後に `preset` が入る（初めの設定のままなら入らず、前の版とバイト単位で同じ）:
   `{"name": "初めの設定の名前", "changed": {"項目": {"preset": 初めの設定の値, "used": 使った値}, …}, "values": {項目の値すべて（工程の順）}}`。
-  項目は `orient`・`crop`・`find_grid`・`width`・`aspect`・`anchor`・`max_size`・`smooth`・`colors`・`four_bit`・`keep_darkest`・`merge_similar`・`dither`・`tidy_dots`・`tidy_pattern`・`outline`・`canvas`・`clear`。
+  項目は `orient`・`crop`・`find_grid`・`width`・`aspect`・`anchor`・`max_size`・`smooth`・`colors`・`four_bit`・`keep_darkest`・`merge_similar`・`dither`・`tidy_dots`・`tidy_pattern`・`outline`・`canvas`。
   `settings` は前の版と同じ形のまま（初めの設定によって書かない項目がある。全部の値は `preset.values`）。
-  比率が元のままのときは `preset.values` に `aspect`・`anchor` を、切り抜かないときは `crop` を、透明にしないときは `clear` を書かない（前と同じバイト列）
-- 選んだ色を透明にしたときだけ、`settings` の終わりに `"clear": {"points": [[X, Y], …], "colors": [番号, …], "corners": true/false}`（`preset.values.clear` も同じ形）と、
-  `palette`（`outline` など）の後に `clear` が入る: `{"index": 透明の番号（= パレットの色の数）, "cleared": 透明にしたドットの数, "corners": {"cleared"}（四隅からのときだけ）,
-  "points": [{"at": [X, Y], "color": 指したドットの番号, "cleared"}（飛ばしたときは "skipped": "outside"・"already"）, …], "colors": [{"index", "cleared", "hex"}（飛ばしたときは "skipped"）, …]}`。
-  `palette` には透明の番号を入れない（色だけ。`count` は透明にした後のドット数で、0 の色もある。`colors.used` はパレットの色の数のまま）。
-  透明にしないときの出力（PNG も JSON も）は前とバイト単位で同じ（`tests/test_still_clear.py`）
+  比率が元のままのときは `preset.values` に `aspect`・`anchor` を、切り抜かないときは `crop` を書かない（前と同じバイト列）
 - 色の塊をまとめたとき・写真の向きを直したときは、`dots` の後に `photo` が入る（下の `--mode photo` の形。向きを直さないときの `orientation` は null、
   まとめないときの `prescale`・`work_size`・`smooth` は null）。横のマス数で分けてまとめたときの `dots.method` は `"photo"`、マス目を探してまとめたときは `"grid"`
 - `--mode photo` のときは `settings` に `"mode": "photo"`・`"width"`・`"tidy_dots": true/false`・`"smooth": "medium"`・`"outline": true/false` が入り、
@@ -923,43 +905,8 @@ JSON（`<出力名>.json`）の形:
 - `--outline` のときは `settings` に `"outline": true` と、`outline`: `{"drawn": 線を引いたドット数, "settings": {"min_diff": 0.25, "space": "OKLab L", "neighbors": 4, "side": "darker", "color": "darkest"}}` が入る。
   98・今風モードで使わないときの出力（JSON も）は前とバイト単位で同じ（`tests/test_still_photo.py`）
 
-### 色を入れ替えて動かす（`python -m apps.still animate`）
-
-変換した PNG（仕上げた PNG でもよい）の、選んだ場所の色だけを一定の間隔で入れ替えて GIF にする（`retrocore/still/animate.py`。使い方は
-[apps/still/README.md](../apps/still/README.md) の「色を入れ替えて動かす」）。変換はし直さず、変換の CLI のオプション・出力は変わらない。
-ブラウザ版の「色を入れ替えて動かす（GIF）」と同じ関数で、同じ PNG と設定なら GIF と JSON はバイト単位で同じ（`tests/test_still_animate.py`）。
-
-```bash
-python -m apps.still animate 夜景.png --effect "点滅 5,1 長さ 6,1 時間 150 四角 10,20,80,30 ずらす" --out out/still/夜景
-python -m apps.still animate 滝.png -e "cycle 8,9,10,11 ms 100 rect 40,0,20,90 reverse" --scale 2
-python -m apps.still animate 夜景.png --effects 夜景.effects.json
-```
-
-| オプション | 内容 |
-| --- | --- |
-| `input` | PNG。インデックスカラーなら色の番号は PNG のパレットの順、そうでなければ使っている色を暗い順に並べた番号（256 色まで） |
-| `--effect` / `-e` | 効果を 1 行で（何度でも。4 つまで）。下の書き方 |
-| `--effects FILE` | 効果の設定の JSON（`{"effects": [...], "scale": 1}`。画面の「効果の設定を保存」や出力の JSON）。`--effect` はその後ろに足す |
-| `--scale N` | GIF の拡大（1〜4。既定 1） |
-| `--out` / `-o` | 出力名（拡張子なし）。`<出力名>.gif` と `<出力名>.json`。既定 `out/still/<入力の名前>_anim` |
-| `-q` | 結果の表示を減らす |
-
-効果の 1 行の書き方（日本語と英字のキーのどちらでも。空白で区切る）:
-
-| 書き方 | 内容 |
-| --- | --- |
-| `点滅`・`blink` / `回す`・`cycle` | 動き方（必ず書く）。すぐ後の数の並び（`5,1`）が色の並び（`色 5,1`・`colors 5,1` でも） |
-| `長さ 6,1`・`len 6,1` | 色ごとの回数（既定は全部 1）。数は色の並びと同じ |
-| `時間 150`・`ms 150` | 1 回の入れ替えのミリ秒（10〜60000、10 単位。既定 150） |
-| `四角 X,Y,幅,高さ`・`rect …` | 場所（ドットの単位。何度でも。省けば絵の全体）。絵からはみ出すとエラー |
-| `ずらす`・`stagger`、`種 3`・`seed 3` | 点滅のときだけ。塊ごとに始まりをずらす（種の既定 0） |
-| `順`・`forward` / `逆`・`reverse`・`backward` | 回すの向き（既定は順） |
-
-出力の JSON: `app`（`"still-animate"`）・`version`・`source`・`width`・`height`・`indexed_png`・`palette`（`index`・`hex`・`count`、透明・半透明の色は `alpha`）・
-`effects`（設定の値と、`moving` 動かしたドット数・`in_area`／`outside` 場所の中／外の並びの色ごとのドット数・`period_ms` 1 周・ずらしたときは `blobs` 塊の数）・
-`scale`・`loop_ms`（すべてがそろう長さ）・`frames`（まとめる前のコマ数）・`gif`（Sprite の `make_gif` の `durations`・`frames_of`・`merged`・`colors` など）・`warnings`。
-止めるとき（日本語のエラー）: 効果が無い・5 つ以上・色の番号がパレットに無い・並びが 1 色か同じ番号が 2 回・時間が 10 単位でない・四角がはみ出す・
-2 つの効果が同じドットを動かす・240 コマを超える
+選んだ色を透明にする（前の `--clear`・`--clear-color`・`--clear-corners`）と色を入れ替えて動かす（前の `python -m apps.still animate`）は、
+仕上げのアプリ（[apps/finish/README.md](../apps/finish/README.md)。画面だけ）に移した。
 
 ## 文様（Pattern App）
 

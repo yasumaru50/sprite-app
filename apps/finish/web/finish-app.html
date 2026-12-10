@@ -172,6 +172,25 @@
         <label class="check"><input type="checkbox" id="st-all"> すべてのコマに</label>
         <span class="note">「範囲を選ぶ」で囲んだ所の色を、パレットの中で近い色のうち 1 段明るい（暗い）色に変えます。明かりのちらつきは、コマを複製して光の周りを 1 段暗くすると作れます。</span>
       </div>
+      <h3>色を入れ替えるコマ（点滅・回す）</h3>
+      <p class="note" style="margin:0 0 6px">窓の瞬き・滝の流れ・炎の揺らめきなどに。範囲（無ければ絵の全部）の中で、並べた色を入れ替えたコマを作ります（ドットは動かさない）。
+        パレットで色を選んで「今の色を並びに足す」を、並べたい順に押してください。</p>
+      <div class="toolbar">
+        <button type="button" class="small secondary" id="sw-add" disabled>今の色を並びに足す</button>
+        <button type="button" class="small secondary" id="sw-clear" disabled>並びを消す</button>
+        <span>並び：<b id="sw-list">（まだありません）</b></span>
+      </div>
+      <div class="toolbar">
+        <label class="check">動き方 <select id="sw-mode">
+          <option value="blink">点滅（並びの最初の色のドットが、並びの色を順に見せる）</option>
+          <option value="cycle">回す（並びの色のドットが、1 コマごとに並びの次の色になる）</option>
+          <option value="cycle-back">回す・逆向き</option>
+        </select></label>
+        <label class="check" title="点滅のとき、同じ色のつながった塊ごとに始まりをずらす（窓が別々に瞬く）"><input type="checkbox" id="sw-stagger"> 塊ごとにずらす</label>
+        <label class="check" title="色ごとに何コマ見せるか（例 6,1 = 最初の色を 6 コマ、次の色を 1 コマ）。空なら全部 1">長さ <input type="text" id="sw-lengths" placeholder="例 6,1" style="width:6em"></label>
+        <label class="check">1 コマ <input type="number" id="sw-ms" min="20" max="10000" step="10" value="150"> ミリ秒</label>
+        <button type="button" class="small" id="sw-make" disabled>入れ替えのコマを作る</button>
+      </div>
       <h3>きらめき（水面のきらきら）</h3>
       <p class="note" style="margin:0 0 6px">「範囲を選ぶ」で光らせたい所（水面など）を囲み、「きらめきのコマを作る」。範囲の中の明るいドットを、コマごとに別の所を選んで光の色に塗ります。
         範囲を選ばなければ絵の全部。コマが 2 つ以上あれば、そのコマの動きの上に重ねます。</p>
@@ -207,6 +226,8 @@
         </div>
         <p class="note">色見本をクリックで塗る色を選びます。ダブルクリックか左の四角で、その番号の色を変えると、絵の中のその色が全部変わります（ドットの並びはそのまま）。</p>
         <div class="row">
+          <button type="button" class="small secondary" id="pal-trans" disabled hidden title="パレットの終わりに透明の色を足す。塗りつぶしで背景などを透明にできる">透明の色を足す</button>
+          <button type="button" class="small secondary" id="pal-corners" disabled hidden title="4 つの角のドットと同じ色でつながった所を透明にする（今のコマ）">四隅から透明に</button>
           <button type="button" class="small secondary" id="pal-load" disabled>パレットを読み込む</button>
           <input id="pal-file" type="file" accept=".gpl,.hex,.png" hidden>
           <button type="button" class="small secondary" id="pal-gpl" disabled>.gpl で保存</button>
@@ -673,7 +694,7 @@ function loadDoc(d) {
   cur = opaqueIndices()[0] ?? 0;
   dirty = false;
   $("empty").hidden = true;
-  for (const id of ["save-png", "save-work", "save-gif", "key-add", "fr-dup", "fr-play", "sp-make", "sp-light-cur", "st-up", "st-down", "fr-ms", "fr-ms-all", "pal-load", "pal-gpl", "pal-hex", "pal-reset", "tone-preview", "cur-color", "cur-hex", "cur-apply"])
+  for (const id of ["save-png", "save-work", "save-gif", "key-add", "fr-dup", "fr-play", "sp-make", "sp-light-cur", "st-up", "st-down", "sw-add", "sw-clear", "sw-make", "pal-trans", "pal-corners", "fr-ms", "fr-ms-all", "pal-load", "pal-gpl", "pal-hex", "pal-reset", "tone-preview", "cur-color", "cur-hex", "cur-apply"])
     $(id).disabled = false;
   $("st-size").innerHTML = `<b>${doc.w}×${doc.h}</b> ドット・${doc.pal.length} 色`;
   fitView();
@@ -682,6 +703,8 @@ function loadDoc(d) {
   buildFrames();
   buildKeys();
   updateSparkle();
+  swList = []; updateSwap();
+  updateTransButtons();
   updateButtons();
   updateTone();
 }
@@ -1535,6 +1558,117 @@ $("sp-light-cur").addEventListener("click", () => {
   updateSparkle();
 });
 
+// ---- 透明（Still の「選んだ色を透明にする」の代わり） ----
+function updateTransButtons() {
+  $("pal-trans").hidden = !doc || doc.trans !== null;
+  $("pal-corners").hidden = !doc;
+}
+$("pal-trans").addEventListener("click", () => {
+  if (!doc || doc.trans !== null) return;
+  if (doc.pal.length >= MAX_COLORS) { showMsg("パレットが 256 色でいっぱいなので、透明の色を足せません。", "warn"); return; }
+  cancelTone(); finishColorEdit();
+  // 番号を足すだけ（今のドットは変わらない）。元に戻すの記録・開いたときのパレット・時間の色にも同じ番号を足して、長さをそろえる
+  const add = (pal) => pal.push([0, 0, 0]);
+  doc.trans = doc.pal.length;
+  add(doc.pal); add(doc.origPal);
+  doc.keys.forEach((k) => add(k.pal));
+  [...undoStack, ...redoStack].forEach((s) => add(s.pal));
+  dirty = true;
+  buildPalette(); buildKeys(); buildFrames(); renderAll(); updateTransButtons();
+  selectColor(doc.trans);
+  showMsg(`パレットの終わりに透明（${doc.trans} 番）を足しました。塗りつぶし（G）で背景などをクリックすると透明になります。「四隅から透明に」も使えます。`, "info");
+});
+$("pal-corners").addEventListener("click", () => {
+  if (!doc) return;
+  if (doc.trans === null) $("pal-trans").click();
+  if (doc.trans === null) return;
+  finishColorEdit();
+  const snap = snapshot();
+  let changed = false;
+  for (const [x, y] of [[0, 0], [doc.w - 1, 0], [0, doc.h - 1], [doc.w - 1, doc.h - 1]]) changed = floodFill(x, y, doc.trans) || changed;
+  if (!doc.pix.some((v) => v !== doc.trans)) { restore(snap); showMsg("全部のドットが透明になるので、やめました。", "warn"); return; }
+  if (changed) { pushUndo(snap); renderAll(); updateCurrent(); }
+});
+
+// ---- 色を入れ替えるコマ（Still の「色を入れ替えて動かす」の代わり） ----
+let swList = [];
+function updateSwap() {
+  $("sw-list").textContent = swList.length ? swList.map((i) => `${i} 番`).join(" → ") : "（まだありません）";
+}
+$("sw-add").addEventListener("click", () => {
+  if (!doc) return;
+  if (cur === doc.trans) { showMsg("透明は並びに入れられません。", "warn"); return; }
+  if (swList.includes(cur)) { showMsg(`${cur} 番はもう並びにあります。`, "info"); return; }
+  swList.push(cur); updateSwap();
+});
+$("sw-clear").addEventListener("click", () => { swList = []; updateSwap(); });
+// 長さ（色ごとに何コマか）を展開した並び。steps[s] = 並びの何番目を見せるか
+function swSteps() {
+  const txt = $("sw-lengths").value.trim();
+  const lens = txt ? txt.split(/[\s,，、]+/).filter(Boolean).map((v) => parseInt(v, 10)) : [];
+  if (lens.some((v) => !(v >= 1 && v <= 100))) throw new Error("長さは 1〜100 の数を , で区切って書いてください（例 6,1）");
+  if (lens.length > swList.length) throw new Error(`長さが ${lens.length} 個で、並びの色（${swList.length} 色）より多いです`);
+  const steps = [];
+  swList.forEach((_, i) => { for (let k = 0; k < (lens[i] || 1); k++) steps.push(i); });
+  return steps;
+}
+// 点滅で塊ごとにずらす：並びの最初の色の、範囲の中で上下左右につながった塊ごとに、左上のドットの位置から始まりを決める（乱数は使わない）
+function blobPhases(pix, color, r, S) {
+  const w = doc.w, phase = new Int32Array(pix.length).fill(-1), stack = [];
+  for (let y = r.y0; y <= r.y1; y++) for (let x = r.x0; x <= r.x1; x++) {
+    const k0 = y * w + x;
+    if (pix[k0] !== color || phase[k0] >= 0) continue;
+    const ph = (((Math.imul(x + 1, 73856093) ^ Math.imul(y + 1, 19349663)) >>> 0) % 9973) % S;
+    phase[k0] = ph; stack.push(k0);
+    while (stack.length) {
+      const k = stack.pop(), kx = k % w, ky = (k / w) | 0;
+      for (const [nx, ny] of [[kx - 1, ky], [kx + 1, ky], [kx, ky - 1], [kx, ky + 1]]) {
+        if (nx < r.x0 || nx > r.x1 || ny < r.y0 || ny > r.y1) continue;
+        const n = ny * w + nx;
+        if (pix[n] === color && phase[n] < 0) { phase[n] = ph; stack.push(n); }
+      }
+    }
+  }
+  return phase;
+}
+function makeSwap() {
+  if (!doc) return;
+  if (swList.length < 2) { showMsg("並びの色を 2 つ以上にしてください（パレットで色を選んで「今の色を並びに足す」）。", "warn"); return; }
+  let steps;
+  try { steps = swSteps(); } catch (e) { showMsg(e.message, "warn"); return; }
+  const mode = $("sw-mode").value, S = steps.length, n = swList.length;
+  if (S > 240) { showMsg(`コマが ${S} になり、多すぎます（240 まで）。長さを短くしてください。`, "warn"); return; }
+  const ms = intIn("sw-ms", 20, 10000, 10, 150), r = selRect();
+  const pos = new Map(swList.map((c, i) => [c, i]));
+  const src = doc.frames, many = src.length > 1, stagger = mode === "blink" && $("sw-stagger").checked;
+  let found = 0;
+  for (let y = r.y0; y <= r.y1; y++) for (let x = r.x0; x <= r.x1; x++) if (pos.has(doc.pix[y * doc.w + x])) found++;
+  if (!found) { showMsg("範囲の中に、並びの色のドットがありません。範囲か並びを変えてください。", "warn"); return; }
+  frameOp(() => {
+    const out = [];
+    for (let f = 0; f < S; f++) {
+      const from = src[f % src.length], pix = from.pix.slice();
+      const phase = stagger ? blobPhases(from.pix, swList[0], r, S) : null;
+      for (let y = r.y0; y <= r.y1; y++) for (let x = r.x0; x <= r.x1; x++) {
+        const k = y * doc.w + x, i = pos.get(from.pix[k]);
+        if (i === undefined) continue;
+        if (mode === "blink") {
+          if (i !== 0) continue;
+          pix[k] = swList[steps[(f + (phase ? phase[k] : 0)) % S]];
+        } else {
+          const shift = steps[f] * (mode === "cycle" ? 1 : -1);
+          pix[k] = swList[(((i + shift) % n) + n) % n];
+        }
+      }
+      out.push({ pix, ms: many ? from.ms : ms });
+    }
+    doc.frames = out;
+    doc.fi = 0;
+  });
+  showMsg(`入れ替えのコマを ${S} つ作りました。「▶ 再生」で見られます。`, "info");
+}
+$("sw-make").addEventListener("click", makeSwap);
+
 // ---- 範囲を 1 段明るく・暗く ----
 // 色ごとに、パレットの中で L* が 2 より大きく明るい（暗い）色のうち、色合いが近く（45° まで。色みの薄い色はどれとも）、RGB でいちばん近い色を 1 段とする。無ければそのまま
 function hueSat(c) {
@@ -1745,6 +1879,7 @@ window.finishApp = {
   timeGifBytes: () => encodeGif(doc.w, doc.h, timeline(), doc.pal, doc.trans),
   makeSparkle: (seed) => makeSparkle(seed),
   stepRange: (dir) => stepRange(dir),
+  setSwap: (list) => { swList = list.slice(); updateSwap(); },
   stepMap: (dir) => stepMap(dir),
   setSel: (r) => { sel = r; updateSparkle(); requestDraw(); },
   timeline: () => timeline().map((f) => ({ fi: f.fi, ms: f.ms, pal: f.pal.map(rgbHex) })),

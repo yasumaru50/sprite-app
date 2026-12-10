@@ -70,3 +70,16 @@ def test_html_has_the_step_buttons():
     html = _html()
     for id_ in ("st-up", "st-down", "st-all"):
         assert f'id="{id_}"' in html
+
+
+def test_html_has_what_moved_from_still():
+    html = _html()
+    for id_ in ("pal-trans", "pal-corners", "sw-add", "sw-clear", "sw-mode", "sw-stagger", "sw-lengths", "sw-ms", "sw-make"):
+        assert f'id="{id_}"' in html
+
+
+def test_still_no_longer_has_clear_and_animate():
+    assert not (ROOT / "retrocore" / "still" / "clear.py").exists()
+    assert not (ROOT / "retrocore" / "still" / "animate.py").exists()
+    html = (ROOT / "apps" / "still" / "web" / "template.html").read_text(encoding="utf-8")
+    assert 'id="fold-clear"' not in html and 'id="fold-anim"' not in html
