@@ -126,10 +126,18 @@
         <button type="button" class="tool" data-tool="picker" aria-pressed="false" title="スポイト（I）。右クリックでもスポイト">スポイト <kbd>I</kbd></button>
         <button type="button" class="tool" data-tool="select" aria-pressed="false" title="範囲を選ぶ（S）。きらめきを付ける範囲。Esc で選ぶのをやめる">範囲を選ぶ <kbd>S</kbd></button>
         <button type="button" class="tool" data-tool="hand" aria-pressed="false" title="手のひら（H）。スペースを押しながらドラッグでも動かせる">手のひら <kbd>H</kbd></button>
+        <label class="check" title="鉛筆の太さ（[ と ] で変える）">太さ <select id="brush"><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></label>
         <select id="fill-mode" title="塗りつぶしのしかた" aria-label="塗りつぶしのしかた">
           <option value="connected">つながった同じ色を塗る</option>
           <option value="global">絵の全部の同じ色を塗り替える</option>
         </select>
+      </div>
+      <div class="toolbar">
+        <button type="button" class="small secondary" id="cb-copy" disabled title="選んだ範囲を写す（Ctrl + C）">写す</button>
+        <button type="button" class="small secondary" id="cb-cut" disabled title="選んだ範囲を写して、今の色で塗る（Ctrl + X）">切り取る</button>
+        <button type="button" class="small secondary" id="cb-paste" disabled title="写した物を貼る（Ctrl + V）。ドラッグか矢印キーで動かし、Enter か外をクリックで決める">貼る</button>
+        <label class="check" title="写した物の透明の所は貼らない（下の絵が見える）"><input type="checkbox" id="cb-skip" checked> 透明は貼らない</label>
+        <span class="note">「範囲を選ぶ」で囲んだ中をドラッグするか矢印キーで動かせます（空いた所は今の色で塗る。Enter で決める・Esc でやめる）。</span>
       </div>
       <div class="toolbar">
         <button type="button" class="small secondary" id="zoom-out" title="縮小（−）">−</button>
@@ -292,6 +300,8 @@
             <li>右クリック・Alt を押しながらクリックで、その場所の色を選ぶ（スポイト）</li>
             <li><kbd>B</kbd> 鉛筆　<kbd>G</kbd> 塗りつぶし　<kbd>R</kbd> 四角で塗る　<kbd>I</kbd> スポイト　<kbd>S</kbd> 範囲を選ぶ（<kbd>Esc</kbd> でやめる）　<kbd>H</kbd> 手のひら</li>
             <li><kbd>Ctrl</kbd>+<kbd>Z</kbd> 元に戻す　<kbd>Ctrl</kbd>+<kbd>Y</kbd> やり直す　<kbd>＋</kbd><kbd>−</kbd> 拡大・縮小　<kbd>0</kbd> 全体を表示</li>
+            <li>範囲を選んで <kbd>Ctrl</kbd>+<kbd>C</kbd> 写す・<kbd>Ctrl</kbd>+<kbd>X</kbd> 切り取る・<kbd>Ctrl</kbd>+<kbd>V</kbd> 貼る。矢印キーで 1 ドット（<kbd>Shift</kbd> で 5）動かし、<kbd>Enter</kbd> で決める</li>
+            <li><kbd>[</kbd> <kbd>]</kbd> 鉛筆の太さ（1〜3）</li>
             <li><kbd>Q</kbd> を押している間、直す前の絵（1 コマ目の開いたとき）を表示</li>
             <li><kbd>,</kbd> <kbd>.</kbd> 前・次のコマ　<kbd>P</kbd> 再生・止める</li>
             <li>塗れるのはパレットの色だけです。新しい色が欲しいときは、使っていない番号の色を変えてください</li>
@@ -690,11 +700,11 @@ function loadDoc(d) {
     bctx.putImageData(bd, 0, 0);
   }
   undoStack = []; redoStack = [];
-  previewPal = null; rectSel = null; drag = null; sel = null; spLight = null;
+  previewPal = null; rectSel = null; drag = null; sel = null; spLight = null; floatSel = null;
   cur = opaqueIndices()[0] ?? 0;
   dirty = false;
   $("empty").hidden = true;
-  for (const id of ["save-png", "save-work", "save-gif", "key-add", "fr-dup", "fr-play", "sp-make", "sp-light-cur", "st-up", "st-down", "sw-add", "sw-clear", "sw-make", "pal-trans", "pal-corners", "fr-ms", "fr-ms-all", "pal-load", "pal-gpl", "pal-hex", "pal-reset", "tone-preview", "cur-color", "cur-hex", "cur-apply"])
+  for (const id of ["save-png", "save-work", "save-gif", "key-add", "fr-dup", "fr-play", "sp-make", "sp-light-cur", "st-up", "st-down", "cb-copy", "cb-cut", "cb-paste", "sw-add", "sw-clear", "sw-make", "pal-trans", "pal-corners", "fr-ms", "fr-ms-all", "pal-load", "pal-gpl", "pal-hex", "pal-reset", "tone-preview", "cur-color", "cur-hex", "cur-apply"])
     $(id).disabled = false;
   $("st-size").innerHTML = `<b>${doc.w}×${doc.h}</b> ドット・${doc.pal.length} 色`;
   fitView();
@@ -828,10 +838,12 @@ function draw() {
   }
   // マウスの下のドット
   if (hover && !drag && zoom >= 3 && tool !== "hand") {
+    const n = tool === "pencil" ? brushSize() : 1, o = Math.floor((n - 1) / 2);
+    const hx = ox + (hover.x - o) * s, hy = oy + (hover.y - o) * s;
     vctx.strokeStyle = "rgba(255,255,255,0.9)";
-    vctx.strokeRect(ox + hover.x * s + 0.5, oy + hover.y * s + 0.5, s - 1, s - 1);
+    vctx.strokeRect(hx + 0.5, hy + 0.5, n * s - 1, n * s - 1);
     vctx.strokeStyle = "rgba(0,0,0,0.9)";
-    vctx.strokeRect(ox + hover.x * s - 0.5, oy + hover.y * s - 0.5, s + 1, s + 1);
+    vctx.strokeRect(hx - 0.5, hy - 0.5, n * s + 1, n * s + 1);
   }
 }
 function rgbaOf(i, a) {
@@ -922,6 +934,7 @@ $("redo").addEventListener("click", redo);
 
 // ---- 道具 ----
 function setTool(t) {
+  if (t !== "select") commitFloat();
   tool = t;
   document.querySelectorAll("button.tool").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.tool === t)));
   updateCursor();
@@ -940,12 +953,21 @@ function toImage(e) {
 }
 const inside = (p) => p.x >= 0 && p.y >= 0 && p.x < doc.w && p.y < doc.h;
 
+const brushSize = () => +$("brush").value;
+// 鉛筆の 1 回分（太さ n の四角。2 のときは右下へ広がる）
+function stamp(x, y, v) {
+  const n = brushSize(), o = Math.floor((n - 1) / 2);
+  let changed = false;
+  for (let yy = y - o; yy < y - o + n; yy++) for (let xx = x - o; xx < x - o + n; xx++)
+    if (xx >= 0 && yy >= 0 && xx < doc.w && yy < doc.h) changed = setPix(xx, yy, v) || changed;
+  return changed;
+}
 function line(x0, y0, x1, y1, v) {
   let changed = false;
   const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
   let err = dx + dy;
   for (;;) {
-    if (x0 >= 0 && y0 >= 0 && x0 < doc.w && y0 < doc.h) changed = setPix(x0, y0, v) || changed;
+    changed = stamp(x0, y0, v) || changed;
     if (x0 === x1 && y0 === y1) break;
     const e2 = 2 * err;
     if (e2 >= dy) { err += dy; x0 += sx; }
@@ -1006,10 +1028,20 @@ stage.addEventListener("pointerdown", (e) => {
   }
   if (e.button === 2 || e.altKey || tool === "picker") { pick(p); return; }
   if (e.button !== 0) return;
+  if (tool === "select" && inside(p)) {
+    // 浮かせた物か、選んだ範囲の中をつかんだら動かす（範囲は持ち上げ、空いた所は今の色で塗る）
+    if (floatSel && inFloat(p)) { drag = { kind: "float", sx: p.x, sy: p.y, fx: floatSel.x, fy: floatSel.y }; return; }
+    if (!floatSel && sel && inRect(selRect(), p)) {
+      finishColorEdit();
+      liftSelection();
+      drag = { kind: "float", sx: p.x, sy: p.y, fx: floatSel.x, fy: floatSel.y };
+      return;
+    }
+  }
   finishColorEdit();
   if (tool === "pencil") {
     const snap = snapshot();
-    drag = { kind: "pencil", last: p, snap, changed: inside(p) ? setPix(p.x, p.y, cur) : false };
+    drag = { kind: "pencil", last: p, snap, changed: stamp(p.x, p.y, cur) };
     requestDraw();
   } else if (tool === "select") {
     if (!inside(p)) { sel = null; updateSparkle(); requestDraw(); return; }
@@ -1050,6 +1082,9 @@ stage.addEventListener("pointermove", (e) => {
   } else if (drag.kind === "select") {
     sel.x1 = p.x; sel.y1 = p.y;
     requestDraw();
+  } else if (drag.kind === "float") {
+    const nx = drag.fx + p.x - drag.sx, ny = drag.fy + p.y - drag.sy;
+    if (nx !== floatSel.x || ny !== floatSel.y) { floatSel.x = nx; floatSel.y = ny; composeFloat(); }
   }
 });
 function endDrag() {
@@ -1087,10 +1122,25 @@ window.addEventListener("keydown", (e) => {
   const k = e.key.toLowerCase();
   if ((e.ctrlKey || e.metaKey) && k === "z") { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
   if ((e.ctrlKey || e.metaKey) && k === "y") { e.preventDefault(); redo(); return; }
+  if ((e.ctrlKey || e.metaKey) && k === "c" && doc) { e.preventDefault(); copySel(); return; }
+  if ((e.ctrlKey || e.metaKey) && k === "x" && doc) { e.preventDefault(); cutSel(); return; }
+  if ((e.ctrlKey || e.metaKey) && k === "v" && doc) { e.preventDefault(); pasteClip(); return; }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (k === " ") { if (!spaceDown) { spaceDown = true; updateCursor(); } e.preventDefault(); return; }
   const tools = { b: "pencil", g: "fill", r: "rect", i: "picker", s: "select", h: "hand" };
+  if (k === "escape" && floatSel) { cancelFloat(); return; }
   if (k === "escape" && sel) { sel = null; updateSparkle(); requestDraw(); return; }
+  if (k === "enter" && floatSel) { commitFloat(); return; }
+  const arrows = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] };
+  if (doc && arrows[k] && (floatSel || (sel && tool === "select"))) {
+    e.preventDefault();
+    if (!floatSel) { finishColorEdit(); liftSelection(); }
+    const m = e.shiftKey ? 5 : 1;
+    floatSel.x += arrows[k][0] * m; floatSel.y += arrows[k][1] * m;
+    composeFloat();
+    return;
+  }
+  if (k === "[" || k === "]") { const b = $("brush"); b.value = String(Math.max(1, Math.min(3, +b.value + (k === "]" ? 1 : -1)))); requestDraw(); return; }
   if (tools[k]) { setTool(tools[k]); return; }
   if (k === "+" || k === "=" || k === ";") { setZoom(zoom + 1); return; }
   if (k === "-") { setZoom(zoom - 1); return; }
@@ -1172,6 +1222,7 @@ $("cur-color").addEventListener("input", (e) => {
 });
 $("cur-color").addEventListener("change", finishColorEdit);
 function finishColorEdit() {
+  commitFloat();
   if (!colorEditSnap) return;
   const snap = colorEditSnap;
   colorEditSnap = null;
@@ -1558,6 +1609,85 @@ $("sp-light-cur").addEventListener("click", () => {
   updateSparkle();
 });
 
+// ---- 写す・切り取る・貼る・動かす ----
+// 浮かせた物（貼った物・持ち上げた範囲）: base（下の絵）の上に pix を重ねて doc.pix にする。決めるまでは何度でも動かせる
+let floatSel = null;     // { pix, w, h, x, y, base, snap }
+let clip = null;         // { pix, w, h }
+const inRect = (r, p) => p.x >= r.x0 && p.x <= r.x1 && p.y >= r.y0 && p.y <= r.y1;
+const inFloat = (p) => p.x >= floatSel.x && p.y >= floatSel.y && p.x < floatSel.x + floatSel.w && p.y < floatSel.y + floatSel.h;
+function grab(r) {
+  const w = r.x1 - r.x0 + 1, h = r.y1 - r.y0 + 1, pix = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) pix.set(doc.pix.subarray((r.y0 + y) * doc.w + r.x0, (r.y0 + y) * doc.w + r.x0 + w), y * w);
+  return { pix, w, h };
+}
+function composeFloat() {
+  const f = floatSel, skip = $("cb-skip").checked && doc.trans !== null;
+  doc.pix.set(f.base);
+  for (let y = 0; y < f.h; y++) {
+    const iy = f.y + y;
+    if (iy < 0 || iy >= doc.h) continue;
+    for (let x = 0; x < f.w; x++) {
+      const ix = f.x + x, v = f.pix[y * f.w + x];
+      if (ix < 0 || ix >= doc.w || (skip && v === doc.trans)) continue;
+      doc.pix[iy * doc.w + ix] = v;
+    }
+  }
+  sel = { x0: f.x, y0: f.y, x1: f.x + f.w - 1, y1: f.y + f.h - 1 };
+  renderAll();
+  updatePos();
+}
+function liftSelection() {
+  if (!sel) return;
+  const r = selRect(), snap = snapshot(), c = grab(r);
+  const base = doc.pix.slice();
+  for (let y = r.y0; y <= r.y1; y++) base.fill(cur, y * doc.w + r.x0, y * doc.w + r.x1 + 1);
+  floatSel = { pix: c.pix, w: c.w, h: c.h, x: r.x0, y: r.y0, base, snap };
+  composeFloat();
+}
+function commitFloat() {
+  if (!floatSel) return;
+  const f = floatSel;
+  floatSel = null;
+  if (doc.pix.some((v, k) => v !== f.snap.frames[f.snap.fi].pix[k])) pushUndo(f.snap);
+  sel = { x0: Math.max(0, f.x), y0: Math.max(0, f.y), x1: Math.min(doc.w - 1, f.x + f.w - 1), y1: Math.min(doc.h - 1, f.y + f.h - 1) };
+  if (sel.x0 > sel.x1 || sel.y0 > sel.y1) sel = null;
+  updateCurrent(); updateSparkle(); requestDraw();
+}
+function cancelFloat() {
+  if (!floatSel) return;
+  const f = floatSel;
+  floatSel = null;
+  restore(f.snap);
+  sel = null; updateSparkle(); requestDraw();
+}
+function copySel() {
+  if (!sel && !floatSel) { showMsg("先に「範囲を選ぶ」（S）で写す所を囲んでください。", "info"); return; }
+  clip = floatSel ? { pix: floatSel.pix.slice(), w: floatSel.w, h: floatSel.h } : grab(selRect());
+  showMsg(`${clip.w}×${clip.h} ドットを写しました。「貼る」（Ctrl + V）で貼れます。`, "info");
+}
+function cutSel() {
+  if (!sel && !floatSel) { showMsg("先に「範囲を選ぶ」（S）で切り取る所を囲んでください。", "info"); return; }
+  copySel();
+  finishColorEdit();
+  const snap = snapshot();
+  if (fillRect(selRect(), cur)) { pushUndo(snap); renderAll(); updateCurrent(); }
+}
+function pasteClip() {
+  if (!clip) { showMsg("先に「写す」（Ctrl + C）で写してください。", "info"); return; }
+  finishColorEdit();
+  let x = 0, y = 0;
+  if (sel) { const r = selRect(); x = r.x0; y = r.y0; }
+  else if (hover) { x = hover.x; y = hover.y; }
+  setTool("select");
+  floatSel = { pix: clip.pix, w: clip.w, h: clip.h, x, y, base: doc.pix.slice(), snap: snapshot() };
+  composeFloat();
+  showMsg("貼りました。ドラッグか矢印キー（Shift で 5 ドット）で動かし、Enter か外をクリックで決めます。Esc でやめます。", "info");
+}
+$("cb-copy").addEventListener("click", copySel);
+$("cb-cut").addEventListener("click", cutSel);
+$("cb-paste").addEventListener("click", pasteClip);
+$("cb-skip").addEventListener("change", () => { if (floatSel) composeFloat(); });
+
 // ---- 透明（Still の「選んだ色を透明にする」の代わり） ----
 function updateTransButtons() {
   $("pal-trans").hidden = !doc || doc.trans !== null;
@@ -1879,6 +2009,7 @@ window.finishApp = {
   timeGifBytes: () => encodeGif(doc.w, doc.h, timeline(), doc.pal, doc.trans),
   makeSparkle: (seed) => makeSparkle(seed),
   stepRange: (dir) => stepRange(dir),
+  floating: () => !!floatSel,
   setSwap: (list) => { swList = list.slice(); updateSwap(); },
   stepMap: (dir) => stepMap(dir),
   setSel: (r) => { sel = r; updateSparkle(); requestDraw(); },
