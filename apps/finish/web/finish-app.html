@@ -1,0 +1,1183 @@
+<!doctype html>
+<!--
+  Finish App（仕上げのアプリ）。Still App・Sprite App で作ったドット絵を、パレットの色で直して、色づかいを変える画面。
+  このファイルだけで動く（Python も Pyodide も使わない。インターネットにもつながない）。ダウンロードしてダブルクリックで開ける。
+  ほかのアプリと違って、ひな形と作り直しの道具は無い。このファイルを直接編集する（テストは tests/test_finish_web.py）。
+-->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Finish App（仕上げのアプリ）</title>
+<style>
+  :root {
+    --bg: #f4f2ee; --panel: #ffffff; --text: #22201c; --muted: #6b665d; --line: #d8d3c8;
+    --accent: #3b6ea8; --accent-text: #ffffff; --error-bg: #fbe9e7; --error-line: #d9534f; --error-text: #7a1f1a;
+    --warn-bg: #fff6dc; --warn-line: #d8a500; --stage: #e9e6df; --selected: #e3ecf7;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1c1b19; --panel: #262522; --text: #ece9e2; --muted: #a7a197; --line: #3c3a35;
+      --accent: #6f9fd8; --accent-text: #111111; --error-bg: #3a1f1d; --error-line: #d9534f; --error-text: #ffd6d2;
+      --warn-bg: #3a3218; --warn-line: #b38a00; --stage: #151412; --selected: #24344a;
+    }
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font-family: system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Yu Gothic UI", Meiryo, sans-serif;
+         font-size: 15px; line-height: 1.6; }
+  main { max-width: 1500px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 1.4em; margin: 0 0 4px; }
+  h2 { font-size: 1.05em; margin: 0 0 8px; }
+  h3 { font-size: 0.95em; margin: 12px 0 6px; }
+  .lead { color: var(--muted); margin: 0 0 12px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; margin-bottom: 12px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+  .note { color: var(--muted); font-size: 0.82em; }
+  button, .button { font: inherit; padding: 6px 14px; border-radius: 6px; border: 1px solid var(--accent);
+                    background: var(--accent); color: var(--accent-text); cursor: pointer; text-decoration: none; display: inline-block; }
+  button.secondary { background: transparent; color: var(--accent); }
+  button.small { font-size: 0.85em; padding: 3px 10px; }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  button.tool { background: transparent; color: var(--text); border-color: var(--line); padding: 5px 10px; }
+  button.tool[aria-pressed=true] { background: var(--selected); border-color: var(--accent); color: var(--text); font-weight: 600; }
+  select, input[type=text] { font: inherit; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px;
+                              background: var(--panel); color: var(--text); }
+  input[type=text] { width: 7.5em; font-family: ui-monospace, Consolas, monospace; }
+  input[type=color] { width: 44px; height: 30px; padding: 2px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); }
+  label.check { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-size: 0.92em; }
+  .message { border-radius: 6px; padding: 8px 12px; margin-top: 8px; white-space: pre-wrap; }
+  .message.error { background: var(--error-bg); border: 1px solid var(--error-line); color: var(--error-text); }
+  .message.warn { background: var(--warn-bg); border: 1px solid var(--warn-line); }
+  .message.info { background: var(--selected); border: 1px solid var(--line); }
+
+  .work { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 12px; align-items: start; }
+  @media (max-width: 900px) { .work { grid-template-columns: minmax(0, 1fr); } }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin-bottom: 8px; }
+  .toolbar .sep { width: 1px; align-self: stretch; background: var(--line); }
+  #stage { position: relative; height: min(72vh, 760px); min-height: 320px; border: 1px solid var(--line); border-radius: 6px;
+           background: var(--stage); overflow: hidden; touch-action: none; user-select: none; }
+  #view { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #stage.pan { cursor: grab; } #stage.panning { cursor: grabbing; }
+  #stage.draw { cursor: crosshair; }
+  #stage .empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--muted);
+                  text-align: center; padding: 20px; pointer-events: none; }
+  #stage.dragover { outline: 3px dashed var(--accent); outline-offset: -6px; }
+  .statusbar { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 0.85em; color: var(--muted); margin-top: 6px;
+               font-variant-numeric: tabular-nums; min-height: 1.6em; }
+  .statusbar b { color: var(--text); font-weight: 600; }
+  .chip { width: 14px; height: 14px; border: 1px solid var(--line); border-radius: 3px; display: inline-block; vertical-align: -2px; }
+
+  .palette { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; }
+  .sw { position: relative; aspect-ratio: 1; border: 1px solid var(--line); border-radius: 4px; padding: 0; cursor: pointer; }
+  .sw span { position: absolute; left: 1px; bottom: 0; font-size: 9px; line-height: 1.2; padding: 0 2px; border-radius: 2px;
+             background: rgba(0,0,0,0.45); color: #fff; font-variant-numeric: tabular-nums; }
+  .sw[aria-pressed=true] { outline: 3px solid var(--accent); outline-offset: 1px; z-index: 1; }
+  .checker { background-color: #fff; background-image: linear-gradient(45deg, #ccc 25%, transparent 25%, transparent 75%, #ccc 75%),
+             linear-gradient(45deg, #ccc 25%, transparent 25%, transparent 75%, #ccc 75%);
+             background-size: 10px 10px; background-position: 0 0, 5px 5px; }
+  .current { display: flex; gap: 10px; align-items: center; margin: 10px 0 4px; }
+  .current .big { width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 6px; flex: none; }
+  .stops { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }
+  .stops label { display: flex; flex-direction: column; align-items: center; font-size: 0.8em; color: var(--muted); }
+  .gradient { height: 14px; border-radius: 4px; border: 1px solid var(--line); margin: 6px 0; }
+  input[type=range] { width: 120px; }
+  details > summary { cursor: pointer; font-weight: 600; }
+  kbd { font-family: ui-monospace, Consolas, monospace; font-size: 0.85em; border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Finish App（仕上げのアプリ）</h1>
+  <p class="lead">Still App・Sprite App で作ったドット絵を、パレットの色で 1 ドットずつ直したり、色づかいを変えたりして仕上げます。
+    画像はブラウザの外に送られません。</p>
+
+  <section class="panel">
+    <div class="row">
+      <button id="open-btn" type="button">画像を開く</button>
+      <input id="open-file" type="file" accept=".png,image/png,.json,application/json" hidden>
+      <button id="save-png" type="button" class="secondary" disabled>PNG で保存</button>
+      <button id="save-work" type="button" class="secondary" disabled>作業のファイルを保存</button>
+      <span class="note">PNG（パレットつき・256 色まで）か、このアプリで保存した作業のファイル（.finish.json）を開けます。絵の上へドラッグしても開けます。</span>
+    </div>
+    <div id="msg" class="message" hidden></div>
+  </section>
+
+  <div class="work">
+    <section class="panel">
+      <div class="toolbar" role="toolbar" aria-label="道具">
+        <button type="button" class="tool" data-tool="pencil" aria-pressed="true" title="鉛筆（B）。ドラッグで続けて塗る">鉛筆 <kbd>B</kbd></button>
+        <button type="button" class="tool" data-tool="fill" aria-pressed="false" title="塗りつぶし（G）">塗りつぶし <kbd>G</kbd></button>
+        <button type="button" class="tool" data-tool="rect" aria-pressed="false" title="四角で塗る（R）。ドラッグした四角の中を 1 色で塗る">四角で塗る <kbd>R</kbd></button>
+        <button type="button" class="tool" data-tool="picker" aria-pressed="false" title="スポイト（I）。右クリックでもスポイト">スポイト <kbd>I</kbd></button>
+        <button type="button" class="tool" data-tool="hand" aria-pressed="false" title="手のひら（H）。スペースを押しながらドラッグでも動かせる">手のひら <kbd>H</kbd></button>
+        <select id="fill-mode" title="塗りつぶしのしかた" aria-label="塗りつぶしのしかた">
+          <option value="connected">つながった同じ色を塗る</option>
+          <option value="global">絵の全部の同じ色を塗り替える</option>
+        </select>
+      </div>
+      <div class="toolbar">
+        <button type="button" class="small secondary" id="zoom-out" title="縮小（−）">−</button>
+        <select id="zoom" aria-label="拡大"></select>
+        <button type="button" class="small secondary" id="zoom-in" title="拡大（＋）">＋</button>
+        <button type="button" class="small secondary" id="zoom-fit" title="全体を表示（0）">全体を表示</button>
+        <label class="check"><input type="checkbox" id="grid" checked> 格子の線（4 倍から）</label>
+        <span class="sep"></span>
+        <button type="button" class="small secondary" id="undo" disabled title="元に戻す（Ctrl + Z）">元に戻す</button>
+        <button type="button" class="small secondary" id="redo" disabled title="やり直す（Ctrl + Y）">やり直す</button>
+        <span class="sep"></span>
+        <label class="check" title="押している間だけ見るときは Q キー"><input type="checkbox" id="before"> 直す前を表示 <kbd>Q</kbd></label>
+      </div>
+      <div id="stage" class="draw">
+        <canvas id="view"></canvas>
+        <div class="empty" id="empty">「画像を開く」で、Still App・Sprite App で保存した PNG を選んでください。</div>
+      </div>
+      <div class="statusbar" id="statusbar"><span id="st-size"></span><span id="st-pos"></span><span id="st-hint"></span></div>
+    </section>
+
+    <aside>
+      <section class="panel">
+        <h2>パレット</h2>
+        <div class="palette" id="palette"></div>
+        <div class="current">
+          <div class="big" id="cur-big"></div>
+          <div>
+            <div><b id="cur-label">—</b></div>
+            <div class="note" id="cur-count"></div>
+          </div>
+        </div>
+        <div class="row">
+          <input type="color" id="cur-color" title="選んだ番号の色を変える（絵の中のその色が全部変わる）" disabled>
+          <input type="text" id="cur-hex" placeholder="#RRGGBB" maxlength="7" disabled aria-label="選んだ番号の色（#RRGGBB）">
+          <button type="button" class="small" id="cur-apply" disabled>色を変える</button>
+        </div>
+        <p class="note">色見本をクリックで塗る色を選びます。ダブルクリックか左の四角で、その番号の色を変えると、絵の中のその色が全部変わります（ドットの並びはそのまま）。</p>
+        <div class="row">
+          <button type="button" class="small secondary" id="pal-load" disabled>パレットを読み込む</button>
+          <input id="pal-file" type="file" accept=".gpl,.hex,.png" hidden>
+          <button type="button" class="small secondary" id="pal-gpl" disabled>.gpl で保存</button>
+          <button type="button" class="small secondary" id="pal-hex" disabled>.hex で保存</button>
+        </div>
+        <p class="note">Still App・Sprite App で保存したパレット（.gpl・.hex・.png）を、番号の順に当てます（透明は除く）。</p>
+      </section>
+
+      <section class="panel">
+        <h2>全体の色調を変える</h2>
+        <p class="note">暗い色から明るい色まで 2〜3 色を選ぶと、パレットの色を明るさの順に、その間の色に置き換えます（例：紺 → 赤 → 橙 で夕焼け）。</p>
+        <div class="row">
+          <select id="tone-preset" aria-label="色調の見本">
+            <option value="">見本から選ぶ…</option>
+          </select>
+        </div>
+        <div class="stops" style="margin-top:8px">
+          <label>暗い所<input type="color" id="tone-dark" value="#1d1a40"></label>
+          <label><span><input type="checkbox" id="tone-use-mid" checked> 中間</span><input type="color" id="tone-mid" value="#c8323c"></label>
+          <label>明るい所<input type="color" id="tone-light" value="#ffb347"></label>
+          <label>強さ <span id="tone-strength-v">100%</span><input type="range" id="tone-strength" min="0" max="100" step="5" value="100"></label>
+        </div>
+        <div class="gradient" id="tone-gradient"></div>
+        <div class="row">
+          <button type="button" class="small secondary" id="tone-preview" disabled>見てみる</button>
+          <button type="button" class="small" id="tone-apply" disabled>このパレットにする</button>
+          <button type="button" class="small secondary" id="tone-cancel" disabled>やめる</button>
+        </div>
+        <div id="tone-msg" class="note" style="margin-top:6px"></div>
+        <div class="row" style="margin-top:8px">
+          <button type="button" class="small secondary" id="pal-reset" disabled>開いたときのパレットに戻す</button>
+        </div>
+        <p class="note">1 つ前に戻すときは「元に戻す」（Ctrl + Z）。</p>
+      </section>
+
+      <section class="panel">
+        <details>
+          <summary>使い方とキー</summary>
+          <ul class="note" style="padding-left:1.2em;margin:6px 0 0">
+            <li>マウスのホイールで拡大・縮小、スペースを押しながらドラッグ（またはホイールのボタンでドラッグ）で動かす</li>
+            <li>右クリック・Alt を押しながらクリックで、その場所の色を選ぶ（スポイト）</li>
+            <li><kbd>B</kbd> 鉛筆　<kbd>G</kbd> 塗りつぶし　<kbd>R</kbd> 四角で塗る　<kbd>I</kbd> スポイト　<kbd>H</kbd> 手のひら</li>
+            <li><kbd>Ctrl</kbd>+<kbd>Z</kbd> 元に戻す　<kbd>Ctrl</kbd>+<kbd>Y</kbd> やり直す　<kbd>＋</kbd><kbd>−</kbd> 拡大・縮小　<kbd>0</kbd> 全体を表示</li>
+            <li><kbd>Q</kbd> を押している間、直す前の絵を表示</li>
+            <li>塗れるのはパレットの色だけです。新しい色が欲しいときは、使っていない番号の色を変えてください</li>
+          </ul>
+        </details>
+      </section>
+    </aside>
+  </div>
+</main>
+
+<script>
+"use strict";
+// ---------------------------------------------------------------------------------------------
+// 絵の持ち方：1 ドット = パレットの番号 1 つ（Uint8Array）。パレットは [r, g, b] の並び。透明は番号 1 つ（trans）で表す。
+// Still App の PNG は透明の番号をパレットの終わりに置く（色は黒・tRNS で透明）。読んだ番号の並びはそのまま保つ。
+// ---------------------------------------------------------------------------------------------
+const MAX_COLORS = 256;
+const ZOOM_MIN = 1, ZOOM_MAX = 16;
+const UNDO_LIMIT = 200;
+const GPL_COLUMNS = 8;   // Sprite App・Still App の .gpl と同じ
+const TONE_PRESETS = [
+  { name: "夕焼け", stops: ["#1d1a40", "#c8323c", "#ffb347"] },
+  { name: "夜", stops: ["#07081a", "#2a3a78", "#a8c8ff"] },
+  { name: "雪", stops: ["#2c3440", "#8aa0b8", "#ffffff"] },
+  { name: "セピア", stops: ["#2a1a10", "#8a6040", "#f0dcb0"] },
+  { name: "新緑", stops: ["#0f2418", "#4c8a3c", "#e6f5b0"] },
+  { name: "白黒", stops: ["#000000", null, "#ffffff"] },
+];
+
+const $ = (id) => document.getElementById(id);
+const view = $("view"), stage = $("stage");
+const vctx = view.getContext("2d");
+
+let doc = null;          // { name, w, h, pix, pal, trans, origPix, origPal }
+let off = null, offCtx = null, offData = null, offU32 = null;   // 今の絵（パレットの色にしたもの）
+let beforeCanvas = null; // 直す前の絵
+let undoStack = [], redoStack = [];
+let tool = "pencil";
+let cur = 0;             // 塗る色の番号
+let zoom = 1, panX = 0, panY = 0;
+let previewPal = null;   // 全体の色調の見本（決めるまでは表示だけ）
+let showBefore = false, holdBefore = false;
+let dirty = false;       // 保存してから変えたか
+let spaceDown = false;
+let drag = null;         // 今のドラッグ
+let rectSel = null;      // 四角で塗るの四角 {x0,y0,x1,y1}
+let hover = null;        // マウスの下のドット
+let colorEditSnap = null;
+let needDraw = false;
+
+// ---- 小さな道具 ----
+const hex2 = (v) => v.toString(16).padStart(2, "0");
+const rgbHex = (c) => "#" + hex2(c[0]) + hex2(c[1]) + hex2(c[2]);
+const rgbHexUpper = (c) => rgbHex(c).toUpperCase();
+function parseHex(s) {
+  const m = /^#?([0-9a-fA-F]{6})$/.exec(String(s).trim());
+  if (!m) return null;
+  const v = parseInt(m[1], 16);
+  return [(v >> 16) & 255, (v >> 8) & 255, v & 255];
+}
+function stem(name) { return String(name || "finish").replace(/\.finish\.json$/i, "").replace(/\.[^.]+$/, "") || "finish"; }
+function copyPal(p) { return p.map((c) => c.slice()); }
+
+function showMsg(text, kind = "info") {
+  const el = $("msg");
+  if (!text) { el.hidden = true; return; }
+  el.className = "message " + kind;
+  el.textContent = text;
+  el.hidden = false;
+}
+
+function download(data, name, type) {
+  const blob = data instanceof Blob ? data : new Blob([data], { type });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+
+// ---- PNG を読む ----
+const PNG_SIG = [137, 80, 78, 71, 13, 10, 26, 10];
+function pngChunks(bytes) {
+  for (let i = 0; i < 8; i++) if (bytes[i] !== PNG_SIG[i]) return null;
+  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const out = {};
+  const idat = [];
+  let p = 8;
+  while (p + 8 <= bytes.length) {
+    const len = dv.getUint32(p);
+    const type = String.fromCharCode(bytes[p + 4], bytes[p + 5], bytes[p + 6], bytes[p + 7]);
+    const data = bytes.subarray(p + 8, p + 8 + len);
+    if (type === "IDAT") idat.push(data); else if (!(type in out)) out[type] = data;
+    p += 12 + len;
+    if (type === "IEND") break;
+  }
+  out.IDAT = idat;
+  return out;
+}
+
+async function inflate(parts) {
+  const ds = new DecompressionStream("deflate");
+  const blob = new Blob(parts);
+  const buf = await new Response(blob.stream().pipeThrough(ds)).arrayBuffer();
+  return new Uint8Array(buf);
+}
+
+// パレットつき PNG（インターレースなし）の番号をそのまま読む。読めない形なら null。
+async function decodeIndexedPng(ch) {
+  const ih = ch.IHDR;
+  if (!ih || ih.length < 13 || !ch.PLTE || !ch.IDAT.length) return null;
+  const dv = new DataView(ih.buffer, ih.byteOffset, 13);
+  const w = dv.getUint32(0), h = dv.getUint32(4), depth = ih[8], ctype = ih[9], interlace = ih[12];
+  if (ctype !== 3 || interlace !== 0 || ![1, 2, 4, 8].includes(depth)) return null;
+  const raw = await inflate(ch.IDAT);
+  const stride = Math.ceil(w * depth / 8);
+  if (raw.length < h * (stride + 1)) throw new Error("PNG のデータが足りません（壊れているかもしれません）");
+  const rows = new Uint8Array(h * stride);
+  let prev = new Uint8Array(stride);
+  for (let y = 0; y < h; y++) {
+    const ft = raw[y * (stride + 1)];
+    const src = raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1));
+    const line = rows.subarray(y * stride, (y + 1) * stride);
+    for (let x = 0; x < stride; x++) {
+      const a = x >= 1 ? line[x - 1] : 0, b = prev[x], c = x >= 1 ? prev[x - 1] : 0;
+      let v = src[x];
+      if (ft === 1) v += a; else if (ft === 2) v += b; else if (ft === 3) v += (a + b) >> 1;
+      else if (ft === 4) { const pp = a + b - c, pa = Math.abs(pp - a), pb = Math.abs(pp - b), pc = Math.abs(pp - c);
+                           v += (pa <= pb && pa <= pc) ? a : (pb <= pc ? b : c); }
+      else if (ft !== 0) throw new Error("PNG の行のフィルタが読めません");
+      line[x] = v & 255;
+    }
+    prev = line;
+  }
+  const pix = new Uint8Array(w * h);
+  const per = 8 / depth, mask = (1 << depth) - 1;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const byte = rows[y * stride + Math.floor(x / per)];
+    pix[y * w + x] = (byte >> (8 - depth * (x % per + 1))) & mask;
+  }
+  const P = ch.PLTE, n = Math.floor(P.length / 3);
+  const pal = [];
+  for (let i = 0; i < n; i++) pal.push([P[i * 3], P[i * 3 + 1], P[i * 3 + 2]]);
+  const t = ch.tRNS || new Uint8Array(0);
+  let trans = null, partial = 0;
+  for (let i = 0; i < Math.min(t.length, n); i++) {
+    if (t[i] === 0 && trans === null) trans = i;
+    else if (t[i] < 255) partial++;
+  }
+  let warn = "";
+  if (partial) warn = `半透明の色が ${partial} 色あります。このアプリでは不透明の色として扱います。`;
+  // 透明の番号が 2 つ以上あるときは 1 つにまとめる
+  if (trans !== null) {
+    const other = [];
+    for (let i = trans + 1; i < Math.min(t.length, n); i++) if (t[i] === 0) other.push(i);
+    if (other.length) {
+      const set = new Set(other);
+      for (let k = 0; k < pix.length; k++) if (set.has(pix[k])) pix[k] = trans;
+    }
+  }
+  for (let k = 0; k < pix.length; k++) if (pix[k] >= n) throw new Error("パレットに無い番号のドットがあります");
+  return { w, h, pix, pal, trans, warn };
+}
+
+// パレットの無い PNG：色を数えて読む（出てきた順。透明はパレットの終わりに 1 つ）
+async function decodeRgbaImage(blob) {
+  const bmp = await createImageBitmap(blob, { premultiplyAlpha: "none", colorSpaceConversion: "none" });
+  const c = document.createElement("canvas");
+  c.width = bmp.width; c.height = bmp.height;
+  const cx = c.getContext("2d", { willReadFrequently: true });
+  cx.drawImage(bmp, 0, 0);
+  const d = cx.getImageData(0, 0, c.width, c.height).data;
+  const w = c.width, h = c.height, pix = new Uint8Array(w * h);
+  const map = new Map(), pal = [];
+  let hasTrans = false, partial = 0;
+  const TRANS = -1;
+  for (let k = 0; k < w * h; k++) {
+    const a = d[k * 4 + 3];
+    if (a < 128) { hasTrans = true; pix[k] = 255; map.set(TRANS, true); if (a > 0) partial++; continue; }
+    if (a < 255) partial++;
+    const key = (d[k * 4] << 16) | (d[k * 4 + 1] << 8) | d[k * 4 + 2];
+    let i = map.get(key);
+    if (i === undefined) {
+      i = pal.length;
+      if (i >= MAX_COLORS - (hasTrans ? 1 : 0)) throw new Error(
+        "色が 256 より多い画像は開けません。Still App で色を減らしてから開いてください。");
+      map.set(key, i);
+      pal.push([d[k * 4], d[k * 4 + 1], d[k * 4 + 2]]);
+    }
+    pix[k] = i;
+  }
+  let trans = null;
+  if (hasTrans) {
+    if (pal.length >= MAX_COLORS) throw new Error("色が 256 より多い画像は開けません。Still App で色を減らしてから開いてください。");
+    trans = pal.length;
+    pal.push([0, 0, 0]);
+    for (let k = 0; k < w * h; k++) {
+      if (d[k * 4 + 3] < 128) pix[k] = trans;
+    }
+  }
+  const warn = partial ? `半透明のドットが ${partial} 個ありました（半分より薄いものは透明、濃いものは不透明にしました）。` : "";
+  return { w, h, pix, pal, trans, warn };
+}
+
+// ---- PNG を書く（パレットつき・ビット深度 8・行のフィルタなし。透明の番号は tRNS） ----
+const CRC_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; }
+  return t;
+})();
+function crc32(bytes) {
+  let c = 0xffffffff;
+  for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 255] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+function chunk(type, data) {
+  const out = new Uint8Array(12 + data.length);
+  const dv = new DataView(out.buffer);
+  dv.setUint32(0, data.length);
+  for (let i = 0; i < 4; i++) out[4 + i] = type.charCodeAt(i);
+  out.set(data, 8);
+  dv.setUint32(8 + data.length, crc32(out.subarray(4, 8 + data.length)));
+  return out;
+}
+async function deflate(bytes) {
+  const cs = new CompressionStream("deflate");
+  const buf = await new Response(new Blob([bytes]).stream().pipeThrough(cs)).arrayBuffer();
+  return new Uint8Array(buf);
+}
+async function encodeIndexedPng(w, h, pix, pal, trans) {
+  const ihdr = new Uint8Array(13);
+  const dv = new DataView(ihdr.buffer);
+  dv.setUint32(0, w); dv.setUint32(4, h);
+  ihdr[8] = 8; ihdr[9] = 3;
+  const plte = new Uint8Array(pal.length * 3);
+  pal.forEach((c, i) => plte.set(c, i * 3));
+  const raw = new Uint8Array(h * (w + 1));
+  for (let y = 0; y < h; y++) raw.set(pix.subarray(y * w, (y + 1) * w), y * (w + 1) + 1);
+  const parts = [new Uint8Array(PNG_SIG), chunk("IHDR", ihdr), chunk("PLTE", plte)];
+  if (trans !== null) {
+    const t = new Uint8Array(trans + 1).fill(255);
+    t[trans] = 0;
+    parts.push(chunk("tRNS", t));
+  }
+  parts.push(chunk("IDAT", await deflate(raw)), chunk("IEND", new Uint8Array(0)));
+  return new Blob(parts, { type: "image/png" });
+}
+
+// ---- 作業のファイル（.finish.json） ----
+function b64(bytes) {
+  let s = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+function unb64(s) {
+  const bin = atob(s), out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+function workJson() {
+  return JSON.stringify({
+    app: "finish", version: 1, name: doc.name, width: doc.w, height: doc.h,
+    palette: doc.pal.map(rgbHex), transparent: doc.trans, pixels: b64(doc.pix),
+    original: { palette: doc.origPal.map(rgbHex), pixels: b64(doc.origPix) },
+  }, null, 1) + "\n";
+}
+function readWork(text) {
+  const j = JSON.parse(text);
+  if (j.app !== "finish" || j.version !== 1) throw new Error("Finish App の作業のファイルではありません");
+  const w = j.width | 0, h = j.height | 0;
+  const pal = j.palette.map(parseHex);
+  const pix = unb64(j.pixels);
+  const origPal = j.original ? j.original.palette.map(parseHex) : copyPal(pal);
+  const origPix = j.original ? unb64(j.original.pixels) : pix.slice();
+  if (!(w > 0 && h > 0) || pix.length !== w * h || origPix.length !== w * h || pal.some((c) => !c) || origPal.some((c) => !c)
+      || pal.length < 1 || pal.length > MAX_COLORS || origPal.length !== pal.length) throw new Error("作業のファイルが壊れています");
+  for (const arr of [pix, origPix]) for (let k = 0; k < arr.length; k++) if (arr[k] >= pal.length) throw new Error("作業のファイルが壊れています");
+  const trans = j.transparent === null || j.transparent === undefined ? null : j.transparent | 0;
+  return { name: j.name || "finish", w, h, pix, pal, trans, origPix, origPal };
+}
+
+// ---- パレットのファイル（.gpl・.hex。Sprite App・Still App と同じ書き方。並べ替えない） ----
+function opaqueIndices() {
+  const out = [];
+  for (let i = 0; i < doc.pal.length; i++) if (i !== doc.trans) out.push(i);
+  return out;
+}
+function formatGpl(cols, name) {
+  const lines = ["GIMP Palette", `Name: ${name}`, `Columns: ${GPL_COLUMNS}`, "#"];
+  for (const [r, g, b] of cols) lines.push(`${String(r).padStart(3)} ${String(g).padStart(3)} ${String(b).padStart(3)}\t${rgbHexUpper([r, g, b])}`);
+  return lines.join("\n") + "\n";
+}
+function formatHex(cols) { return cols.map((c) => rgbHex(c).slice(1) + "\n").join(""); }
+function parsePaletteText(text, ext) {
+  const out = [];
+  const lines = text.replace(/^﻿/, "").split(/\r?\n/);
+  if (ext === ".gpl") {
+    if (!lines.length || !lines[0].trim().startsWith("GIMP Palette")) throw new Error(".gpl の 1 行目が 'GIMP Palette' ではありません");
+    lines.slice(1).forEach((line, n) => {
+      const s = line.trim();
+      if (!s || s.startsWith("#") || /^(Name|Columns|Channels)\s*:/.test(s)) return;
+      const m = /^(\d+)\s+(\d+)\s+(\d+)/.exec(s);
+      if (!m || [m[1], m[2], m[3]].some((v) => +v > 255)) throw new Error(`.gpl の ${n + 2} 行目が読めません: ${s}`);
+      out.push([+m[1], +m[2], +m[3]]);
+    });
+  } else {
+    lines.forEach((line, n) => {
+      const s = line.trim();
+      if (!s || s.startsWith(";")) return;
+      const c = parseHex(s);
+      if (!c) throw new Error(`.hex の ${n + 1} 行目が RRGGBB の形ではありません: ${s}`);
+      out.push(c);
+    });
+  }
+  return out;
+}
+async function paletteFromFile(file) {
+  const ext = (/\.[^.]+$/.exec(file.name.toLowerCase()) || [""])[0];
+  if (ext === ".gpl" || ext === ".hex") return parsePaletteText(await file.text(), ext);
+  if (ext === ".png") {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const ch = pngChunks(bytes);
+    if (!ch) throw new Error("PNG として読めませんでした");
+    const img = (await decodeIndexedPng(ch)) || (await decodeRgbaImage(file));
+    return img.pal.filter((_, i) => i !== img.trans);
+  }
+  throw new Error("パレットは .gpl・.hex・.png のファイルを選んでください");
+}
+
+// ---- 開く ----
+async function openFile(file) {
+  try {
+    let d;
+    if (/\.json$/i.test(file.name)) {
+      d = readWork(await file.text());
+    } else {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const ch = pngChunks(bytes);
+      if (!ch) throw new Error("PNG として読めませんでした。Still App・Sprite App で保存した PNG を選んでください。");
+      const img = (await decodeIndexedPng(ch)) || (await decodeRgbaImage(file));
+      d = { name: file.name, w: img.w, h: img.h, pix: img.pix, pal: img.pal, trans: img.trans,
+            origPix: img.pix.slice(), origPal: copyPal(img.pal), warn: img.warn };
+    }
+    if (dirty && !confirm("保存していない直しがあります。捨てて開きますか？")) return;
+    loadDoc(d);
+    const tr = d.trans !== null ? `（${d.trans} 番は透明）` : "";
+    showMsg(`${d.name} を開きました：${d.w}×${d.h} ドット、${d.pal.length} 色${tr}。` + (d.warn ? "\n" + d.warn : ""),
+            d.warn ? "warn" : "info");
+  } catch (e) {
+    showMsg("開けませんでした：" + (e && e.message ? e.message : e), "error");
+  }
+}
+
+function loadDoc(d) {
+  doc = { name: d.name, w: d.w, h: d.h, pix: d.pix, pal: d.pal, trans: d.trans, origPix: d.origPix, origPal: d.origPal };
+  off = document.createElement("canvas");
+  off.width = doc.w; off.height = doc.h;
+  offCtx = off.getContext("2d");
+  offData = offCtx.createImageData(doc.w, doc.h);
+  offU32 = new Uint32Array(offData.data.buffer);
+  beforeCanvas = document.createElement("canvas");
+  beforeCanvas.width = doc.w; beforeCanvas.height = doc.h;
+  {
+    const bctx = beforeCanvas.getContext("2d");
+    const bd = bctx.createImageData(doc.w, doc.h), bu = new Uint32Array(bd.data.buffer);
+    const lut = makeLut(doc.origPal, doc.trans);
+    for (let k = 0; k < doc.origPix.length; k++) bu[k] = lut[doc.origPix[k]];
+    bctx.putImageData(bd, 0, 0);
+  }
+  undoStack = []; redoStack = [];
+  previewPal = null; rectSel = null; drag = null;
+  cur = opaqueIndices()[0] ?? 0;
+  dirty = false;
+  $("empty").hidden = true;
+  for (const id of ["save-png", "save-work", "pal-load", "pal-gpl", "pal-hex", "pal-reset", "tone-preview", "cur-color", "cur-hex", "cur-apply"])
+    $(id).disabled = false;
+  $("st-size").innerHTML = `<b>${doc.w}×${doc.h}</b> ドット・${doc.pal.length} 色`;
+  fitView();
+  renderAll();
+  buildPalette();
+  updateButtons();
+  updateTone();
+}
+
+// ---- 表示 ----
+function makeLut(pal, trans) {
+  const lut = new Uint32Array(256);
+  pal.forEach((c, i) => { lut[i] = i === trans ? 0 : ((255 << 24) | (c[2] << 16) | (c[1] << 8) | c[0]) >>> 0; });
+  return lut;
+}
+let lut = new Uint32Array(256);
+function renderAll() {
+  if (!doc) return;
+  lut = makeLut(previewPal || doc.pal, doc.trans);
+  const p = doc.pix;
+  for (let k = 0; k < p.length; k++) offU32[k] = lut[p[k]];
+  offCtx.putImageData(offData, 0, 0);
+  requestDraw();
+}
+let pendingPut = false;
+function setPix(x, y, v) {
+  const k = y * doc.w + x;
+  if (doc.pix[k] === v) return false;
+  doc.pix[k] = v;
+  offU32[k] = lut[v];
+  pendingPut = true;
+  return true;
+}
+function requestDraw() {
+  if (needDraw) return;
+  needDraw = true;
+  requestAnimationFrame(draw);
+}
+function resizeView() {
+  const dpr = window.devicePixelRatio || 1;
+  const r = stage.getBoundingClientRect();
+  const W = Math.max(1, Math.round(r.width * dpr)), H = Math.max(1, Math.round(r.height * dpr));
+  if (view.width !== W || view.height !== H) { view.width = W; view.height = H; }
+  return dpr;
+}
+function draw() {
+  needDraw = false;
+  const dpr = resizeView();
+  vctx.setTransform(1, 0, 0, 1, 0, 0);
+  vctx.clearRect(0, 0, view.width, view.height);
+  if (!doc) return;
+  if (pendingPut) { offCtx.putImageData(offData, 0, 0); pendingPut = false; }
+  const s = zoom * dpr;
+  const ox = Math.round(panX * dpr), oy = Math.round(panY * dpr);
+  const iw = doc.w * s, ih = doc.h * s;
+  // 透明の所の市松模様
+  if (doc.trans !== null) {
+    vctx.save();
+    vctx.beginPath(); vctx.rect(ox, oy, iw, ih); vctx.clip();
+    const cs = Math.max(4, Math.round(8 * dpr));
+    vctx.fillStyle = "#ffffff"; vctx.fillRect(ox, oy, iw, ih);
+    vctx.fillStyle = "#cccccc";
+    const x0 = Math.max(ox, 0), y0 = Math.max(oy, 0), x1 = Math.min(ox + iw, view.width), y1 = Math.min(oy + ih, view.height);
+    for (let y = y0 - ((y0 - oy) % cs); y < y1; y += cs)
+      for (let x = x0 - ((x0 - ox) % cs); x < x1; x += cs)
+        if ((((x - ox) / cs) + ((y - oy) / cs)) % 2 === 0) vctx.fillRect(x, y, cs, cs);
+    vctx.restore();
+  }
+  vctx.imageSmoothingEnabled = false;
+  vctx.drawImage(showBefore || holdBefore ? beforeCanvas : off, ox, oy, iw, ih);
+  // 格子の線
+  if ($("grid").checked && zoom >= 4) {
+    vctx.strokeStyle = "rgba(128,128,128,0.35)";
+    vctx.lineWidth = 1;
+    vctx.beginPath();
+    const xs = Math.max(0, Math.floor(-ox / s)), xe = Math.min(doc.w, Math.ceil((view.width - ox) / s));
+    const ys = Math.max(0, Math.floor(-oy / s)), ye = Math.min(doc.h, Math.ceil((view.height - oy) / s));
+    for (let x = xs; x <= xe; x++) { const px = Math.round(ox + x * s) + 0.5; vctx.moveTo(px, Math.max(oy, 0)); vctx.lineTo(px, Math.min(oy + ih, view.height)); }
+    for (let y = ys; y <= ye; y++) { const py = Math.round(oy + y * s) + 0.5; vctx.moveTo(Math.max(ox, 0), py); vctx.lineTo(Math.min(ox + iw, view.width), py); }
+    vctx.stroke();
+  }
+  // 絵の枠
+  vctx.strokeStyle = "rgba(128,128,128,0.8)";
+  vctx.strokeRect(ox - 0.5, oy - 0.5, iw + 1, ih + 1);
+  // 四角で塗るの四角
+  if (rectSel) {
+    const r = normRect(rectSel);
+    vctx.fillStyle = rgbaOf(cur, 0.45);
+    vctx.fillRect(ox + r.x0 * s, oy + r.y0 * s, (r.x1 - r.x0 + 1) * s, (r.y1 - r.y0 + 1) * s);
+    vctx.setLineDash([4 * dpr, 3 * dpr]);
+    vctx.strokeStyle = "#000"; vctx.strokeRect(ox + r.x0 * s + 0.5, oy + r.y0 * s + 0.5, (r.x1 - r.x0 + 1) * s - 1, (r.y1 - r.y0 + 1) * s - 1);
+    vctx.setLineDash([]);
+  }
+  // マウスの下のドット
+  if (hover && !drag && zoom >= 3 && tool !== "hand") {
+    vctx.strokeStyle = "rgba(255,255,255,0.9)";
+    vctx.strokeRect(ox + hover.x * s + 0.5, oy + hover.y * s + 0.5, s - 1, s - 1);
+    vctx.strokeStyle = "rgba(0,0,0,0.9)";
+    vctx.strokeRect(ox + hover.x * s - 0.5, oy + hover.y * s - 0.5, s + 1, s + 1);
+  }
+}
+function rgbaOf(i, a) {
+  if (i === doc.trans) return `rgba(255,255,255,${a})`;
+  const c = (previewPal || doc.pal)[i];
+  return `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+}
+
+// ---- 拡大と位置 ----
+(function initZoom() {
+  const sel = $("zoom");
+  for (let z = ZOOM_MIN; z <= ZOOM_MAX; z++) sel.add(new Option(`${z} 倍`, String(z)));
+})();
+function setZoom(z, cx, cy) {
+  z = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, Math.round(z)));
+  if (!doc) { zoom = z; $("zoom").value = String(z); return; }
+  const r = stage.getBoundingClientRect();
+  if (cx === undefined) { cx = r.width / 2; cy = r.height / 2; }
+  const ix = (cx - panX) / zoom, iy = (cy - panY) / zoom;
+  zoom = z;
+  panX = Math.round(cx - ix * zoom); panY = Math.round(cy - iy * zoom);
+  $("zoom").value = String(zoom);
+  requestDraw();
+}
+function fitView() {
+  if (!doc) return;
+  const r = stage.getBoundingClientRect();
+  zoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, Math.floor(Math.min((r.width - 16) / doc.w, (r.height - 16) / doc.h)) || 1));
+  panX = Math.round((r.width - doc.w * zoom) / 2);
+  panY = Math.round((r.height - doc.h * zoom) / 2);
+  $("zoom").value = String(zoom);
+  requestDraw();
+}
+$("zoom").addEventListener("change", (e) => setZoom(+e.target.value));
+$("zoom-in").addEventListener("click", () => setZoom(zoom + 1));
+$("zoom-out").addEventListener("click", () => setZoom(zoom - 1));
+$("zoom-fit").addEventListener("click", fitView);
+$("grid").addEventListener("change", requestDraw);
+$("before").addEventListener("change", (e) => { showBefore = e.target.checked; requestDraw(); });
+window.addEventListener("resize", requestDraw);
+stage.addEventListener("wheel", (e) => {
+  if (!doc) return;
+  e.preventDefault();
+  const r = stage.getBoundingClientRect();
+  setZoom(zoom + (e.deltaY < 0 ? 1 : -1), e.clientX - r.left, e.clientY - r.top);
+}, { passive: false });
+
+// ---- 元に戻す ----
+function snapshot() { return { pix: doc.pix.slice(), pal: copyPal(doc.pal) }; }
+function pushUndo(snap) {
+  undoStack.push(snap);
+  if (undoStack.length > UNDO_LIMIT) undoStack.shift();
+  redoStack = [];
+  dirty = true;
+  updateButtons();
+}
+function restore(s) {
+  const palChanged = s.pal.some((c, i) => rgbHex(c) !== rgbHex(doc.pal[i]));
+  doc.pix = s.pix; doc.pal = s.pal;
+  previewPal = null;
+  renderAll();
+  if (palChanged) buildPalette(); else updateCurrent();
+  updateTone();
+}
+function undo() {
+  if (!doc || !undoStack.length) return;
+  finishColorEdit();
+  redoStack.push(snapshot());
+  restore(undoStack.pop());
+  dirty = true;
+  updateButtons();
+}
+function redo() {
+  if (!doc || !redoStack.length) return;
+  finishColorEdit();
+  undoStack.push(snapshot());
+  restore(redoStack.pop());
+  dirty = true;
+  updateButtons();
+}
+function updateButtons() {
+  $("undo").disabled = !undoStack.length;
+  $("redo").disabled = !redoStack.length;
+}
+$("undo").addEventListener("click", undo);
+$("redo").addEventListener("click", redo);
+
+// ---- 道具 ----
+function setTool(t) {
+  tool = t;
+  document.querySelectorAll("button.tool").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.tool === t)));
+  updateCursor();
+  requestDraw();
+}
+function updateCursor() {
+  stage.classList.toggle("pan", tool === "hand" || spaceDown);
+  stage.classList.toggle("draw", !(tool === "hand" || spaceDown));
+}
+document.querySelectorAll("button.tool").forEach((b) => b.addEventListener("click", () => setTool(b.dataset.tool)));
+
+function toImage(e) {
+  const r = stage.getBoundingClientRect();
+  const sx = e.clientX - r.left, sy = e.clientY - r.top;
+  return { x: Math.floor((sx - panX) / zoom), y: Math.floor((sy - panY) / zoom), sx, sy };
+}
+const inside = (p) => p.x >= 0 && p.y >= 0 && p.x < doc.w && p.y < doc.h;
+
+function line(x0, y0, x1, y1, v) {
+  let changed = false;
+  const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+  let err = dx + dy;
+  for (;;) {
+    if (x0 >= 0 && y0 >= 0 && x0 < doc.w && y0 < doc.h) changed = setPix(x0, y0, v) || changed;
+    if (x0 === x1 && y0 === y1) break;
+    const e2 = 2 * err;
+    if (e2 >= dy) { err += dy; x0 += sx; }
+    if (e2 <= dx) { err += dx; y0 += sy; }
+  }
+  return changed;
+}
+function floodFill(x, y, v) {
+  const w = doc.w, h = doc.h, p = doc.pix, target = p[y * w + x];
+  if (target === v) return false;
+  const stack = new Int32Array(w * h);
+  let sp = 0;
+  stack[sp++] = y * w + x;
+  p[y * w + x] = v;
+  while (sp) {
+    const k = stack[--sp], kx = k % w;
+    if (kx > 0 && p[k - 1] === target) { p[k - 1] = v; stack[sp++] = k - 1; }
+    if (kx < w - 1 && p[k + 1] === target) { p[k + 1] = v; stack[sp++] = k + 1; }
+    if (k >= w && p[k - w] === target) { p[k - w] = v; stack[sp++] = k - w; }
+    if (k < w * (h - 1) && p[k + w] === target) { p[k + w] = v; stack[sp++] = k + w; }
+  }
+  return true;
+}
+function replaceAll(from, v) {
+  if (from === v) return false;
+  const p = doc.pix;
+  let changed = false;
+  for (let k = 0; k < p.length; k++) if (p[k] === from) { p[k] = v; changed = true; }
+  return changed;
+}
+function normRect(r) {
+  return { x0: Math.max(0, Math.min(r.x0, r.x1)), y0: Math.max(0, Math.min(r.y0, r.y1)),
+           x1: Math.min(doc.w - 1, Math.max(r.x0, r.x1)), y1: Math.min(doc.h - 1, Math.max(r.y0, r.y1)) };
+}
+function fillRect(r, v) {
+  const n = normRect(r);
+  let changed = false;
+  for (let y = n.y0; y <= n.y1; y++) for (let x = n.x0; x <= n.x1; x++) changed = setPix(x, y, v) || changed;
+  return changed;
+}
+function pick(p) {
+  if (!inside(p)) return;
+  selectColor(doc.pix[p.y * doc.w + p.x]);
+}
+
+stage.addEventListener("contextmenu", (e) => e.preventDefault());
+stage.addEventListener("pointerdown", (e) => {
+  if (!doc) return;
+  stage.setPointerCapture(e.pointerId);
+  const p = toImage(e);
+  if (e.button === 1 || tool === "hand" || spaceDown) {
+    drag = { kind: "pan", sx: e.clientX, sy: e.clientY, px: panX, py: panY };
+    stage.classList.add("panning");
+    e.preventDefault();
+    return;
+  }
+  if (e.button === 2 || e.altKey || tool === "picker") { pick(p); return; }
+  if (e.button !== 0) return;
+  finishColorEdit();
+  if (tool === "pencil") {
+    const snap = snapshot();
+    drag = { kind: "pencil", last: p, snap, changed: inside(p) ? setPix(p.x, p.y, cur) : false };
+    requestDraw();
+  } else if (tool === "rect") {
+    if (!inside(p)) return;
+    drag = { kind: "rect" };
+    rectSel = { x0: p.x, y0: p.y, x1: p.x, y1: p.y };
+    requestDraw();
+  } else if (tool === "fill") {
+    if (!inside(p)) return;
+    const snap = snapshot();
+    const mode = $("fill-mode").value;
+    const changed = mode === "global" ? replaceAll(doc.pix[p.y * doc.w + p.x], cur) : floodFill(p.x, p.y, cur);
+    if (changed) { pushUndo(snap); renderAll(); updateCurrent(); }
+  }
+});
+stage.addEventListener("pointermove", (e) => {
+  if (!doc) return;
+  const p = toImage(e);
+  const h = inside(p) ? { x: p.x, y: p.y } : null;
+  if ((h && (!hover || hover.x !== h.x || hover.y !== h.y)) || (!h && hover)) { hover = h; updatePos(); requestDraw(); }
+  if (!drag) return;
+  if (drag.kind === "pan") {
+    panX = drag.px + (e.clientX - drag.sx); panY = drag.py + (e.clientY - drag.sy);
+    requestDraw();
+  } else if (drag.kind === "pencil") {
+    if (p.x !== drag.last.x || p.y !== drag.last.y) {
+      drag.changed = line(drag.last.x, drag.last.y, p.x, p.y, cur) || drag.changed;
+      drag.last = p;
+      requestDraw();
+    }
+  } else if (drag.kind === "rect") {
+    rectSel.x1 = p.x; rectSel.y1 = p.y;
+    requestDraw();
+  }
+});
+function endDrag() {
+  if (!drag) return;
+  if (drag.kind === "pencil" && drag.changed) { pushUndo(drag.snap); updateCurrent(); }
+  if (drag.kind === "rect" && rectSel) {
+    const snap = snapshot();
+    if (fillRect(rectSel, cur)) { pushUndo(snap); updateCurrent(); }
+    rectSel = null;
+  }
+  stage.classList.remove("panning");
+  drag = null;
+  requestDraw();
+}
+stage.addEventListener("pointerup", endDrag);
+stage.addEventListener("pointercancel", endDrag);
+stage.addEventListener("pointerleave", () => { if (hover) { hover = null; updatePos(); requestDraw(); } });
+
+function updatePos() {
+  if (!hover) { $("st-pos").textContent = ""; return; }
+  const i = doc.pix[hover.y * doc.w + hover.x];
+  const pal = previewPal || doc.pal;
+  const col = i === doc.trans ? "透明" : rgbHexUpper(pal[i]);
+  $("st-pos").innerHTML = `x <b>${hover.x}</b>, y <b>${hover.y}</b>　<span class="chip ${i === doc.trans ? "checker" : ""}" style="${i === doc.trans ? "" : "background:" + col}"></span> <b>${i} 番</b> ${col}`;
+}
+
+// ---- キー ----
+function typing(e) {
+  const t = e.target;
+  return t && (t.tagName === "INPUT" && t.type !== "checkbox" && t.type !== "range" || t.tagName === "SELECT" || t.tagName === "TEXTAREA");
+}
+window.addEventListener("keydown", (e) => {
+  if (typing(e)) return;
+  const k = e.key.toLowerCase();
+  if ((e.ctrlKey || e.metaKey) && k === "z") { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+  if ((e.ctrlKey || e.metaKey) && k === "y") { e.preventDefault(); redo(); return; }
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (k === " ") { if (!spaceDown) { spaceDown = true; updateCursor(); } e.preventDefault(); return; }
+  const tools = { b: "pencil", g: "fill", r: "rect", i: "picker", h: "hand" };
+  if (tools[k]) { setTool(tools[k]); return; }
+  if (k === "+" || k === "=" || k === ";") { setZoom(zoom + 1); return; }
+  if (k === "-") { setZoom(zoom - 1); return; }
+  if (k === "0") { fitView(); return; }
+  if (k === "q" && !holdBefore) { holdBefore = true; requestDraw(); }
+});
+window.addEventListener("keyup", (e) => {
+  if (e.key === " ") { spaceDown = false; updateCursor(); }
+  if (e.key.toLowerCase() === "q") { holdBefore = false; requestDraw(); }
+});
+window.addEventListener("blur", () => { spaceDown = false; holdBefore = false; updateCursor(); requestDraw(); });
+
+// ---- パレット ----
+function buildPalette() {
+  const el = $("palette");
+  el.textContent = "";
+  const pal = previewPal || doc.pal;
+  pal.forEach((c, i) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "sw" + (i === doc.trans ? " checker" : "");
+    if (i !== doc.trans) b.style.background = rgbHex(c);
+    b.title = i === doc.trans ? `${i} 番：透明` : `${i} 番：${rgbHexUpper(c)}（ダブルクリックで色を変える）`;
+    b.dataset.index = String(i);
+    b.setAttribute("aria-pressed", String(i === cur));
+    const s = document.createElement("span");
+    s.textContent = String(i);
+    b.appendChild(s);
+    b.addEventListener("click", () => selectColor(i));
+    b.addEventListener("dblclick", () => { if (i !== doc.trans) { selectColor(i); $("cur-color").click(); } });
+    el.appendChild(b);
+  });
+  updateCurrent();
+}
+function selectColor(i) {
+  finishColorEdit();
+  cur = i;
+  document.querySelectorAll("#palette .sw").forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.index === i)));
+  updateCurrent();
+}
+function updateCurrent() {
+  if (!doc) return;
+  const pal = previewPal || doc.pal;
+  const big = $("cur-big");
+  let n = 0;
+  for (let k = 0; k < doc.pix.length; k++) if (doc.pix[k] === cur) n++;
+  if (cur === doc.trans) {
+    big.className = "big checker"; big.style.background = "";
+    $("cur-label").textContent = `${cur} 番：透明`;
+    $("cur-color").disabled = $("cur-hex").disabled = $("cur-apply").disabled = true;
+    $("cur-hex").value = "";
+  } else {
+    big.className = "big"; big.style.background = rgbHex(pal[cur]);
+    $("cur-label").textContent = `${cur} 番：${rgbHexUpper(pal[cur])}`;
+    $("cur-color").disabled = $("cur-hex").disabled = $("cur-apply").disabled = false;
+    if (document.activeElement !== $("cur-hex")) $("cur-hex").value = rgbHexUpper(pal[cur]);
+    $("cur-color").value = rgbHex(pal[cur]);
+  }
+  $("cur-count").textContent = `この色のドット：${n.toLocaleString()} 個`;
+}
+function setPaletteColor(i, c) {
+  doc.pal[i] = c;
+  renderAll();
+  const b = document.querySelector(`#palette .sw[data-index="${i}"]`);
+  if (b) { b.style.background = rgbHex(c); b.title = `${i} 番：${rgbHexUpper(c)}（ダブルクリックで色を変える）`; }
+  updateCurrent();
+  updatePos();
+}
+// 色を選ぶ窓（input type=color）は動かすたびに input が来る。最初の 1 回の前の形を元に戻す用にとっておき、change で決める
+$("cur-color").addEventListener("input", (e) => {
+  if (!doc || cur === doc.trans) return;
+  cancelTone();
+  if (!colorEditSnap) colorEditSnap = snapshot();
+  setPaletteColor(cur, parseHex(e.target.value));
+});
+$("cur-color").addEventListener("change", finishColorEdit);
+function finishColorEdit() {
+  if (!colorEditSnap) return;
+  const snap = colorEditSnap;
+  colorEditSnap = null;
+  if (snap.pal.some((c, i) => rgbHex(c) !== rgbHex(doc.pal[i]))) pushUndo(snap);
+}
+function applyHex() {
+  if (!doc || cur === doc.trans) return;
+  const c = parseHex($("cur-hex").value);
+  if (!c) { showMsg("色は #RRGGBB（例 #C8323C）の形で入れてください。", "warn"); return; }
+  if (rgbHex(c) === rgbHex(doc.pal[cur])) return;
+  cancelTone();
+  finishColorEdit();
+  const snap = snapshot();
+  setPaletteColor(cur, c);
+  pushUndo(snap);
+}
+$("cur-apply").addEventListener("click", applyHex);
+$("cur-hex").addEventListener("keydown", (e) => { if (e.key === "Enter") applyHex(); });
+
+$("pal-load").addEventListener("click", () => $("pal-file").click());
+$("pal-file").addEventListener("change", async (e) => {
+  const f = e.target.files[0];
+  e.target.value = "";
+  if (!f || !doc) return;
+  try {
+    const cols = await paletteFromFile(f);
+    if (!cols.length) throw new Error("パレットに色がありません");
+    cancelTone();
+    finishColorEdit();
+    const idx = opaqueIndices();
+    const snap = snapshot();
+    const n = Math.min(idx.length, cols.length);
+    for (let k = 0; k < n; k++) doc.pal[idx[k]] = cols[k].slice();
+    pushUndo(snap);
+    renderAll(); buildPalette(); updateTone();
+    let note = "";
+    if (cols.length < idx.length) note = `\nパレットの色が ${cols.length} 色で、この絵の ${idx.length} 色より少ないので、残りの ${idx.length - cols.length} 色はそのままです。`;
+    else if (cols.length > idx.length) note = `\nパレットの色が ${cols.length} 色で、この絵の ${idx.length} 色より多いので、${idx.length + 1} 色目からは使いません。`;
+    showMsg(`${f.name} の色を、番号の順に当てました。` + note, note ? "warn" : "info");
+  } catch (err) {
+    showMsg("パレットを読み込めませんでした：" + (err && err.message ? err.message : err), "error");
+  }
+});
+function savePalette(ext) {
+  if (!doc) return;
+  const cols = opaqueIndices().map((i) => doc.pal[i]);
+  const name = stem(doc.name);
+  if (ext === ".gpl") download(formatGpl(cols, name), name + ".gpl", "text/plain");
+  else download(formatHex(cols), name + ".hex", "text/plain");
+}
+$("pal-gpl").addEventListener("click", () => savePalette(".gpl"));
+$("pal-hex").addEventListener("click", () => savePalette(".hex"));
+$("pal-reset").addEventListener("click", () => {
+  if (!doc) return;
+  cancelTone();
+  finishColorEdit();
+  if (!doc.origPal.some((c, i) => rgbHex(c) !== rgbHex(doc.pal[i]))) { showMsg("パレットは開いたときのままです。", "info"); return; }
+  const snap = snapshot();
+  doc.pal = copyPal(doc.origPal);
+  pushUndo(snap);
+  renderAll(); buildPalette(); updateTone();
+});
+
+// ---- 全体の色調 ----
+(function initPresets() {
+  const sel = $("tone-preset");
+  TONE_PRESETS.forEach((p, i) => sel.add(new Option(p.name, String(i))));
+})();
+const srgbToLin = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+function lightness(c) {   // CIE の L*（0〜100）
+  const y = 0.2126 * srgbToLin(c[0]) + 0.7152 * srgbToLin(c[1]) + 0.0722 * srgbToLin(c[2]);
+  return y > 216 / 24389 ? 116 * Math.cbrt(y) - 16 : y * 24389 / 27;
+}
+function toneStops() {
+  const s = [parseHex($("tone-dark").value)];
+  if ($("tone-use-mid").checked) s.push(parseHex($("tone-mid").value));
+  s.push(parseHex($("tone-light").value));
+  return s;
+}
+function gradientAt(stops, t) {
+  const seg = stops.length - 1;
+  const f = Math.max(0, Math.min(1, t)) * seg;
+  const i = Math.min(seg - 1, Math.floor(f)), u = f - i;
+  return [0, 1, 2].map((ch) => stops[i][ch] + (stops[i + 1][ch] - stops[i][ch]) * u);
+}
+// パレットの不透明な色を明るさの順に並べ、いちばん暗い色 = 0・いちばん明るい色 = 1 として、選んだ色の間の色に置き換える
+function tonePalette(pal, trans, stops, strength) {
+  const idx = [];
+  for (let i = 0; i < pal.length; i++) if (i !== trans) idx.push(i);
+  const L = idx.map((i) => lightness(pal[i]));
+  const lo = Math.min(...L), hi = Math.max(...L);
+  const out = copyPal(pal);
+  idx.forEach((i, k) => {
+    const t = hi > lo ? (L[k] - lo) / (hi - lo) : 0.5;
+    const g = gradientAt(stops, t);
+    out[i] = [0, 1, 2].map((ch) => Math.max(0, Math.min(255, Math.round(pal[i][ch] + (g[ch] - pal[i][ch]) * strength))));
+  });
+  return out;
+}
+function updateTone() {
+  const stops = toneStops();
+  $("tone-mid").disabled = !$("tone-use-mid").checked;
+  $("tone-gradient").style.background = `linear-gradient(to right, ${stops.map(rgbHex).join(", ")})`;
+  $("tone-strength-v").textContent = $("tone-strength").value + "%";
+  $("tone-apply").disabled = $("tone-cancel").disabled = !previewPal;
+  $("tone-msg").textContent = previewPal ? "見本を表示しています。「このパレットにする」で決まります（塗るのは続けられます）。" : "";
+}
+function previewTone() {
+  if (!doc) return;
+  finishColorEdit();
+  previewPal = tonePalette(doc.pal, doc.trans, toneStops(), +$("tone-strength").value / 100);
+  renderAll(); buildPalette(); updateTone();
+}
+function cancelTone() {
+  if (!previewPal) return;
+  previewPal = null;
+  renderAll(); buildPalette(); updateTone();
+}
+function onToneInput() {
+  updateTone();
+  if (previewPal) previewTone();
+}
+for (const id of ["tone-dark", "tone-mid", "tone-light", "tone-strength", "tone-use-mid"]) $(id).addEventListener("input", onToneInput);
+$("tone-preset").addEventListener("change", (e) => {
+  const p = TONE_PRESETS[+e.target.value];
+  e.target.value = "";
+  if (!p) return;
+  $("tone-dark").value = p.stops[0];
+  $("tone-use-mid").checked = !!p.stops[1];
+  if (p.stops[1]) $("tone-mid").value = p.stops[1];
+  $("tone-light").value = p.stops[2];
+  updateTone();
+  if (doc) previewTone();
+});
+$("tone-preview").addEventListener("click", previewTone);
+$("tone-cancel").addEventListener("click", cancelTone);
+$("tone-apply").addEventListener("click", () => {
+  if (!doc || !previewPal) return;
+  const snap = snapshot();
+  doc.pal = previewPal;
+  previewPal = null;
+  pushUndo(snap);
+  renderAll(); buildPalette(); updateTone();
+});
+
+// ---- 開く・保存のボタン ----
+$("open-btn").addEventListener("click", () => $("open-file").click());
+$("open-file").addEventListener("change", (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) openFile(f); });
+$("save-png").addEventListener("click", async () => {
+  if (!doc) return;
+  finishColorEdit();
+  if (previewPal && !confirm("色調の見本はまだ決まっていません。見本の前の色で保存しますか？")) return;
+  try {
+    download(await encodeIndexedPng(doc.w, doc.h, doc.pix, doc.pal, doc.trans), stem(doc.name) + "_finish.png");
+    dirty = false;
+  } catch (e) {
+    showMsg("PNG を作れませんでした：" + (e && e.message ? e.message : e), "error");
+  }
+});
+$("save-work").addEventListener("click", () => {
+  if (!doc) return;
+  finishColorEdit();
+  download(workJson(), stem(doc.name) + ".finish.json", "application/json");
+  dirty = false;
+});
+["dragenter", "dragover"].forEach((t) => stage.addEventListener(t, (e) => { e.preventDefault(); stage.classList.add("dragover"); }));
+["dragleave", "drop"].forEach((t) => stage.addEventListener(t, (e) => { e.preventDefault(); stage.classList.remove("dragover"); }));
+stage.addEventListener("drop", (e) => { const f = e.dataTransfer.files[0]; if (f) openFile(f); });
+window.addEventListener("beforeunload", (e) => { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
+
+updateTone();
+requestDraw();
+
+// 画面の確かめ（ヘッドレスブラウザ）用の入口。ふだんは使わない
+window.finishApp = {
+  openBytes: (bytes, name) => openFile(new File([bytes], name)),
+  state: () => doc && { w: doc.w, h: doc.h, pal: doc.pal.map(rgbHex), trans: doc.trans, pix: Array.from(doc.pix),
+                        cur, zoom, preview: previewPal && previewPal.map(rgbHex), undo: undoStack.length, redo: redoStack.length },
+  pngBytes: async () => new Uint8Array(await (await encodeIndexedPng(doc.w, doc.h, doc.pix, doc.pal, doc.trans)).arrayBuffer()),
+  workJson: () => workJson(),
+  paletteText: (ext) => { const cols = opaqueIndices().map((i) => doc.pal[i]); return ext === ".gpl" ? formatGpl(cols, stem(doc.name)) : formatHex(cols); },
+  toImageScreen: (x, y) => { const r = stage.getBoundingClientRect(); return { x: r.left + panX + (x + 0.5) * zoom, y: r.top + panY + (y + 0.5) * zoom }; },
+};
+</script>
+</body>
+</html>
