@@ -77,6 +77,9 @@
   .checker { background-color: #fff; background-image: linear-gradient(45deg, #ccc 25%, transparent 25%, transparent 75%, #ccc 75%),
              linear-gradient(45deg, #ccc 25%, transparent 25%, transparent 75%, #ccc 75%);
              background-size: 10px 10px; background-position: 0 0, 5px 5px; }
+  .actual { overflow: auto; max-height: 300px; border: 1px solid var(--line); border-radius: 6px; padding: 8px; }
+  .actual canvas { display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
+  .actual.bg-black { background: #000; } .actual.bg-white { background: #fff; }
   .current { display: flex; gap: 10px; align-items: center; margin: 10px 0 4px; }
   .current .big { width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 6px; flex: none; }
   .stops { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }
@@ -217,6 +220,15 @@
     </section>
 
     <aside>
+      <section class="panel">
+        <h2>実際の大きさ</h2>
+        <div class="toolbar">
+          <label class="check">倍率 <select id="act-scale"><option value="1" selected>1 倍</option><option value="2">2 倍</option><option value="3">3 倍</option></select></label>
+          <label class="check">背景 <select id="act-bg"><option value="checker" selected>市松（透明）</option><option value="black">黒</option><option value="white">白</option></select></label>
+        </div>
+        <div class="actual checker" id="act-box"><canvas id="act-view" width="1" height="1"></canvas></div>
+        <p class="note">直している絵を、拡大しないで見ます（表示だけ。保存する絵は変わりません）。直すたび・コマを再生するたびに一緒に変わります。</p>
+      </section>
       <section class="panel">
         <h2>パレット</h2>
         <div class="palette" id="palette"></div>
@@ -772,6 +784,25 @@ function resizeView() {
   if (view.width !== W || view.height !== H) { view.width = W; view.height = H; }
   return dpr;
 }
+// 実際の大きさ（1 倍〜3 倍。表示だけ）
+function drawActual(src) {
+  const c = $("act-view"), sc = +$("act-scale").value;
+  if (c.width !== doc.w || c.height !== doc.h) { c.width = doc.w; c.height = doc.h; }
+  const cw = doc.w * sc + "px", ch = doc.h * sc + "px";
+  if (c.style.width !== cw) c.style.width = cw;
+  if (c.style.height !== ch) c.style.height = ch;
+  const cx = c.getContext("2d");
+  cx.clearRect(0, 0, doc.w, doc.h);
+  cx.drawImage(src, 0, 0);
+}
+function setActualBg() {
+  const b = $("act-bg").value, box = $("act-box");
+  box.classList.toggle("checker", b === "checker");
+  box.classList.toggle("bg-black", b === "black");
+  box.classList.toggle("bg-white", b === "white");
+}
+$("act-scale").addEventListener("change", requestDraw);
+$("act-bg").addEventListener("change", setActualBg);
 function draw() {
   needDraw = false;
   const dpr = resizeView();
@@ -798,6 +829,7 @@ function draw() {
   vctx.imageSmoothingEnabled = false;
   const before = showBefore || holdBefore;
   vctx.drawImage(before ? beforeCanvas : off, ox, oy, iw, ih);
+  drawActual(before ? beforeCanvas : off);
   if (!before && !playTimer && !timeTimer && $("onion").checked && doc.fi > 0) {
     vctx.globalAlpha = 0.3;
     vctx.drawImage(onionCanvas, ox, oy, iw, ih);

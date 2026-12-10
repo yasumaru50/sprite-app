@@ -89,3 +89,9 @@ def test_html_has_brush_and_clipboard():
     html = _html()
     for id_ in ("brush", "cb-copy", "cb-cut", "cb-paste", "cb-skip"):
         assert f'id="{id_}"' in html
+
+
+def test_html_has_actual_size_view():
+    html = _html()
+    for id_ in ("act-view", "act-scale", "act-bg"):
+        assert f'id="{id_}"' in html
