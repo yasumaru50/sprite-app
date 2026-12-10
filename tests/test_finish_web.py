@@ -64,3 +64,9 @@ def test_html_has_the_sparkle():
     assert 'data-tool="select"' in html
     for id_ in ("sp-k", "sp-light-cur", "sp-rate", "sp-frames", "sp-ms", "sp-make", "sp-info"):
         assert f'id="{id_}"' in html
+
+
+def test_html_has_the_step_buttons():
+    html = _html()
+    for id_ in ("st-up", "st-down", "st-all"):
+        assert f'id="{id_}"' in html

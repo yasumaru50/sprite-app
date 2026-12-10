@@ -165,6 +165,13 @@
         <button type="button" class="small secondary" id="save-gif" disabled>GIF で保存</button>
         <span class="note">「,」「.」で前・次のコマ。光のちらつきは、コマを複製して光の周りを 1 段暗い色で塗ると作れます。</span>
       </div>
+      <h3>範囲の明るさ</h3>
+      <div class="toolbar">
+        <button type="button" class="small secondary" id="st-up" disabled title="選んだ範囲（無ければ絵の全部）のドットを、パレットの中の 1 段明るい色にする">範囲を 1 段明るく</button>
+        <button type="button" class="small secondary" id="st-down" disabled title="選んだ範囲（無ければ絵の全部）のドットを、パレットの中の 1 段暗い色にする">範囲を 1 段暗く</button>
+        <label class="check"><input type="checkbox" id="st-all"> すべてのコマに</label>
+        <span class="note">「範囲を選ぶ」で囲んだ所の色を、パレットの中で近い色のうち 1 段明るい（暗い）色に変えます。明かりのちらつきは、コマを複製して光の周りを 1 段暗くすると作れます。</span>
+      </div>
       <h3>きらめき（水面のきらきら）</h3>
       <p class="note" style="margin:0 0 6px">「範囲を選ぶ」で光らせたい所（水面など）を囲み、「きらめきのコマを作る」。範囲の中の明るいドットを、コマごとに別の所を選んで光の色に塗ります。
         範囲を選ばなければ絵の全部。コマが 2 つ以上あれば、そのコマの動きの上に重ねます。</p>
@@ -666,7 +673,7 @@ function loadDoc(d) {
   cur = opaqueIndices()[0] ?? 0;
   dirty = false;
   $("empty").hidden = true;
-  for (const id of ["save-png", "save-work", "save-gif", "key-add", "fr-dup", "fr-play", "sp-make", "sp-light-cur", "fr-ms", "fr-ms-all", "pal-load", "pal-gpl", "pal-hex", "pal-reset", "tone-preview", "cur-color", "cur-hex", "cur-apply"])
+  for (const id of ["save-png", "save-work", "save-gif", "key-add", "fr-dup", "fr-play", "sp-make", "sp-light-cur", "st-up", "st-down", "fr-ms", "fr-ms-all", "pal-load", "pal-gpl", "pal-hex", "pal-reset", "tone-preview", "cur-color", "cur-hex", "cur-apply"])
     $(id).disabled = false;
   $("st-size").innerHTML = `<b>${doc.w}×${doc.h}</b> ドット・${doc.pal.length} 色`;
   fitView();
@@ -1528,6 +1535,51 @@ $("sp-light-cur").addEventListener("click", () => {
   updateSparkle();
 });
 
+// ---- 範囲を 1 段明るく・暗く ----
+// 色ごとに、パレットの中で L* が 2 より大きく明るい（暗い）色のうち、色合いが近く（45° まで。色みの薄い色はどれとも）、RGB でいちばん近い色を 1 段とする。無ければそのまま
+function hueSat(c) {
+  const mx = Math.max(...c), mn = Math.min(...c), d = mx - mn;
+  if (!d) return [0, 0];
+  const h = mx === c[0] ? ((c[1] - c[2]) / d + 6) % 6 : mx === c[1] ? (c[2] - c[0]) / d + 2 : (c[0] - c[1]) / d + 4;
+  return [h * 60, d / mx];
+}
+function stepMap(dir) {
+  const map = doc.pal.map((_, i) => i);
+  const L = doc.pal.map(lightness), HS = doc.pal.map(hueSat);
+  doc.pal.forEach((c, i) => {
+    if (i === doc.trans) return;
+    let best = -1, bd = Infinity;
+    doc.pal.forEach((d, j) => {
+      if (j === doc.trans || j === i || (L[j] - L[i]) * dir <= 2) return;
+      // どちらも色みがはっきりしていて、色合いが 45° より離れていれば別の色の段とみなす
+      const dh = Math.abs(HS[i][0] - HS[j][0]);
+      if (HS[i][1] > 0.2 && HS[j][1] > 0.2 && Math.min(dh, 360 - dh) > 45) return;
+      const dist = (d[0] - c[0]) ** 2 + (d[1] - c[1]) ** 2 + (d[2] - c[2]) ** 2;
+      if (dist < bd) { bd = dist; best = j; }
+    });
+    if (best >= 0) map[i] = best;
+  });
+  return map;
+}
+function stepRange(dir) {
+  if (!doc) return;
+  const map = stepMap(dir), r = selRect();
+  const targets = $("st-all").checked ? doc.frames : [doc.frames[doc.fi]];
+  let changed = 0;
+  const snap = snapshot();
+  for (const f of targets)
+    for (let y = r.y0; y <= r.y1; y++) for (let x = r.x0; x <= r.x1; x++) {
+      const k = y * doc.w + x, v = map[f.pix[k]];
+      if (v !== f.pix[k]) { f.pix[k] = v; changed++; }
+    }
+  if (!changed) { showMsg(`範囲の中に、パレットに 1 段${dir > 0 ? "明るい" : "暗い"}色がある色がありません。`, "info"); return; }
+  pushUndo(snap);
+  renderAll(); updateCurrent();
+  showMsg(`${changed.toLocaleString()} ドットを 1 段${dir > 0 ? "明るく" : "暗く"}しました。`, "info");
+}
+$("st-up").addEventListener("click", () => stepRange(1));
+$("st-down").addEventListener("click", () => stepRange(-1));
+
 // ---- 色を時間で変える（パレットを何枚か取っておき、その間の色を少しずつ作る） ----
 function intIn(id, lo, hi, step, def) {
   const v = Math.round(+$(id).value / step) * step;
@@ -1692,6 +1744,8 @@ window.finishApp = {
   gifBytes: () => encodeGif(doc.w, doc.h, doc.frames, doc.pal, doc.trans),
   timeGifBytes: () => encodeGif(doc.w, doc.h, timeline(), doc.pal, doc.trans),
   makeSparkle: (seed) => makeSparkle(seed),
+  stepRange: (dir) => stepRange(dir),
+  stepMap: (dir) => stepMap(dir),
   setSel: (r) => { sel = r; updateSparkle(); requestDraw(); },
   timeline: () => timeline().map((f) => ({ fi: f.fi, ms: f.ms, pal: f.pal.map(rgbHex) })),
   frames: () => doc.frames.map((f) => ({ ms: f.ms, pix: Array.from(f.pix) })),
