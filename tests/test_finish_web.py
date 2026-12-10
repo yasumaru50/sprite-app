@@ -1,0 +1,44 @@
+"""Finish App（仕上げのアプリ。`apps/finish/web/finish-app.html`）のテスト。
+
+画面は JavaScript だけの 1 枚の HTML なので、ここではファイルの形だけを確かめる（動きはヘッドレスブラウザで確かめた）。
+"""
+
+import re
+from pathlib import Path
+
+from retrocore.sprite.palette import GPL_COLUMNS
+
+ROOT = Path(__file__).resolve().parents[1]
+HTML = ROOT / "apps" / "finish" / "web" / "finish-app.html"
+
+
+def _html() -> str:
+    return HTML.read_text(encoding="utf-8")
+
+
+def test_html_is_one_offline_file():
+    html = _html()
+    assert html.lower().startswith("<!doctype html>")
+    # 外のファイル・インターネットを読まない（ダブルクリックで開いて、つながずに動く）
+    assert not re.search(r"""<(script|link|img|iframe)[^>]+(src|href)\s*=\s*["']?(https?:)?//""", html, re.I)
+    assert "loadPyodide" not in html and "retrocore/" not in html
+
+
+def test_html_has_the_stage1_tools():
+    html = _html()
+    for tool in ("pencil", "fill", "rect", "picker", "hand"):
+        assert f'data-tool="{tool}"' in html
+    for id_ in ("undo", "redo", "zoom", "grid", "before", "palette", "cur-color", "tone-apply", "pal-load", "pal-gpl", "pal-hex",
+                "save-png", "save-work"):
+        assert f'id="{id_}"' in html
+
+
+def test_palette_file_matches_sprite_and_still():
+    # .gpl の列の数は Sprite App・Still App（retrocore.sprite.palette）と同じ
+    m = re.search(r"const GPL_COLUMNS = (\d+);", _html())
+    assert m and int(m.group(1)) == GPL_COLUMNS
+
+
+def test_other_apps_do_not_embed_finish():
+    for name in ("sprite/web/sprite-app.html", "still/web/still-app.html", "pattern/web/pattern-app.html"):
+        assert "Finish App" not in (ROOT / "apps" / name).read_text(encoding="utf-8")
