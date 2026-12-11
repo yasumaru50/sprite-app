@@ -101,3 +101,9 @@ def test_html_has_rotate():
     html = _html()
     for id_ in ("rot-left", "rot-right", "rot-step", "rot-pivot", "rot-pivot-reset", "rot-smooth", "rot-angle"):
         assert f'id="{id_}"' in html
+
+
+def test_html_has_place_character():
+    html = _html()
+    for id_ in ("ch-load", "ch-file", "ch-anim", "ch-place", "ch-x", "ch-y", "ch-flip", "ch-dx", "ch-dy", "ch-len", "ch-make", "ch-clear"):
+        assert f'id="{id_}"' in html
