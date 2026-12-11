@@ -87,6 +87,15 @@
   .gradient { height: 14px; border-radius: 4px; border: 1px solid var(--line); margin: 6px 0; }
   input[type=range] { width: 120px; }
   details > summary { cursor: pointer; font-weight: 600; }
+  .tabs { display: flex; gap: 4px; border-bottom: 2px solid var(--line); margin: -4px 0 10px; }
+  .tab { background: transparent; color: var(--muted); border: 1px solid transparent; border-bottom: none; border-radius: 6px 6px 0 0;
+         padding: 6px 18px; font-weight: 600; margin-bottom: -2px; }
+  .tab[aria-selected="true"] { background: var(--panel); color: var(--text); border-color: var(--line); border-bottom: 2px solid var(--panel); }
+  .tabpanel { margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px dashed var(--line); }
+  .toolbar .label { font-weight: 600; min-width: 4.5em; }
+  details.more { margin: 0 0 6px; }
+  details.more > summary { font-weight: 400; color: var(--muted); font-size: 0.9em; }
+  details.more[open] > summary { margin-bottom: 6px; }
   .frames { display: flex; gap: 6px; overflow-x: auto; padding: 4px 2px 8px; }
   .frame { flex: none; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 3px; border: 2px solid transparent;
            border-radius: 6px; background: transparent; color: var(--text); font-size: 0.78em; cursor: pointer;
@@ -122,12 +131,189 @@
 
   <div class="work">
     <section class="panel">
+      <div class="tabs" role="tablist" aria-label="作業">
+        <button type="button" role="tab" class="tab" id="tab-fix" data-tab="fix" aria-selected="true">直す</button>
+        <button type="button" role="tab" class="tab" id="tab-color" data-tab="color" aria-selected="false">色</button>
+        <button type="button" role="tab" class="tab" id="tab-move" data-tab="move" aria-selected="false">動き</button>
+      </div>
+
+      <!-- 直す：ドットを塗る・写す・回す・範囲の明るさ -->
+      <div class="tabpanel" id="pane-fix" role="tabpanel" aria-labelledby="tab-fix">
+        <div class="toolbar">
+          <span class="label">範囲</span>
+          <button type="button" class="small secondary" id="cb-copy" disabled title="選んだ範囲を写す（Ctrl + C）">写す</button>
+          <button type="button" class="small secondary" id="cb-cut" disabled title="選んだ範囲を写して、今の色で塗る（Ctrl + X）">切り取る</button>
+          <button type="button" class="small secondary" id="cb-paste" disabled title="写した物を貼る（Ctrl + V）。ドラッグか矢印キーで動かし、Enter か外をクリックで決める">貼る</button>
+          <span class="sep"></span>
+          <button type="button" class="small secondary" id="rot-left" disabled title="選んだ範囲を、回る中心で左（反時計回り）へ回す">↺ 左へ回す</button>
+          <button type="button" class="small secondary" id="rot-right" disabled title="選んだ範囲を、回る中心で右（時計回り）へ回す">↻ 右へ回す</button>
+          <button type="button" class="small secondary" id="rot-pivot" disabled aria-pressed="false" title="押してから絵のドットをクリックすると、そこが回る中心になる（肩・ひじなど）">回る中心を決める</button>
+          <span>角度 <b id="rot-angle">0°</b></span>
+          <span class="sep"></span>
+          <button type="button" class="small secondary" id="st-up" disabled title="選んだ範囲（無ければ絵の全部）のドットを、パレットの中の 1 段明るい色にする">1 段明るく</button>
+          <button type="button" class="small secondary" id="st-down" disabled title="選んだ範囲（無ければ絵の全部）のドットを、パレットの中の 1 段暗い色にする">1 段暗く</button>
+        </div>
+        <details class="more">
+          <summary>詳しく</summary>
+          <div class="toolbar">
+            <label class="check" title="写した物の透明の所は貼らない（下の絵が見える）"><input type="checkbox" id="cb-skip" checked> 透明は貼らない</label>
+            <label class="check">回す刻み <select id="rot-step"><option value="1">1°</option><option value="5" selected>5°</option><option value="10">10°</option><option value="15">15°</option><option value="30">30°</option><option value="45">45°</option><option value="90">90°</option></select></label>
+            <button type="button" class="small secondary" id="rot-pivot-reset" disabled title="回る中心を、範囲の真ん中に戻す">中心を真ん中に</button>
+            <label class="check" title="入：ドット絵用の拡大（Scale2x を 3 回）をしてから回すので、線のガタつきが少ない。切：ただ近いドットを取る"><input type="checkbox" id="rot-smooth" checked> なめらかに回す</label>
+            <label class="check" title="1 段明るく・暗くを、今のコマだけでなく全部のコマに当てる"><input type="checkbox" id="st-all"> 明るさはすべてのコマに</label>
+          </div>
+          <p class="note">「範囲を選ぶ」（S）で囲んでから使います。囲んだ中をドラッグ・矢印キーで動かせて、回した物も浮いたまま動かせます（Enter で決める・Esc でやめる。空いた所は今の色）。
+            回すのは何度でも、もとの形から回し直すので崩れません。1 段明るく・暗くは、範囲の色をパレットの中で近い色のうち 1 段明るい（暗い）色に変えます（範囲が無ければ絵の全部）。</p>
+        </details>
+      </div>
+
+      <!-- 色：色調・透明・パレットの読み書き -->
+      <div class="tabpanel" id="pane-color" role="tabpanel" aria-labelledby="tab-color" hidden>
+        <div class="toolbar">
+          <span class="label">色調</span>
+          <select id="tone-preset" aria-label="色調の見本">
+            <option value="">見本から選ぶ…</option>
+          </select>
+          <button type="button" class="small secondary" id="tone-preview" disabled>見てみる</button>
+          <button type="button" class="small" id="tone-apply" disabled>このパレットにする</button>
+          <button type="button" class="small secondary" id="tone-cancel" disabled>やめる</button>
+        </div>
+        <div class="stops">
+          <label>暗い所<input type="color" id="tone-dark" value="#1d1a40"></label>
+          <label><span><input type="checkbox" id="tone-use-mid" checked> 中間</span><input type="color" id="tone-mid" value="#c8323c"></label>
+          <label>明るい所<input type="color" id="tone-light" value="#ffb347"></label>
+          <label>強さ <span id="tone-strength-v">100%</span><input type="range" id="tone-strength" min="0" max="100" step="5" value="100"></label>
+        </div>
+        <div class="gradient" id="tone-gradient"></div>
+        <div id="tone-msg" class="note"></div>
+        <p class="note">暗い色から明るい色まで 2〜3 色を選ぶと、パレットの色を明るさの順に、その間の色に置き換えます（例：紺 → 赤 → 橙 で夕焼け）。</p>
+        <div class="toolbar">
+          <span class="label">透明</span>
+          <button type="button" class="small secondary" id="pal-trans" disabled hidden title="パレットの終わりに透明の色を足す。塗りつぶしで背景などを透明にできる">透明の色を足す</button>
+          <button type="button" class="small secondary" id="pal-corners" disabled hidden title="4 つの角のドットと同じ色でつながった所を透明にする（今のコマ）">四隅から透明に</button>
+        </div>
+        <div class="toolbar">
+          <span class="label">パレット</span>
+          <button type="button" class="small secondary" id="pal-load" disabled>読み込む</button>
+          <input id="pal-file" type="file" accept=".gpl,.hex,.png" hidden>
+          <button type="button" class="small secondary" id="pal-gpl" disabled>.gpl で保存</button>
+          <button type="button" class="small secondary" id="pal-hex" disabled>.hex で保存</button>
+          <button type="button" class="small secondary" id="pal-reset" disabled>開いたときのパレットに戻す</button>
+        </div>
+        <p class="note">読み込むのは Still App・Sprite App で保存したパレット（.gpl・.hex・.png）で、番号の順に当てます（透明は除く）。1 つ前に戻すときは「元に戻す」（Ctrl + Z）。</p>
+      </div>
+
+      <!-- 動き：コマを作る（種類を選ぶ） -->
+      <div class="tabpanel" id="pane-move" role="tabpanel" aria-labelledby="tab-move" hidden>
+        <div class="toolbar">
+          <label class="check"><span class="label">コマを作る</span> <select id="mk-kind">
+            <option value="sparkle">きらめき（水面のきらきら）</option>
+            <option value="swap">点滅・色を回す（窓の瞬き・滝・炎）</option>
+            <option value="char">キャラを置く（Sprite のシート）</option>
+            <option value="time">色を時間で変える（昼 → 夕焼け → 夜）</option>
+          </select></label>
+          <label class="check" title="作るコマ 1 つの時間（きらめき・点滅・色を時間で変えるの間のコマ）">1 コマ <input type="number" id="mk-ms" min="20" max="10000" step="10" value="150"> ミリ秒</label>
+        </div>
+
+        <div class="kind" id="kind-sparkle">
+          <div class="toolbar">
+            <label class="check">光の色 <span class="chip" id="sp-light-chip"></span> <b id="sp-light-label">—</b></label>
+            <button type="button" class="small secondary" id="sp-light-cur" disabled title="パレットで選んでいる色を光の色にする">今の色を光の色に</button>
+            <label class="check">コマの数 <input type="number" id="sp-frames" min="2" max="32" step="1" value="4"></label>
+            <button type="button" class="small" id="sp-make" disabled>きらめきのコマを作る</button>
+          </div>
+          <details class="more">
+            <summary>詳しく</summary>
+            <div class="toolbar">
+              <label class="check">明るいほうから <select id="sp-k"><option>1</option><option selected>2</option><option>3</option><option>4</option></select> 色を光らせる</label>
+              <label class="check">光る割合 <input type="number" id="sp-rate" min="1" max="100" step="1" value="12"> %</label>
+            </div>
+          </details>
+          <div class="note" id="sp-info"></div>
+          <p class="note">「範囲を選ぶ」で光らせたい所（水面など）を囲みます。範囲の中の明るいドットを、コマごとに別の所を選んで光の色に塗ります。
+            範囲を選ばなければ絵の全部。コマが 2 つ以上あれば、そのコマの動きの上に重ねます。</p>
+        </div>
+
+        <div class="kind" id="kind-swap" hidden>
+          <div class="toolbar">
+            <button type="button" class="small secondary" id="sw-add" disabled>今の色を並びに足す</button>
+            <button type="button" class="small secondary" id="sw-clear" disabled>並びを消す</button>
+            <span>並び：<b id="sw-list">（まだありません）</b></span>
+          </div>
+          <div class="toolbar">
+            <label class="check">動き方 <select id="sw-mode">
+              <option value="blink">点滅（並びの最初の色のドットが、並びの色を順に見せる）</option>
+              <option value="cycle">回す（並びの色のドットが、1 コマごとに並びの次の色になる）</option>
+              <option value="cycle-back">回す・逆向き</option>
+            </select></label>
+            <button type="button" class="small" id="sw-make" disabled>入れ替えのコマを作る</button>
+          </div>
+          <details class="more">
+            <summary>詳しく</summary>
+            <div class="toolbar">
+              <label class="check" title="点滅のとき、同じ色のつながった塊ごとに始まりをずらす（窓が別々に瞬く）"><input type="checkbox" id="sw-stagger"> 塊ごとにずらす</label>
+              <label class="check" title="色ごとに何コマ見せるか（例 6,1 = 最初の色を 6 コマ、次の色を 1 コマ）。空なら全部 1">長さ <input type="text" id="sw-lengths" placeholder="例 6,1" style="width:6em"></label>
+            </div>
+          </details>
+          <p class="note">範囲（無ければ絵の全部）の中で、並べた色を入れ替えたコマを作ります（ドットは動かさない）。パレットで色を選んで「今の色を並びに足す」を、並べたい順に押してください。</p>
+        </div>
+
+        <div class="kind" id="kind-char" hidden>
+          <div class="toolbar">
+            <button type="button" class="small secondary" id="ch-load" disabled>シートを読む</button>
+            <input type="file" id="ch-file" accept=".png,.json,image/png,application/json" multiple hidden>
+            <label class="check" id="ch-anim-wrap" hidden>動き <select id="ch-anim"></select></label>
+            <button type="button" class="small secondary" id="ch-clear" disabled>キャラを外す</button>
+            <span class="note" id="ch-info"></span>
+          </div>
+          <div class="toolbar">
+            <button type="button" class="small secondary" id="ch-place" disabled aria-pressed="false" title="押してから絵のドットをクリックすると、そこがキャラの足元になる">置く場所をクリック</button>
+            <label class="check"><input type="checkbox" id="ch-flip"> 左右反転</label>
+            <label class="check" title="キャラのコマが 1 つ進むたびに、足元を横に何ドット動かすか（右が +）">進む <input type="number" id="ch-dx" value="0" min="-32" max="32" style="width:4em"> ドット</label>
+            <button type="button" class="small" id="ch-make" disabled>キャラを置いたコマを作る</button>
+          </div>
+          <details class="more">
+            <summary>詳しく</summary>
+            <div class="toolbar">
+              <label class="check">足元 x <input type="number" id="ch-x" value="0" style="width:5em"></label>
+              <label class="check">y <input type="number" id="ch-y" value="0" style="width:5em"></label>
+              <label class="check" title="キャラのコマが 1 つ進むたびに、足元を縦に何ドット動かすか（下が +）">縦に進む <input type="number" id="ch-dy" value="0" min="-32" max="32" style="width:4em"> ドット</label>
+              <label class="check" title="作る GIF の 1 回りの長さ。空なら、場面とキャラの回りがそろう長さ（10 秒まで）">長さ <input type="number" id="ch-len" min="20" max="60000" step="10" placeholder="自動" style="width:6em"> ミリ秒</label>
+            </div>
+          </details>
+          <div class="note" id="ch-msg"></div>
+          <p class="note">Sprite App で保存したシートの PNG と JSON を一緒に選び、足元の場所をクリックして作ります（場面のコマとキャラのコマを時間で合わせる。時間はシートの通り）。
+            キャラの色は、パレットに同じ色があればそれを使い、無ければパレットに足します（256 色を超える分だけ近い色）。</p>
+        </div>
+
+        <div class="kind" id="kind-time" hidden>
+          <div id="keys"></div>
+          <div class="toolbar">
+            <button type="button" class="small secondary" id="key-add" disabled>今の色を足す</button>
+            <button type="button" class="small" id="time-play" disabled>▶ 色の時間を再生</button>
+            <button type="button" class="small secondary" id="time-gif" disabled>色の時間を GIF で保存</button>
+          </div>
+          <details class="more">
+            <summary>詳しく</summary>
+            <div class="toolbar">
+              <label class="check">間のコマ <input type="number" id="time-steps" min="1" max="60" step="1" value="8"></label>
+              <label class="check">それぞれの色で止める <input type="number" id="time-hold" min="20" max="60000" step="10" value="1000"> ミリ秒</label>
+              <label class="check"><input type="checkbox" id="time-loop" checked> 最後の色から最初の色へ戻る</label>
+            </div>
+          </details>
+          <div id="time-msg" class="note"></div>
+          <p class="note">パレットを何枚か取っておくと、その間の色を少しずつ作って GIF にします（コマには足さず、この欄の再生・GIF で見る）。
+            「色」のタブで色調の見本を表示したまま「今の色を足す」を押すと、見本の色を足せます。コマがあれば、コマの動きも一緒に入ります。</p>
+        </div>
+      </div>
+
+      <!-- どのタブでも使う：道具・表示 -->
       <div class="toolbar" role="toolbar" aria-label="道具">
         <button type="button" class="tool" data-tool="pencil" aria-pressed="true" title="鉛筆（B）。ドラッグで続けて塗る">鉛筆 <kbd>B</kbd></button>
         <button type="button" class="tool" data-tool="fill" aria-pressed="false" title="塗りつぶし（G）">塗りつぶし <kbd>G</kbd></button>
         <button type="button" class="tool" data-tool="rect" aria-pressed="false" title="四角で塗る（R）。ドラッグした四角の中を 1 色で塗る">四角で塗る <kbd>R</kbd></button>
         <button type="button" class="tool" data-tool="picker" aria-pressed="false" title="スポイト（I）。右クリックでもスポイト">スポイト <kbd>I</kbd></button>
-        <button type="button" class="tool" data-tool="select" aria-pressed="false" title="範囲を選ぶ（S）。きらめきを付ける範囲。Esc で選ぶのをやめる">範囲を選ぶ <kbd>S</kbd></button>
+        <button type="button" class="tool" data-tool="select" aria-pressed="false" title="範囲を選ぶ（S）。写す・回す・明るさ・きらめきなどの範囲。Esc で選ぶのをやめる">範囲を選ぶ <kbd>S</kbd></button>
         <button type="button" class="tool" data-tool="hand" aria-pressed="false" title="手のひら（H）。スペースを押しながらドラッグでも動かせる">手のひら <kbd>H</kbd></button>
         <label class="check" title="鉛筆の太さ（[ と ] で変える）">太さ <select id="brush"><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></label>
         <select id="fill-mode" title="塗りつぶしのしかた" aria-label="塗りつぶしのしかた">
@@ -135,25 +321,6 @@
           <option value="global">絵の全部の同じ色を塗り替える</option>
         </select>
       </div>
-      <div class="toolbar">
-        <button type="button" class="small secondary" id="cb-copy" disabled title="選んだ範囲を写す（Ctrl + C）">写す</button>
-        <button type="button" class="small secondary" id="cb-cut" disabled title="選んだ範囲を写して、今の色で塗る（Ctrl + X）">切り取る</button>
-        <button type="button" class="small secondary" id="cb-paste" disabled title="写した物を貼る（Ctrl + V）。ドラッグか矢印キーで動かし、Enter か外をクリックで決める">貼る</button>
-        <label class="check" title="写した物の透明の所は貼らない（下の絵が見える）"><input type="checkbox" id="cb-skip" checked> 透明は貼らない</label>
-        <span class="note">「範囲を選ぶ」で囲んだ中をドラッグするか矢印キーで動かせます（空いた所は今の色で塗る。Enter で決める・Esc でやめる）。</span>
-      </div>
-      <div class="toolbar">
-        <span>回す</span>
-        <button type="button" class="small secondary" id="rot-left" disabled title="選んだ範囲を、回る中心で左（反時計回り）へ回す">↺ 左へ</button>
-        <button type="button" class="small secondary" id="rot-right" disabled title="選んだ範囲を、回る中心で右（時計回り）へ回す">↻ 右へ</button>
-        <label class="check">刻み <select id="rot-step"><option value="1">1°</option><option value="5" selected>5°</option><option value="10">10°</option><option value="15">15°</option><option value="30">30°</option><option value="45">45°</option><option value="90">90°</option></select></label>
-        <button type="button" class="small secondary" id="rot-pivot" disabled aria-pressed="false" title="押してから絵のドットをクリックすると、そこが回る中心になる（肩・ひじなど）">回る中心を決める</button>
-        <button type="button" class="small secondary" id="rot-pivot-reset" disabled title="回る中心を、範囲の真ん中に戻す">中心を真ん中に</button>
-        <label class="check" title="入：ドット絵用の拡大（Scale2x を 3 回）をしてから回すので、線のガタつきが少ない。切：ただ近いドットを取る"><input type="checkbox" id="rot-smooth" checked> なめらかに回す</label>
-        <span>角度 <b id="rot-angle">0°</b></span>
-      </div>
-      <p class="note" style="margin:0 0 6px">腕とカップを上げる・剣を傾けるなどに。「範囲を選ぶ」で囲み、回る中心を決めて回します。回した物は浮いていて、動かせます（Enter で決める・Esc でやめる）。
-        パレットの色だけを使い、新しい色は作りません。空いた所は今の色で塗ります（透明を選んでおけば透明）。何度回しても、もとの形から回し直すので崩れません。</p>
       <div class="toolbar">
         <button type="button" class="small secondary" id="zoom-out" title="縮小（−）">−</button>
         <select id="zoom" aria-label="拡大"></select>
@@ -171,100 +338,27 @@
         <div class="empty" id="empty">「画像を開く」で、Still App・Sprite App で保存した PNG を選んでください。</div>
       </div>
       <div class="statusbar" id="statusbar"><span id="st-size"></span><span id="st-pos"></span><span id="st-hint"></span></div>
-      <h3>コマ（少し動かす）</h3>
+
+      <!-- どのタブでも出す：コマ -->
+      <h3>コマ</h3>
       <div class="frames" id="frames"></div>
       <div class="toolbar">
-        <button type="button" class="small secondary" id="fr-dup" disabled title="今のコマを写して、すぐ後ろに足す">コマを複製</button>
-        <button type="button" class="small secondary" id="fr-del" disabled>コマを消す</button>
+        <button type="button" class="small" id="fr-play" disabled title="再生・止める（P）">▶ 再生</button>
+        <button type="button" class="small secondary" id="fr-dup" disabled title="今のコマを写して、すぐ後ろに足す">複製</button>
+        <button type="button" class="small secondary" id="fr-del" disabled>消す</button>
         <button type="button" class="small secondary" id="fr-left" disabled title="今のコマを 1 つ前へ">← 前へ</button>
         <button type="button" class="small secondary" id="fr-right" disabled title="今のコマを 1 つ後ろへ">後ろへ →</button>
         <span class="sep"></span>
-        <label class="check">時間 <input type="number" id="fr-ms" min="20" max="10000" step="10" value="100" disabled> ミリ秒</label>
+        <label class="check">このコマの時間 <input type="number" id="fr-ms" min="20" max="10000" step="10" value="100" disabled> ミリ秒</label>
         <button type="button" class="small secondary" id="fr-ms-all" disabled>全部のコマを同じ時間に</button>
-      </div>
-      <div class="toolbar">
-        <button type="button" class="small" id="fr-play" disabled title="再生・止める（P）">▶ 再生</button>
+        <span class="sep"></span>
         <label class="check"><input type="checkbox" id="onion" checked> 前のコマを薄く重ねる</label>
         <button type="button" class="small secondary" id="save-gif" disabled>GIF で保存</button>
-        <span class="note">「,」「.」で前・次のコマ。光のちらつきは、コマを複製して光の周りを 1 段暗い色で塗ると作れます。</span>
       </div>
-      <h3>範囲の明るさ</h3>
-      <div class="toolbar">
-        <button type="button" class="small secondary" id="st-up" disabled title="選んだ範囲（無ければ絵の全部）のドットを、パレットの中の 1 段明るい色にする">範囲を 1 段明るく</button>
-        <button type="button" class="small secondary" id="st-down" disabled title="選んだ範囲（無ければ絵の全部）のドットを、パレットの中の 1 段暗い色にする">範囲を 1 段暗く</button>
-        <label class="check"><input type="checkbox" id="st-all"> すべてのコマに</label>
-        <span class="note">「範囲を選ぶ」で囲んだ所の色を、パレットの中で近い色のうち 1 段明るい（暗い）色に変えます。明かりのちらつきは、コマを複製して光の周りを 1 段暗くすると作れます。</span>
-      </div>
-      <h3>色を入れ替えるコマ（点滅・回す）</h3>
-      <p class="note" style="margin:0 0 6px">窓の瞬き・滝の流れ・炎の揺らめきなどに。範囲（無ければ絵の全部）の中で、並べた色を入れ替えたコマを作ります（ドットは動かさない）。
-        パレットで色を選んで「今の色を並びに足す」を、並べたい順に押してください。</p>
-      <div class="toolbar">
-        <button type="button" class="small secondary" id="sw-add" disabled>今の色を並びに足す</button>
-        <button type="button" class="small secondary" id="sw-clear" disabled>並びを消す</button>
-        <span>並び：<b id="sw-list">（まだありません）</b></span>
-      </div>
-      <div class="toolbar">
-        <label class="check">動き方 <select id="sw-mode">
-          <option value="blink">点滅（並びの最初の色のドットが、並びの色を順に見せる）</option>
-          <option value="cycle">回す（並びの色のドットが、1 コマごとに並びの次の色になる）</option>
-          <option value="cycle-back">回す・逆向き</option>
-        </select></label>
-        <label class="check" title="点滅のとき、同じ色のつながった塊ごとに始まりをずらす（窓が別々に瞬く）"><input type="checkbox" id="sw-stagger"> 塊ごとにずらす</label>
-        <label class="check" title="色ごとに何コマ見せるか（例 6,1 = 最初の色を 6 コマ、次の色を 1 コマ）。空なら全部 1">長さ <input type="text" id="sw-lengths" placeholder="例 6,1" style="width:6em"></label>
-        <label class="check">1 コマ <input type="number" id="sw-ms" min="20" max="10000" step="10" value="150"> ミリ秒</label>
-        <button type="button" class="small" id="sw-make" disabled>入れ替えのコマを作る</button>
-      </div>
-      <h3>きらめき（水面のきらきら）</h3>
-      <p class="note" style="margin:0 0 6px">「範囲を選ぶ」で光らせたい所（水面など）を囲み、「きらめきのコマを作る」。範囲の中の明るいドットを、コマごとに別の所を選んで光の色に塗ります。
-        範囲を選ばなければ絵の全部。コマが 2 つ以上あれば、そのコマの動きの上に重ねます。</p>
-      <div class="toolbar">
-        <label class="check">明るいほうから <select id="sp-k"><option>1</option><option selected>2</option><option>3</option><option>4</option></select> 色を光らせる</label>
-        <label class="check">光の色 <span class="chip" id="sp-light-chip"></span> <b id="sp-light-label">—</b></label>
-        <button type="button" class="small secondary" id="sp-light-cur" disabled title="パレットで選んでいる色を光の色にする">今の色を光の色に</button>
-      </div>
-      <div class="toolbar">
-        <label class="check">光る割合 <input type="number" id="sp-rate" min="1" max="100" step="1" value="12"> %</label>
-        <label class="check">コマの数 <input type="number" id="sp-frames" min="2" max="32" step="1" value="4"></label>
-        <label class="check">1 コマ <input type="number" id="sp-ms" min="20" max="10000" step="10" value="150"> ミリ秒</label>
-        <button type="button" class="small" id="sp-make" disabled>きらめきのコマを作る</button>
-      </div>
-      <div class="note" id="sp-info"></div>
-      <h3>キャラを置く（Sprite のシート）</h3>
-      <p class="note" style="margin:0 0 6px">Sprite App で保存したシートの PNG と JSON を一緒に選ぶと、キャラを場面の上に置けます（JSON が無ければ PNG を 1 コマとして置く）。
-        「置く場所をクリック」で足元の場所を決め、「キャラを置いたコマを作る」で、場面のコマとキャラのコマを時間で合わせたコマを作ります（背景の前を歩く、など）。
-        キャラの色は、パレットに同じ色があればそれを使い、無ければパレットに足します（256 色を超える分だけ近い色）。</p>
-      <div class="toolbar">
-        <button type="button" class="small secondary" id="ch-load" disabled>シートを読む</button>
-        <input type="file" id="ch-file" accept=".png,.json,image/png,application/json" multiple hidden>
-        <label class="check" id="ch-anim-wrap" hidden>動き <select id="ch-anim"></select></label>
-        <button type="button" class="small secondary" id="ch-clear" disabled>キャラを外す</button>
-        <span class="note" id="ch-info"></span>
-      </div>
-      <div class="toolbar">
-        <button type="button" class="small secondary" id="ch-place" disabled aria-pressed="false" title="押してから絵のドットをクリックすると、そこがキャラの足元になる">置く場所をクリック</button>
-        <label class="check">足元 x <input type="number" id="ch-x" value="0" style="width:5em"></label>
-        <label class="check">y <input type="number" id="ch-y" value="0" style="width:5em"></label>
-        <label class="check"><input type="checkbox" id="ch-flip"> 左右反転</label>
-      </div>
-      <div class="toolbar">
-        <label class="check" title="キャラのコマが 1 つ進むたびに、足元を何ドット動かすか（右・下が +）">進む 横 <input type="number" id="ch-dx" value="0" min="-32" max="32" style="width:4em"></label>
-        <label class="check">縦 <input type="number" id="ch-dy" value="0" min="-32" max="32" style="width:4em"> ドット（キャラの 1 コマごと）</label>
-        <label class="check" title="作る GIF の 1 回りの長さ。空なら、場面とキャラの回りがそろう長さ（10 秒まで）">長さ <input type="number" id="ch-len" min="20" max="60000" step="10" placeholder="自動" style="width:6em"> ミリ秒</label>
-        <button type="button" class="small" id="ch-make" disabled>キャラを置いたコマを作る</button>
-      </div>
-      <div class="note" id="ch-msg"></div>
+      <p class="note">「,」「.」で前・次のコマ。コマを増やすのは「複製」か、「動き」のタブの「コマを作る」。</p>
     </section>
 
     <aside>
-      <section class="panel">
-        <h2>実際の大きさ</h2>
-        <div class="toolbar">
-          <label class="check">倍率 <select id="act-scale"><option value="1" selected>1 倍</option><option value="2">2 倍</option><option value="3">3 倍</option></select></label>
-          <label class="check">背景 <select id="act-bg"><option value="checker" selected>市松（透明）</option><option value="black">黒</option><option value="white">白</option></select></label>
-        </div>
-        <div class="actual checker" id="act-box"><canvas id="act-view" width="1" height="1"></canvas></div>
-        <p class="note">直している絵を、拡大しないで見ます（表示だけ。保存する絵は変わりません）。直すたび・コマを再生するたびに一緒に変わります。</p>
-      </section>
       <section class="panel">
         <h2>パレット</h2>
         <div class="palette" id="palette"></div>
@@ -281,63 +375,15 @@
           <button type="button" class="small" id="cur-apply" disabled>色を変える</button>
         </div>
         <p class="note">色見本をクリックで塗る色を選びます。ダブルクリックか左の四角で、その番号の色を変えると、絵の中のその色が全部変わります（ドットの並びはそのまま）。</p>
-        <div class="row">
-          <button type="button" class="small secondary" id="pal-trans" disabled hidden title="パレットの終わりに透明の色を足す。塗りつぶしで背景などを透明にできる">透明の色を足す</button>
-          <button type="button" class="small secondary" id="pal-corners" disabled hidden title="4 つの角のドットと同じ色でつながった所を透明にする（今のコマ）">四隅から透明に</button>
-          <button type="button" class="small secondary" id="pal-load" disabled>パレットを読み込む</button>
-          <input id="pal-file" type="file" accept=".gpl,.hex,.png" hidden>
-          <button type="button" class="small secondary" id="pal-gpl" disabled>.gpl で保存</button>
-          <button type="button" class="small secondary" id="pal-hex" disabled>.hex で保存</button>
-        </div>
-        <p class="note">Still App・Sprite App で保存したパレット（.gpl・.hex・.png）を、番号の順に当てます（透明は除く）。</p>
       </section>
-
       <section class="panel">
-        <h2>全体の色調を変える</h2>
-        <p class="note">暗い色から明るい色まで 2〜3 色を選ぶと、パレットの色を明るさの順に、その間の色に置き換えます（例：紺 → 赤 → 橙 で夕焼け）。</p>
-        <div class="row">
-          <select id="tone-preset" aria-label="色調の見本">
-            <option value="">見本から選ぶ…</option>
-          </select>
+        <h2>実際の大きさ</h2>
+        <div class="toolbar">
+          <label class="check">倍率 <select id="act-scale"><option value="1" selected>1 倍</option><option value="2">2 倍</option><option value="3">3 倍</option></select></label>
+          <label class="check">背景 <select id="act-bg"><option value="checker" selected>市松（透明）</option><option value="black">黒</option><option value="white">白</option></select></label>
         </div>
-        <div class="stops" style="margin-top:8px">
-          <label>暗い所<input type="color" id="tone-dark" value="#1d1a40"></label>
-          <label><span><input type="checkbox" id="tone-use-mid" checked> 中間</span><input type="color" id="tone-mid" value="#c8323c"></label>
-          <label>明るい所<input type="color" id="tone-light" value="#ffb347"></label>
-          <label>強さ <span id="tone-strength-v">100%</span><input type="range" id="tone-strength" min="0" max="100" step="5" value="100"></label>
-        </div>
-        <div class="gradient" id="tone-gradient"></div>
-        <div class="row">
-          <button type="button" class="small secondary" id="tone-preview" disabled>見てみる</button>
-          <button type="button" class="small" id="tone-apply" disabled>このパレットにする</button>
-          <button type="button" class="small secondary" id="tone-cancel" disabled>やめる</button>
-        </div>
-        <div id="tone-msg" class="note" style="margin-top:6px"></div>
-        <div class="row" style="margin-top:8px">
-          <button type="button" class="small secondary" id="pal-reset" disabled>開いたときのパレットに戻す</button>
-        </div>
-        <p class="note">1 つ前に戻すときは「元に戻す」（Ctrl + Z）。</p>
-      </section>
-
-      <section class="panel">
-        <h2>色を時間で変える（GIF）</h2>
-        <p class="note">昼 → 夕焼け → 夜のように、パレットを何枚か取っておくと、その間の色を少しずつ作って GIF にします。
-          色調の見本を表示したまま「今の色を足す」を押すと、見本の色を足せます。コマがあれば、コマの動きも一緒に入ります。</p>
-        <div id="keys"></div>
-        <div class="row">
-          <button type="button" class="small secondary" id="key-add" disabled>今の色を足す</button>
-        </div>
-        <div class="row" style="margin-top:8px">
-          <label class="check">間のコマ <input type="number" id="time-steps" min="1" max="60" step="1" value="8"></label>
-          <label class="check">1 コマ <input type="number" id="time-step" min="20" max="10000" step="10" value="100"> ミリ秒</label>
-          <label class="check">それぞれの色で止める <input type="number" id="time-hold" min="20" max="60000" step="10" value="1000"> ミリ秒</label>
-          <label class="check"><input type="checkbox" id="time-loop" checked> 最後の色から最初の色へ戻る</label>
-        </div>
-        <div class="row" style="margin-top:8px">
-          <button type="button" class="small" id="time-play" disabled>▶ 再生</button>
-          <button type="button" class="small secondary" id="time-gif" disabled>GIF で保存</button>
-        </div>
-        <div id="time-msg" class="note" style="margin-top:6px"></div>
+        <div class="actual checker" id="act-box"><canvas id="act-view" width="1" height="1"></canvas></div>
+        <p class="note">拡大しないで見ます（表示だけ）。直すたび・再生するたびに一緒に変わります。</p>
       </section>
 
       <section class="panel">
@@ -728,7 +774,7 @@ function loadDoc(d) {
   doc = { name: d.name, w: d.w, h: d.h, frames, fi: 0, pix: frames[0].pix, pal: d.pal, trans: d.trans, origPix: d.origPix, origPal: d.origPal,
           keys: d.keys || [] };
   if (d.time) {
-    for (const [id, key] of [["time-steps", "steps"], ["time-step", "step_ms"], ["time-hold", "hold_ms"]]) if (d.time[key]) $(id).value = String(d.time[key]);
+    for (const [id, key] of [["time-steps", "steps"], ["mk-ms", "step_ms"], ["time-hold", "hold_ms"]]) if (d.time[key]) $(id).value = String(d.time[key]);
     if (typeof d.time.loop === "boolean") $("time-loop").checked = d.time.loop;
   }
   onionCanvas = document.createElement("canvas");
@@ -1678,7 +1724,7 @@ function makeSparkle(seed) {
   if (!doc) return;
   const light = lightIndex(), base = new Set(sparkleBase(light));
   if (light < 0 || !base.size) { showMsg("範囲の中に、光らせる元の色がありません（光の色しか無い・透明だけ）。範囲か光の色を変えてください。", "warn"); return; }
-  const rate = intIn("sp-rate", 1, 100, 1, 12) / 100, count = intIn("sp-frames", 2, 32, 1, 4), ms = intIn("sp-ms", 20, 10000, 10, 150);
+  const rate = intIn("sp-rate", 1, 100, 1, 12) / 100, count = intIn("sp-frames", 2, 32, 1, 4), ms = intIn("mk-ms", 20, 10000, 10, 150);
   const r = selRect(), rnd = mulberry32(seed === undefined ? (Math.random() * 4294967296) >>> 0 : seed);
   const src = doc.frames, many = src.length > 1;
   frameOp(() => {
@@ -1901,6 +1947,27 @@ $("rot-pivot-reset").addEventListener("click", () => {
   updateRotate(); requestDraw();
 });
 $("rot-smooth").addEventListener("change", () => { if (floatSel && floatSel.angle) { rotateFloat(); composeFloat(); } });
+
+// ---- タブ（直す・色・動き）と「コマを作る」の種類 ----
+// 機能を足すときは、この 3 つのどれかのタブに置く（直す＝ドットを変える、色＝パレットを変える、動き＝コマを作る）
+function setTab(t) {
+  document.querySelectorAll(".tab").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === t)));
+  for (const k of ["fix", "color", "move"]) $("pane-" + k).hidden = k !== t;
+  try { localStorage.setItem("finish.tab", t); } catch (e) { /* 保存できなくてもよい */ }
+}
+function setKind(k) {
+  for (const o of $("mk-kind").options) $("kind-" + o.value).hidden = o.value !== k;
+  $("mk-kind").value = k;
+  try { localStorage.setItem("finish.kind", k); } catch (e) { /* 保存できなくてもよい */ }
+}
+document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () => setTab(b.dataset.tab)));
+$("mk-kind").addEventListener("change", () => setKind($("mk-kind").value));
+(() => {
+  let t = "fix", k = "sparkle";
+  try { t = localStorage.getItem("finish.tab") || t; k = localStorage.getItem("finish.kind") || k; } catch (e) { /* 読めなくてもよい */ }
+  setTab(["fix", "color", "move"].includes(t) ? t : "fix");
+  setKind([...$("mk-kind").options].some((o) => o.value === k) ? k : "sparkle");
+})();
 
 // ---- キャラを置く（Sprite のシート） ----
 // charSheet = { name, all: [{ id, rgba, w, h, ms }], px, py（足元。フレームの左上から）, anims }
@@ -2172,7 +2239,7 @@ function makeSwap() {
   try { steps = swSteps(); } catch (e) { showMsg(e.message, "warn"); return; }
   const mode = $("sw-mode").value, S = steps.length, n = swList.length;
   if (S > 240) { showMsg(`コマが ${S} になり、多すぎます（240 まで）。長さを短くしてください。`, "warn"); return; }
-  const ms = intIn("sw-ms", 20, 10000, 10, 150), r = selRect();
+  const ms = intIn("mk-ms", 20, 10000, 10, 150), r = selRect();
   const pos = new Map(swList.map((c, i) => [c, i]));
   const src = doc.frames, many = src.length > 1, stagger = mode === "blink" && $("sw-stagger").checked;
   let found = 0;
@@ -2256,7 +2323,7 @@ function intIn(id, lo, hi, step, def) {
   return out;
 }
 function timeSettings() {
-  return { steps: intIn("time-steps", 1, 60, 1, 8), step_ms: intIn("time-step", 20, 10000, 10, 100),
+  return { steps: intIn("time-steps", 1, 60, 1, 8), step_ms: intIn("mk-ms", 20, 10000, 10, 150),
            hold_ms: intIn("time-hold", 20, 60000, 10, 1000), loop: $("time-loop").checked };
 }
 function buildKeys() {

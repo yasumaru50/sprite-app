@@ -54,7 +54,7 @@ def test_html_has_the_frame_tools():
 
 def test_html_has_the_time_palette_gif():
     html = _html()
-    for id_ in ("keys", "key-add", "time-steps", "time-step", "time-hold", "time-loop", "time-play", "time-gif"):
+    for id_ in ("keys", "key-add", "time-steps", "time-hold", "time-loop", "time-play", "time-gif"):
         assert f'id="{id_}"' in html
     assert "palette_keys" in html
 
@@ -62,7 +62,7 @@ def test_html_has_the_time_palette_gif():
 def test_html_has_the_sparkle():
     html = _html()
     assert 'data-tool="select"' in html
-    for id_ in ("sp-k", "sp-light-cur", "sp-rate", "sp-frames", "sp-ms", "sp-make", "sp-info"):
+    for id_ in ("sp-k", "sp-light-cur", "sp-rate", "sp-frames", "sp-make", "sp-info"):
         assert f'id="{id_}"' in html
 
 
@@ -74,7 +74,7 @@ def test_html_has_the_step_buttons():
 
 def test_html_has_what_moved_from_still():
     html = _html()
-    for id_ in ("pal-trans", "pal-corners", "sw-add", "sw-clear", "sw-mode", "sw-stagger", "sw-lengths", "sw-ms", "sw-make"):
+    for id_ in ("pal-trans", "pal-corners", "sw-add", "sw-clear", "sw-mode", "sw-stagger", "sw-lengths", "sw-make"):
         assert f'id="{id_}"' in html
 
 
@@ -107,3 +107,13 @@ def test_html_has_place_character():
     html = _html()
     for id_ in ("ch-load", "ch-file", "ch-anim", "ch-place", "ch-x", "ch-y", "ch-flip", "ch-dx", "ch-dy", "ch-len", "ch-make", "ch-clear"):
         assert f'id="{id_}"' in html
+
+
+def test_html_has_tabs_and_one_frame_time():
+    """画面は 3 つのタブ（直す・色・動き）に分け、コマを作る機能の 1 コマの時間は 1 つの欄（mk-ms）にまとめた"""
+    html = _html()
+    for id_ in ("tab-fix", "tab-color", "tab-move", "pane-fix", "pane-color", "pane-move", "mk-kind", "mk-ms",
+                "kind-sparkle", "kind-swap", "kind-char", "kind-time"):
+        assert f'id="{id_}"' in html
+    for old in ("sp-ms", "sw-ms", "time-step"):
+        assert f'id="{old}"' not in html

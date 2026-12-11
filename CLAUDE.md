@@ -97,6 +97,7 @@ python tools/build_pattern_web.py                       # 文様のアプリの�
   retrocore を変えたら `python tools/build_sprite_web.py`・`python tools/build_still_web.py`・`python tools/build_pattern_web.py` でブラウザ版の HTML も作り直す（テストで検出される。
   Sprite App の HTML には `retrocore/still/` を、どちらの HTML にも `retrocore/pattern/` を入れない）。既存の関数の挙動は変えない（ゴールデンは既存分を再生成しない）
 - Finish App（`apps/finish/`）は画面だけ（CLI なし。利用者が決めた）なので、下の「CLI とブラウザ版の一致」の決まりの例外。CLI が要るときは作業のファイル（`.finish.json`）を読む形で足す
+  - 画面は 3 つのタブ（直す＝ドットを変える・色＝パレットを変える・動き＝コマを作る）に分けてある。機能を足すときはどれかのタブに置き、コマを作る機能は「コマを作る」の種類に足す（1 コマの時間は共通の欄）。あまり使わない設定は「詳しく」にたたむ（利用者が決めた）
 - CLI とブラウザ版の出力（PNG・JSON）はバイト単位で一致させる。ただし入力が JPEG のときは、JPEG を点に戻す部品が違う
   （CLI の Pillow は libjpeg-turbo、Pyodide の Pillow は IJG libjpeg 9）ため一致しなくてよい。処理の一致は PNG の入力で確かめる
 - アプリ内の手の直し（`touchup.py`、CLI `--edits`、画面の「ドットを直す」）は変換・範囲・ちらつきの後に当て、パレットに無い色は作らない。
