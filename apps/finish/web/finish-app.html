@@ -143,6 +143,18 @@
         <span class="note">「範囲を選ぶ」で囲んだ中をドラッグするか矢印キーで動かせます（空いた所は今の色で塗る。Enter で決める・Esc でやめる）。</span>
       </div>
       <div class="toolbar">
+        <span>回す</span>
+        <button type="button" class="small secondary" id="rot-left" disabled title="選んだ範囲を、回る中心で左（反時計回り）へ回す">↺ 左へ</button>
+        <button type="button" class="small secondary" id="rot-right" disabled title="選んだ範囲を、回る中心で右（時計回り）へ回す">↻ 右へ</button>
+        <label class="check">刻み <select id="rot-step"><option value="1">1°</option><option value="5" selected>5°</option><option value="10">10°</option><option value="15">15°</option><option value="30">30°</option><option value="45">45°</option><option value="90">90°</option></select></label>
+        <button type="button" class="small secondary" id="rot-pivot" disabled aria-pressed="false" title="押してから絵のドットをクリックすると、そこが回る中心になる（肩・ひじなど）">回る中心を決める</button>
+        <button type="button" class="small secondary" id="rot-pivot-reset" disabled title="回る中心を、範囲の真ん中に戻す">中心を真ん中に</button>
+        <label class="check" title="入：ドット絵用の拡大（Scale2x を 3 回）をしてから回すので、線のガタつきが少ない。切：ただ近いドットを取る"><input type="checkbox" id="rot-smooth" checked> なめらかに回す</label>
+        <span>角度 <b id="rot-angle">0°</b></span>
+      </div>
+      <p class="note" style="margin:0 0 6px">腕とカップを上げる・剣を傾けるなどに。「範囲を選ぶ」で囲み、回る中心を決めて回します。回した物は浮いていて、動かせます（Enter で決める・Esc でやめる）。
+        パレットの色だけを使い、新しい色は作りません。空いた所は今の色で塗ります（透明を選んでおけば透明）。何度回しても、もとの形から回し直すので崩れません。</p>
+      <div class="toolbar">
         <button type="button" class="small secondary" id="zoom-out" title="縮小（−）">−</button>
         <select id="zoom" aria-label="拡大"></select>
         <button type="button" class="small secondary" id="zoom-in" title="拡大（＋）">＋</button>
@@ -712,11 +724,11 @@ function loadDoc(d) {
     bctx.putImageData(bd, 0, 0);
   }
   undoStack = []; redoStack = [];
-  previewPal = null; rectSel = null; drag = null; sel = null; spLight = null; floatSel = null;
+  previewPal = null; rectSel = null; drag = null; sel = null; spLight = null; floatSel = null; pivot = null; pickPivot = false;
   cur = opaqueIndices()[0] ?? 0;
   dirty = false;
   $("empty").hidden = true;
-  for (const id of ["save-png", "save-work", "save-gif", "key-add", "fr-dup", "fr-play", "sp-make", "sp-light-cur", "st-up", "st-down", "cb-copy", "cb-cut", "cb-paste", "sw-add", "sw-clear", "sw-make", "pal-trans", "pal-corners", "fr-ms", "fr-ms-all", "pal-load", "pal-gpl", "pal-hex", "pal-reset", "tone-preview", "cur-color", "cur-hex", "cur-apply"])
+  for (const id of ["save-png", "save-work", "save-gif", "key-add", "fr-dup", "fr-play", "sp-make", "sp-light-cur", "st-up", "st-down", "cb-copy", "cb-cut", "cb-paste", "rot-left", "rot-right", "rot-pivot", "rot-pivot-reset", "sw-add", "sw-clear", "sw-make", "pal-trans", "pal-corners", "fr-ms", "fr-ms-all", "pal-load", "pal-gpl", "pal-hex", "pal-reset", "tone-preview", "cur-color", "cur-hex", "cur-apply"])
     $(id).disabled = false;
   $("st-size").innerHTML = `<b>${doc.w}×${doc.h}</b> ドット・${doc.pal.length} 色`;
   fitView();
@@ -867,6 +879,19 @@ function draw() {
     vctx.lineDashOffset = 5 * dpr;
     vctx.strokeStyle = "#1a5fd0"; vctx.strokeRect(ox + r.x0 * s + 0.5, oy + r.y0 * s + 0.5, (r.x1 - r.x0 + 1) * s - 1, (r.y1 - r.y0 + 1) * s - 1);
     vctx.setLineDash([]); vctx.lineDashOffset = 0; vctx.lineWidth = 1;
+  }
+  // 回る中心（範囲を選んでいるとき）
+  if (sel || floatSel || pickPivot) {
+    const pv = curPivot();
+    if (pv) {
+      const cx = ox + pv.x * s, cy = oy + pv.y * s, r = Math.max(5 * dpr, s * 0.6);
+      vctx.lineWidth = Math.max(1, dpr);
+      for (const [col, wd] of [["#ffffff", 3], ["#d0301a", 1]]) {
+        vctx.strokeStyle = col; vctx.lineWidth = wd * dpr;
+        vctx.beginPath(); vctx.moveTo(cx - r, cy); vctx.lineTo(cx + r, cy); vctx.moveTo(cx, cy - r); vctx.lineTo(cx, cy + r); vctx.stroke();
+      }
+      vctx.lineWidth = 1;
+    }
   }
   // マウスの下のドット
   if (hover && !drag && zoom >= 3 && tool !== "hand") {
@@ -1060,6 +1085,7 @@ stage.addEventListener("pointerdown", (e) => {
   }
   if (e.button === 2 || e.altKey || tool === "picker") { pick(p); return; }
   if (e.button !== 0) return;
+  if (pickPivot && inside(p)) { setPivot(p); return; }
   if (tool === "select" && inside(p)) {
     // 浮かせた物か、選んだ範囲の中をつかんだら動かす（範囲は持ち上げ、空いた所は今の色で塗る）
     if (floatSel && inFloat(p)) { drag = { kind: "float", sx: p.x, sy: p.y, fx: floatSel.x, fy: floatSel.y }; return; }
@@ -1116,7 +1142,7 @@ stage.addEventListener("pointermove", (e) => {
     requestDraw();
   } else if (drag.kind === "float") {
     const nx = drag.fx + p.x - drag.sx, ny = drag.fy + p.y - drag.sy;
-    if (nx !== floatSel.x || ny !== floatSel.y) { floatSel.x = nx; floatSel.y = ny; composeFloat(); }
+    if (nx !== floatSel.x || ny !== floatSel.y) { moveFloat(nx - floatSel.x, ny - floatSel.y); composeFloat(); }
   }
 });
 function endDrag() {
@@ -1160,15 +1186,16 @@ window.addEventListener("keydown", (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (k === " ") { if (!spaceDown) { spaceDown = true; updateCursor(); } e.preventDefault(); return; }
   const tools = { b: "pencil", g: "fill", r: "rect", i: "picker", s: "select", h: "hand" };
+  if (k === "escape" && pickPivot) { pickPivot = false; updateRotate(); return; }
   if (k === "escape" && floatSel) { cancelFloat(); return; }
   if (k === "escape" && sel) { sel = null; updateSparkle(); requestDraw(); return; }
-  if (k === "enter" && floatSel) { commitFloat(); return; }
+  if (k === "enter" && floatSel) { e.preventDefault(); commitFloat(); return; }
   const arrows = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] };
   if (doc && arrows[k] && (floatSel || (sel && tool === "select"))) {
     e.preventDefault();
     if (!floatSel) { finishColorEdit(); liftSelection(); }
     const m = e.shiftKey ? 5 : 1;
-    floatSel.x += arrows[k][0] * m; floatSel.y += arrows[k][1] * m;
+    moveFloat(arrows[k][0] * m, arrows[k][1] * m);
     composeFloat();
     return;
   }
@@ -1660,7 +1687,7 @@ function composeFloat() {
     if (iy < 0 || iy >= doc.h) continue;
     for (let x = 0; x < f.w; x++) {
       const ix = f.x + x, v = f.pix[y * f.w + x];
-      if (ix < 0 || ix >= doc.w || (skip && v === doc.trans)) continue;
+      if (ix < 0 || ix >= doc.w || (f.mask && !f.mask[y * f.w + x]) || (skip && v === doc.trans)) continue;
       doc.pix[iy * doc.w + ix] = v;
     }
   }
@@ -1673,7 +1700,8 @@ function liftSelection() {
   const r = selRect(), snap = snapshot(), c = grab(r);
   const base = doc.pix.slice();
   for (let y = r.y0; y <= r.y1; y++) base.fill(cur, y * doc.w + r.x0, y * doc.w + r.x1 + 1);
-  floatSel = { pix: c.pix, w: c.w, h: c.h, x: r.x0, y: r.y0, base, snap };
+  floatSel = { pix: c.pix, w: c.w, h: c.h, x: r.x0, y: r.y0, base, snap, mask: null, angle: 0,
+               src: { pix: c.pix, w: c.w, h: c.h, x: r.x0, y: r.y0, mask: null } };
   composeFloat();
 }
 function commitFloat() {
@@ -1683,18 +1711,18 @@ function commitFloat() {
   if (doc.pix.some((v, k) => v !== f.snap.frames[f.snap.fi].pix[k])) pushUndo(f.snap);
   sel = { x0: Math.max(0, f.x), y0: Math.max(0, f.y), x1: Math.min(doc.w - 1, f.x + f.w - 1), y1: Math.min(doc.h - 1, f.y + f.h - 1) };
   if (sel.x0 > sel.x1 || sel.y0 > sel.y1) sel = null;
-  updateCurrent(); updateSparkle(); requestDraw();
+  updateCurrent(); updateSparkle(); updateRotate(); requestDraw();
 }
 function cancelFloat() {
   if (!floatSel) return;
   const f = floatSel;
   floatSel = null;
   restore(f.snap);
-  sel = null; updateSparkle(); requestDraw();
+  sel = null; updateSparkle(); updateRotate(); requestDraw();
 }
 function copySel() {
   if (!sel && !floatSel) { showMsg("先に「範囲を選ぶ」（S）で写す所を囲んでください。", "info"); return; }
-  clip = floatSel ? { pix: floatSel.pix.slice(), w: floatSel.w, h: floatSel.h } : grab(selRect());
+  clip = floatSel ? { pix: floatSel.pix.slice(), w: floatSel.w, h: floatSel.h, mask: floatSel.mask && floatSel.mask.slice() } : grab(selRect());
   showMsg(`${clip.w}×${clip.h} ドットを写しました。「貼る」（Ctrl + V）で貼れます。`, "info");
 }
 function cutSel() {
@@ -1711,7 +1739,8 @@ function pasteClip() {
   if (sel) { const r = selRect(); x = r.x0; y = r.y0; }
   else if (hover) { x = hover.x; y = hover.y; }
   setTool("select");
-  floatSel = { pix: clip.pix, w: clip.w, h: clip.h, x, y, base: doc.pix.slice(), snap: snapshot() };
+  floatSel = { pix: clip.pix, w: clip.w, h: clip.h, x, y, base: doc.pix.slice(), snap: snapshot(), mask: clip.mask, angle: 0,
+               src: { pix: clip.pix, w: clip.w, h: clip.h, x, y, mask: clip.mask } };
   composeFloat();
   showMsg("貼りました。ドラッグか矢印キー（Shift で 5 ドット）で動かし、Enter か外をクリックで決めます。Esc でやめます。", "info");
 }
@@ -1719,6 +1748,122 @@ $("cb-copy").addEventListener("click", copySel);
 $("cb-cut").addEventListener("click", cutSel);
 $("cb-paste").addEventListener("click", pasteClip);
 $("cb-skip").addEventListener("change", () => { if (floatSel) composeFloat(); });
+
+// ---- 範囲を少し回す ----
+// 浮かせた物の src（もとの形）を、回る中心 pivot（絵の座標。ドットの真ん中は +0.5）で angle 度回して pix・mask を作り直す。
+// 色はもとのドットから取るだけなので、新しい色は作らない。なめらかに回すときは Scale2x を 3 回（8 倍）してから取る（RotSprite に近いやり方）
+let pivot = null;        // 回る中心 {x, y}（null = 範囲の真ん中）
+let pickPivot = false;   // 次のクリックで回る中心を決める
+function moveFloat(dx, dy) {
+  const f = floatSel;
+  f.x += dx; f.y += dy; f.src.x += dx; f.src.y += dy;
+  if (f.pivot) f.pivot = { x: f.pivot.x + dx, y: f.pivot.y + dy };
+}
+function scale2x(pix, w, h) {
+  const W = w * 2, out = new Uint8Array(W * h * 2);
+  for (let y = 0; y < h; y++) {
+    const yu = y > 0 ? y - 1 : y, yd = y < h - 1 ? y + 1 : y;
+    for (let x = 0; x < w; x++) {
+      const xl = x > 0 ? x - 1 : x, xr = x < w - 1 ? x + 1 : x;
+      const E = pix[y * w + x], B = pix[yu * w + x], H = pix[yd * w + x], D = pix[y * w + xl], F = pix[y * w + xr];
+      let e0 = E, e1 = E, e2 = E, e3 = E;
+      if (B !== H && D !== F) {
+        if (D === B) e0 = D;
+        if (B === F) e1 = F;
+        if (D === H) e2 = D;
+        if (H === F) e3 = F;
+      }
+      const o = y * 2 * W + x * 2;
+      out[o] = e0; out[o + 1] = e1; out[o + W] = e2; out[o + W + 1] = e3;
+    }
+  }
+  return out;
+}
+function rotateFloat() {
+  const f = floatSel, src = f.src, a = ((f.angle % 360) + 360) % 360;
+  if (a === 0) {
+    f.pix = src.pix; f.mask = src.mask; f.w = src.w; f.h = src.h; f.x = src.x; f.y = src.y;
+    return;
+  }
+  const smooth = $("rot-smooth").checked, S = smooth ? 8 : 1;
+  if (smooth && !src.big) {
+    let p = src.pix, m = src.mask || new Uint8Array(src.w * src.h).fill(1), w = src.w, h = src.h;
+    for (let i = 0; i < 3; i++) { p = scale2x(p, w, h); m = scale2x(m, w, h); w *= 2; h *= 2; }
+    src.big = p; src.bigMask = m;
+  }
+  const sp = smooth ? src.big : src.pix, sm = smooth ? src.bigMask : src.mask, SW = src.w * S;
+  const rad = a * Math.PI / 180, c = Math.cos(rad), s = Math.sin(rad);
+  const px = f.pivot.x, py = f.pivot.y;
+  // 回した四隅から、新しい四角を決める
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const [cx, cy] of [[src.x, src.y], [src.x + src.w, src.y], [src.x, src.y + src.h], [src.x + src.w, src.y + src.h]]) {
+    const X = px + (cx - px) * c - (cy - py) * s, Y = py + (cx - px) * s + (cy - py) * c;
+    x0 = Math.min(x0, X); y0 = Math.min(y0, Y); x1 = Math.max(x1, X); y1 = Math.max(y1, Y);
+  }
+  const e = 1e-6;
+  x0 = Math.floor(x0 + e); y0 = Math.floor(y0 + e); x1 = Math.ceil(x1 - e); y1 = Math.ceil(y1 - e);
+  const w = Math.max(1, x1 - x0), h = Math.max(1, y1 - y0);
+  const pix = new Uint8Array(w * h), mask = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) {
+    const dy = y0 + y + 0.5 - py;
+    for (let x = 0; x < w; x++) {
+      const dx = x0 + x + 0.5 - px;
+      const sx = (px + dx * c + dy * s - src.x) * S, sy = (py - dx * s + dy * c - src.y) * S;
+      const ix = Math.floor(sx + e), iy = Math.floor(sy + e);
+      if (ix < 0 || iy < 0 || ix >= SW || iy >= src.h * S) continue;
+      const k = iy * SW + ix;
+      if (sm && !sm[k]) continue;
+      pix[y * w + x] = sp[k]; mask[y * w + x] = 1;
+    }
+  }
+  f.pix = pix; f.mask = mask; f.w = w; f.h = h; f.x = x0; f.y = y0;
+}
+function rotateBy(deg) {
+  if (!doc) return;
+  if (!floatSel) {
+    if (!sel) { showMsg("先に「範囲を選ぶ」（S）で回す所を囲んでください。", "info"); return; }
+    finishColorEdit();
+    setTool("select");
+    liftSelection();
+  }
+  const f = floatSel;
+  if (!f.pivot) f.pivot = pivot ? { ...pivot } : { x: f.src.x + f.src.w / 2, y: f.src.y + f.src.h / 2 };
+  f.angle = Math.max(-180, Math.min(180, f.angle + deg));
+  rotateFloat();
+  composeFloat();
+  updateRotate();
+}
+function setPivot(p) {
+  pivot = { x: p.x + 0.5, y: p.y + 0.5 };
+  pickPivot = false;
+  if (floatSel) {
+    // 回している途中で中心を変えたら、今の角度のまま新しい中心で回し直す
+    if (floatSel.angle) { const a = floatSel.angle; floatSel.angle = 0; rotateFloat(); floatSel.pivot = { ...pivot }; floatSel.angle = a; rotateFloat(); composeFloat(); }
+    else floatSel.pivot = { ...pivot };
+  }
+  updateRotate(); requestDraw();
+  showMsg(`回る中心を (${p.x}, ${p.y}) にしました。`, "info");
+}
+function updateRotate() {
+  $("rot-angle").textContent = (floatSel ? floatSel.angle : 0) + "°";
+  $("rot-pivot").setAttribute("aria-pressed", String(pickPivot));
+}
+function curPivot() {
+  if (floatSel && floatSel.pivot) return floatSel.pivot;
+  if (pivot) return pivot;
+  if (floatSel) return { x: floatSel.src.x + floatSel.src.w / 2, y: floatSel.src.y + floatSel.src.h / 2 };
+  if (sel) { const r = selRect(); return { x: (r.x0 + r.x1 + 1) / 2, y: (r.y0 + r.y1 + 1) / 2 }; }
+  return null;
+}
+$("rot-left").addEventListener("click", () => rotateBy(-+$("rot-step").value));
+$("rot-right").addEventListener("click", () => rotateBy(+$("rot-step").value));
+$("rot-pivot").addEventListener("click", () => { pickPivot = !pickPivot; updateRotate(); if (pickPivot) showMsg("回る中心にするドットをクリックしてください（肩・ひじなど）。", "info"); });
+$("rot-pivot-reset").addEventListener("click", () => {
+  pivot = null; pickPivot = false;
+  if (floatSel) { const a = floatSel.angle; floatSel.angle = 0; rotateFloat(); floatSel.pivot = { x: floatSel.src.x + floatSel.src.w / 2, y: floatSel.src.y + floatSel.src.h / 2 }; floatSel.angle = a; rotateFloat(); composeFloat(); }
+  updateRotate(); requestDraw();
+});
+$("rot-smooth").addEventListener("change", () => { if (floatSel && floatSel.angle) { rotateFloat(); composeFloat(); } });
 
 // ---- 透明（Still の「選んだ色を透明にする」の代わり） ----
 function updateTransButtons() {
@@ -2042,6 +2187,9 @@ window.finishApp = {
   makeSparkle: (seed) => makeSparkle(seed),
   stepRange: (dir) => stepRange(dir),
   floating: () => !!floatSel,
+  rotate: (deg) => rotateBy(deg),
+  setPivot: (x, y) => setPivot({ x, y }),
+  angle: () => (floatSel ? floatSel.angle : 0),
   setSwap: (list) => { swList = list.slice(); updateSwap(); },
   stepMap: (dir) => stepMap(dir),
   setSel: (r) => { sel = r; updateSparkle(); requestDraw(); },
