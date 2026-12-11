@@ -229,6 +229,30 @@
         <button type="button" class="small" id="sp-make" disabled>きらめきのコマを作る</button>
       </div>
       <div class="note" id="sp-info"></div>
+      <h3>キャラを置く（Sprite のシート）</h3>
+      <p class="note" style="margin:0 0 6px">Sprite App で保存したシートの PNG と JSON を一緒に選ぶと、キャラを場面の上に置けます（JSON が無ければ PNG を 1 コマとして置く）。
+        「置く場所をクリック」で足元の場所を決め、「キャラを置いたコマを作る」で、場面のコマとキャラのコマを時間で合わせたコマを作ります（背景の前を歩く、など）。
+        キャラの色は、パレットに同じ色があればそれを使い、無ければパレットに足します（256 色を超える分だけ近い色）。</p>
+      <div class="toolbar">
+        <button type="button" class="small secondary" id="ch-load" disabled>シートを読む</button>
+        <input type="file" id="ch-file" accept=".png,.json,image/png,application/json" multiple hidden>
+        <label class="check" id="ch-anim-wrap" hidden>動き <select id="ch-anim"></select></label>
+        <button type="button" class="small secondary" id="ch-clear" disabled>キャラを外す</button>
+        <span class="note" id="ch-info"></span>
+      </div>
+      <div class="toolbar">
+        <button type="button" class="small secondary" id="ch-place" disabled aria-pressed="false" title="押してから絵のドットをクリックすると、そこがキャラの足元になる">置く場所をクリック</button>
+        <label class="check">足元 x <input type="number" id="ch-x" value="0" style="width:5em"></label>
+        <label class="check">y <input type="number" id="ch-y" value="0" style="width:5em"></label>
+        <label class="check"><input type="checkbox" id="ch-flip"> 左右反転</label>
+      </div>
+      <div class="toolbar">
+        <label class="check" title="キャラのコマが 1 つ進むたびに、足元を何ドット動かすか（右・下が +）">進む 横 <input type="number" id="ch-dx" value="0" min="-32" max="32" style="width:4em"></label>
+        <label class="check">縦 <input type="number" id="ch-dy" value="0" min="-32" max="32" style="width:4em"> ドット（キャラの 1 コマごと）</label>
+        <label class="check" title="作る GIF の 1 回りの長さ。空なら、場面とキャラの回りがそろう長さ（10 秒まで）">長さ <input type="number" id="ch-len" min="20" max="60000" step="10" placeholder="自動" style="width:6em"> ミリ秒</label>
+        <button type="button" class="small" id="ch-make" disabled>キャラを置いたコマを作る</button>
+      </div>
+      <div class="note" id="ch-msg"></div>
     </section>
 
     <aside>
@@ -724,11 +748,11 @@ function loadDoc(d) {
     bctx.putImageData(bd, 0, 0);
   }
   undoStack = []; redoStack = [];
-  previewPal = null; rectSel = null; drag = null; sel = null; spLight = null; floatSel = null; pivot = null; pickPivot = false;
+  previewPal = null; rectSel = null; drag = null; sel = null; spLight = null; floatSel = null; pivot = null; pickPivot = false; pickChar = false;
   cur = opaqueIndices()[0] ?? 0;
   dirty = false;
   $("empty").hidden = true;
-  for (const id of ["save-png", "save-work", "save-gif", "key-add", "fr-dup", "fr-play", "sp-make", "sp-light-cur", "st-up", "st-down", "cb-copy", "cb-cut", "cb-paste", "rot-left", "rot-right", "rot-pivot", "rot-pivot-reset", "sw-add", "sw-clear", "sw-make", "pal-trans", "pal-corners", "fr-ms", "fr-ms-all", "pal-load", "pal-gpl", "pal-hex", "pal-reset", "tone-preview", "cur-color", "cur-hex", "cur-apply"])
+  for (const id of ["save-png", "save-work", "save-gif", "key-add", "fr-dup", "fr-play", "sp-make", "sp-light-cur", "st-up", "st-down", "cb-copy", "cb-cut", "cb-paste", "rot-left", "rot-right", "rot-pivot", "rot-pivot-reset", "ch-load", "sw-add", "sw-clear", "sw-make", "pal-trans", "pal-corners", "fr-ms", "fr-ms-all", "pal-load", "pal-gpl", "pal-hex", "pal-reset", "tone-preview", "cur-color", "cur-hex", "cur-apply"])
     $(id).disabled = false;
   $("st-size").innerHTML = `<b>${doc.w}×${doc.h}</b> ドット・${doc.pal.length} 色`;
   fitView();
@@ -738,6 +762,7 @@ function loadDoc(d) {
   buildKeys();
   updateSparkle();
   swList = []; updateSwap();
+  updateChar();
   updateTransButtons();
   updateButtons();
   updateTone();
@@ -846,6 +871,16 @@ function draw() {
     vctx.globalAlpha = 0.3;
     vctx.drawImage(onionCanvas, ox, oy, iw, ih);
     vctx.globalAlpha = 1;
+  }
+  // 置くキャラの見本（作る前。表示だけ）
+  if (charSheet && !before && !playTimer && !timeTimer) {
+    const cf = charFrameCanvas(0), o = charOrigin(0, 0);
+    vctx.globalAlpha = 0.85;
+    vctx.drawImage(cf, ox + o.x * s, oy + o.y * s, cf.width * s, cf.height * s);
+    vctx.globalAlpha = 1;
+    vctx.setLineDash([3 * dpr, 3 * dpr]); vctx.strokeStyle = "#d0301a";
+    vctx.strokeRect(ox + o.x * s + 0.5, oy + o.y * s + 0.5, cf.width * s - 1, cf.height * s - 1);
+    vctx.setLineDash([]);
   }
   // 格子の線
   if ($("grid").checked && zoom >= 4) {
@@ -1086,6 +1121,7 @@ stage.addEventListener("pointerdown", (e) => {
   if (e.button === 2 || e.altKey || tool === "picker") { pick(p); return; }
   if (e.button !== 0) return;
   if (pickPivot && inside(p)) { setPivot(p); return; }
+  if (pickChar && inside(p)) { setCharPos(p); return; }
   if (tool === "select" && inside(p)) {
     // 浮かせた物か、選んだ範囲の中をつかんだら動かす（範囲は持ち上げ、空いた所は今の色で塗る）
     if (floatSel && inFloat(p)) { drag = { kind: "float", sx: p.x, sy: p.y, fx: floatSel.x, fy: floatSel.y }; return; }
@@ -1187,6 +1223,7 @@ window.addEventListener("keydown", (e) => {
   if (k === " ") { if (!spaceDown) { spaceDown = true; updateCursor(); } e.preventDefault(); return; }
   const tools = { b: "pencil", g: "fill", r: "rect", i: "picker", s: "select", h: "hand" };
   if (k === "escape" && pickPivot) { pickPivot = false; updateRotate(); return; }
+  if (k === "escape" && pickChar) { pickChar = false; updateChar(); return; }
   if (k === "escape" && floatSel) { cancelFloat(); return; }
   if (k === "escape" && sel) { sel = null; updateSparkle(); requestDraw(); return; }
   if (k === "enter" && floatSel) { e.preventDefault(); commitFloat(); return; }
@@ -1865,6 +1902,196 @@ $("rot-pivot-reset").addEventListener("click", () => {
 });
 $("rot-smooth").addEventListener("change", () => { if (floatSel && floatSel.angle) { rotateFloat(); composeFloat(); } });
 
+// ---- キャラを置く（Sprite のシート） ----
+// charSheet = { name, all: [{ id, rgba, w, h, ms }], px, py（足元。フレームの左上から）, anims }
+let charSheet = null;
+let pickChar = false;
+const charCanvasCache = new Map();
+function charFrames() {
+  if (!charSheet) return [];
+  const a = $("ch-anim").value;
+  if (charSheet.anims && a && charSheet.anims[a]) {
+    const fr = charSheet.anims[a].map((i) => charSheet.all[i]).filter(Boolean);
+    if (fr.length) return fr;
+  }
+  return charSheet.all;
+}
+function flipRgba(fr, flip) {
+  if (!flip) return fr.rgba;
+  const out = new Uint8ClampedArray(fr.rgba.length);
+  for (let y = 0; y < fr.h; y++) for (let x = 0; x < fr.w; x++) {
+    const a = (y * fr.w + x) * 4, b = (y * fr.w + (fr.w - 1 - x)) * 4;
+    out[a] = fr.rgba[b]; out[a + 1] = fr.rgba[b + 1]; out[a + 2] = fr.rgba[b + 2]; out[a + 3] = fr.rgba[b + 3];
+  }
+  return out;
+}
+function charFrameCanvas(i) {
+  const fr = charFrames()[i], flip = $("ch-flip").checked, key = fr.id + (flip ? "f" : "");
+  if (charCanvasCache.has(key)) return charCanvasCache.get(key);
+  const c = document.createElement("canvas");
+  c.width = fr.w; c.height = fr.h;
+  c.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(flipRgba(fr, flip)), fr.w, fr.h), 0, 0);
+  charCanvasCache.set(key, c);
+  return c;
+}
+// キャラの i 番目のコマ（進んだ回数 step）を置く左上の場所。足元 (x, y) のドットの下の辺の真ん中に、シートの pivot を合わせる
+function charOrigin(i, step) {
+  const C = charFrames(), fr = C[i] || C[0], flip = $("ch-flip").checked;
+  const fx = Math.round(+$("ch-x").value || 0), fy = Math.round(+$("ch-y").value || 0);
+  const dx = Math.round(+$("ch-dx").value || 0) * step, dy = Math.round(+$("ch-dy").value || 0) * step;
+  const px = flip ? fr.w - charSheet.px : charSheet.px;
+  return { x: Math.round(fx + 0.5 + dx - px), y: Math.round(fy + 1 + dy - charSheet.py) };
+}
+async function loadCharFiles(files) {
+  const list = [...files];
+  const png = list.find((f) => /\.png$/i.test(f.name) || f.type === "image/png");
+  const js = list.find((f) => /\.json$/i.test(f.name));
+  if (!png) throw new Error("シートの PNG を選んでください（JSON と一緒に選べます）。");
+  const bmp = await createImageBitmap(png, { premultiplyAlpha: "none", colorSpaceConversion: "none" });
+  const c = document.createElement("canvas");
+  c.width = bmp.width; c.height = bmp.height;
+  const cx = c.getContext("2d", { willReadFrequently: true });
+  cx.drawImage(bmp, 0, 0);
+  let meta = null;
+  if (js) { try { meta = JSON.parse(await js.text()); } catch (e) { throw new Error("JSON を読めませんでした: " + e.message); } }
+  const rects = meta && Array.isArray(meta.frames) && meta.frames.length && meta.frames[0].width
+    ? meta.frames.map((f) => ({ x: f.x, y: f.y, w: f.width, h: f.height, ms: f.duration_ms || 100 }))
+    : [{ x: 0, y: 0, w: c.width, h: c.height, ms: 100 }];
+  const all = rects.map((r, i) => {
+    if (!(r.w > 0 && r.h > 0) || r.x < 0 || r.y < 0 || r.x + r.w > c.width || r.y + r.h > c.height)
+      throw new Error("JSON のコマの場所が PNG の外です。同じ名前の PNG と JSON を選んでください。");
+    return { id: i, w: r.w, h: r.h, ms: Math.max(20, Math.round(r.ms / 10) * 10), rgba: cx.getImageData(r.x, r.y, r.w, r.h).data };
+  });
+  const w0 = all[0].w, h0 = all[0].h;
+  const pv = meta && meta.pivot && isFinite(meta.pivot.x) && isFinite(meta.pivot.y) ? meta.pivot : { x: w0 / 2, y: h0 };
+  let anims = null;
+  if (meta && meta.animations && typeof meta.animations === "object") {
+    anims = {};
+    for (const [k, v] of Object.entries(meta.animations)) if (v && Array.isArray(v.frames)) anims[k] = v.frames;
+    if (!Object.keys(anims).length) anims = null;
+  }
+  charCanvasCache.clear();
+  charSheet = { name: png.name, all, px: pv.x, py: pv.y, anims };
+  const sel = $("ch-anim");
+  sel.textContent = "";
+  if (anims) for (const k of Object.keys(anims)) { const o = document.createElement("option"); o.value = k; o.textContent = k; sel.appendChild(o); }
+  $("ch-anim-wrap").hidden = !anims;
+  if (!$("ch-x").dataset.set) { $("ch-x").value = String(Math.floor(doc.w / 2)); $("ch-y").value = String(doc.h - 1); }
+  $("ch-msg").textContent = "";
+  updateChar();
+  requestDraw();
+  showMsg(`${png.name} を読みました（${all.length} コマ・${w0}×${h0} ドット${meta ? "" : "。JSON が無いので 1 コマとして置きます"}）。赤い枠の所に置きます。`, "info");
+}
+function updateChar() {
+  const on = !!(doc && charSheet);
+  $("ch-make").disabled = $("ch-clear").disabled = $("ch-place").disabled = !on;
+  $("ch-place").setAttribute("aria-pressed", String(pickChar));
+  if (!charSheet) { $("ch-info").textContent = ""; return; }
+  const fr = charFrames();
+  $("ch-info").textContent = `${charSheet.name}：${fr.length} コマ・${fr.reduce((a, f) => a + f.ms, 0)} ミリ秒で 1 回り`;
+}
+function setCharPos(p) {
+  pickChar = false;
+  $("ch-x").value = String(p.x); $("ch-y").value = String(p.y); $("ch-x").dataset.set = "1";
+  updateChar(); requestDraw();
+}
+const gcd = (a, b) => (b ? gcd(b, a % b) : a);
+// 場面のコマとキャラのコマを時間で合わせた並び（どちらかのコマが変わる所で区切る）
+function charTimeline() {
+  const F = doc.frames, C = charFrames();
+  const sceneT = F.length > 1 ? F.reduce((a, f) => a + f.ms, 0) : 0;
+  const charT = C.reduce((a, f) => a + f.ms, 0);
+  let total = Math.round(+$("ch-len").value || 0);
+  if (!(total >= 20)) total = Math.min(sceneT ? sceneT / gcd(sceneT, charT) * charT : charT, 10000);
+  const out = [];
+  let t = 0, fi = 0, frEnd = F.length > 1 ? F[0].ms : Infinity, ci = 0, step = 0, chEnd = C[0].ms;
+  while (t < total && out.length <= TIME_MAX_FRAMES) {
+    const end = Math.min(frEnd, chEnd, total);
+    out.push({ fi, ci, step, ms: end - t });
+    t = end;
+    if (t >= frEnd) { fi = (fi + 1) % F.length; frEnd += F[fi].ms; }
+    if (t >= chEnd) { ci = (ci + 1) % C.length; step++; chEnd += C[ci].ms; }
+  }
+  return out;
+}
+// キャラの色を場面のパレットの番号にする（同じ色はその番号、無ければ足す、256 色を超えたら近い色）
+function charColorMap(pal) {
+  const map = new Map();
+  let added = 0, near = 0;
+  const find = (c) => {
+    for (let i = 0; i < pal.length; i++) if (i !== doc.trans && pal[i][0] === c[0] && pal[i][1] === c[1] && pal[i][2] === c[2]) return i;
+    return -1;
+  };
+  for (const fr of charFrames()) {
+    const d = fr.rgba;
+    for (let k = 0; k < d.length; k += 4) {
+      if (d[k + 3] < 128) continue;
+      const key = (d[k] << 16) | (d[k + 1] << 8) | d[k + 2];
+      if (map.has(key)) continue;
+      const c = [d[k], d[k + 1], d[k + 2]];
+      let i = find(c);
+      if (i < 0 && pal.length < MAX_COLORS) { pal.push(c); i = pal.length - 1; added++; }
+      if (i < 0) {
+        let best = Infinity;
+        pal.forEach((q, j) => {
+          if (j === doc.trans) return;
+          const e = (q[0] - c[0]) ** 2 * 2 + (q[1] - c[1]) ** 2 * 4 + (q[2] - c[2]) ** 2 * 3;
+          if (e < best) { best = e; i = j; }
+        });
+        near++;
+      }
+      map.set(key, i);
+    }
+  }
+  return { map, added, near };
+}
+function makeChar() {
+  if (!doc || !charSheet) return;
+  commitFloat();
+  const seq = charTimeline();
+  if (seq.length > TIME_MAX_FRAMES) { $("ch-msg").textContent = `コマが ${TIME_MAX_FRAMES} より多くなります。長さを短くしてください。`; return; }
+  const flip = $("ch-flip").checked, C = charFrames();
+  let info = null;
+  frameOp(() => {
+    const src = doc.frames;
+    info = charColorMap(doc.pal);
+    const out = [];
+    for (const q of seq) {
+      const pix = src[q.fi].pix.slice(), fr = C[q.ci], o = charOrigin(q.ci, q.step), d = flipRgba(fr, flip);
+      for (let y = 0; y < fr.h; y++) {
+        const iy = o.y + y;
+        if (iy < 0 || iy >= doc.h) continue;
+        for (let x = 0; x < fr.w; x++) {
+          const ix = o.x + x, k = (y * fr.w + x) * 4;
+          if (ix < 0 || ix >= doc.w || d[k + 3] < 128) continue;
+          pix[iy * doc.w + ix] = info.map.get((d[k] << 16) | (d[k + 1] << 8) | d[k + 2]);
+        }
+      }
+      out.push({ pix, ms: q.ms });
+    }
+    doc.frames = out;
+    doc.fi = 0;
+  });
+  buildPalette(); updateTone();
+  const sec = seq.reduce((a, q) => a + q.ms, 0) / 1000;
+  $("ch-msg").textContent = `キャラを置いたコマを ${seq.length} 作りました（1 回り ${sec.toFixed(1)} 秒）。` +
+    (info.added ? `パレットに ${info.added} 色を足しました。` : "キャラの色はパレットの色だけでした。") +
+    (info.near ? `パレットが 256 色でいっぱいなので、${info.near} 色は近い色にしました。` : "") + "「▶ 再生」で見られます。戻すときは「元に戻す」。";
+}
+$("ch-load").addEventListener("click", () => $("ch-file").click());
+$("ch-file").addEventListener("change", async (e) => {
+  const fs = e.target.files;
+  if (!fs || !fs.length) return;
+  try { await loadCharFiles(fs); } catch (err) { showMsg(err.message || String(err), "error"); }
+  e.target.value = "";
+});
+$("ch-clear").addEventListener("click", () => { charSheet = null; pickChar = false; $("ch-anim-wrap").hidden = true; $("ch-msg").textContent = ""; updateChar(); requestDraw(); });
+$("ch-place").addEventListener("click", () => { pickChar = !pickChar; updateChar(); if (pickChar) showMsg("キャラの足元にするドットをクリックしてください。", "info"); });
+$("ch-make").addEventListener("click", makeChar);
+for (const id of ["ch-x", "ch-y"]) $(id).addEventListener("input", () => { $("ch-x").dataset.set = "1"; requestDraw(); });
+$("ch-flip").addEventListener("change", requestDraw);
+$("ch-anim").addEventListener("change", () => { updateChar(); requestDraw(); });
+
 // ---- 透明（Still の「選んだ色を透明にする」の代わり） ----
 function updateTransButtons() {
   $("pal-trans").hidden = !doc || doc.trans !== null;
@@ -2187,6 +2414,9 @@ window.finishApp = {
   makeSparkle: (seed) => makeSparkle(seed),
   stepRange: (dir) => stepRange(dir),
   floating: () => !!floatSel,
+  loadChar: (files) => loadCharFiles(files),
+  makeChar: () => makeChar(),
+  charTimeline: () => charTimeline(),
   rotate: (deg) => rotateBy(deg),
   setPivot: (x, y) => setPivot({ x, y }),
   angle: () => (floatSel ? floatSel.angle : 0),
