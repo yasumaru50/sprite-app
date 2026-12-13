@@ -210,6 +210,8 @@ def make_pattern(s: PatternSettings, out_name: str = "pattern") -> PatternResult
                           "total": stitch_info["stitch"]["total"]}
         if "pdf" in stitch_info:
             info["stitch"]["pdf"] = {"pages": stitch_info["pdf"]["pages"], "paper": stitch_info["pdf"]["paper"]}
+        if "stitched" in stitch_info:
+            info["stitch"]["stitched"] = {k: stitch_info["stitched"][k] for k in ("frames", "size", "cell_px")}
     if warnings:
         info["warnings"] = warnings
     files[".json"] = (json.dumps(info, ensure_ascii=False, indent=2) + "\n").encode("utf-8")

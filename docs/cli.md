@@ -1004,6 +1004,22 @@ python -m apps.pattern seigaiha --stitch 64 --border 2 --floss blanc --pdf --out
 
 記号は色の番号の順に `X`・`O`・`#`・`+`・… 。`_stitch.json` に `pdf`（`paper`・`pages`・`chart_pages`・`cell_pt`・`level`・`symbols`）が、`.json` の `stitch` に `pdf`（`pages`・`paper`）が足される（`--pdf` のときだけ）。
 
+#### 刺したように見える見本画像（`--stitched`）
+
+```bash
+python -m apps.pattern seigaiha --stitch 64 --border 2 --floss blanc,3820 --fabric "#1f3a5f" --stitched both --out out/pattern/青海波_刺しゅう
+```
+
+| オプション | 中身 |
+| --- | --- |
+| `--stitched [hoop\|plain\|both]` | 見本画像も作る。`hoop`（値を省いたときも）は円い刺しゅう枠に入れた絵 `_stitched_hoop.png`、`plain` は枠なしで図を大きくした絵 `_stitched_plain.png`、`both` は両方 |
+| `--stitched-size` | 一辺の画素（600〜4000。既定 2000）。`--stitched` と一緒に使う |
+
+`retrocore/pattern/stitched.py` が、マス目と同じ番号の配列と色（布 ＝ 番号 0）から描く。1 目は布の目（アイーダ。四隅に穴）の上の×の糸（左上→右下が下、左下→右上が上）。
+目の数・形・色はマス目と同じで、足したり変えたりしない。1 目の画素は、枠ありは刺す目のいちばん遠い角が枠の内側の 86 % に入る大きさ（4〜48）、枠なしは図が画像の 90 % に入る大きさ（4〜64）。
+足し算・掛け算・割り算・平方根・切り捨てだけで描き、むらは位置から決まる整数のハッシュなので、同じ設定なら同じバイト（CLI と画面も同じ）。
+`_stitch.json` に `stitched`（`frames`・`size`・`cell_px`・`note`）が、`.json` の `stitch` に `stitched`（`frames`・`size`・`cell_px`）が足される（`--stitched` のときだけ）。
+
 ### 色違いのまとめ（`--colorways`）
 
 ```bash

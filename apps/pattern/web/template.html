@@ -112,6 +112,7 @@
   .floss-list { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 0.82em; color: var(--muted); margin-top: 6px; }
   .floss-list span.chip { vertical-align: middle; margin-right: 3px; }
   #stage-stitch img { max-width: 100%; image-rendering: pixelated; }
+  #stage-stitched img { max-width: 100%; max-height: 100%; }
   footer { color: var(--muted); font-size: 0.82em; }
 </style>
 </head>
@@ -207,6 +208,9 @@
       <div class="controls" style="margin-top:8px">
         <div class="field"><span class="label">図案の PDF</span><label class="radio"><input type="checkbox" id="stitch-pdf"> 印刷用の図案の PDF も作る</label>
           <small>英語。表紙・色の表と大きさ・色の図・記号の図・利用の決まり（仮の英文。売る前に書き直す）。</small></div>
+        <div class="field"><span class="label">見本画像</span><label class="radio"><input type="checkbox" id="stitch-stitched"> 刺したように見える見本画像も作る</label>
+          <small>売り場の商品画像用。マス目と同じ目の数・形・色で、布の目の上の×の糸として描きます（刺した写真ではありません）。</small></div>
+        <div class="field"><label for="stitch-stitched-frame">見本画像の形</label><select id="stitch-stitched-frame"></select></div>
       </div>
       <details style="margin-top:8px">
         <summary>詳しく</summary>
@@ -220,6 +224,8 @@
             <small>糸の番号は 柄,縁,地 の 3 つ目に。</small></div>
           <div class="field"><label for="stitch-pdf-paper">PDF の紙</label><select id="stitch-pdf-paper"></select>
             <small>図案の PDF を作るときだけ使います。</small></div>
+          <div class="field"><label for="stitch-stitched-size">見本画像の大きさ（画素）</label><input type="number" id="stitch-stitched-size" step="100">
+            <small>一辺の画素。見本画像を作るときだけ使います。</small></div>
         </div>
       </details>
     </div>
@@ -238,6 +244,8 @@
     </div>
     <div class="view" id="view-stitch" hidden><h3>クロスステッチのマス目（見るための拡大。10 目ごとに薄い線）</h3>
       <div class="stage" id="stage-stitch"></div></div>
+    <div class="view" id="view-stitched" hidden><h3>刺したように見える見本画像（縮めて表示）</h3>
+      <div class="stage" id="stage-stitched"></div></div>
     <div class="info" id="info"></div>
   </section>
 
@@ -516,9 +524,15 @@ function buildSettings() {
   $("stitch-border").max = st.max_border;
   for (const p of st.pdf_papers) $("stitch-pdf-paper").append(el("option", { value: p }, p === "a4" ? "A4" : "Letter"));
   $("stitch-pdf-paper").value = st.default_pdf_paper;
+  const frameLabel = { hoop: st.stitched_frames.hoop, plain: st.stitched_frames.plain, both: "両方" };
+  for (const c of st.stitched_choices) $("stitch-stitched-frame").append(el("option", { value: c }, frameLabel[c] || c));
+  $("stitch-stitched-frame").value = st.default_stitched;
+  $("stitch-stitched-size").value = st.default_stitched_size;
+  $("stitch-stitched-size").min = st.stitched_size_range[0];
+  $("stitch-stitched-size").max = st.stitched_size_range[1];
   for (const f of st.floss) $("floss-list").append(el("span", {}, el("span", { class: "chip", style: `background:${f.hex}` }), `${f.code} ${f.name_ja}`));
   $("stitch-on").addEventListener("change", () => { $("stitch-box").hidden = !$("stitch-on").checked; scheduleRun(); });
-  for (const id of ["stitch-size", "stitch-shape", "stitch-border", "stitch-floss", "stitch-tile", "stitch-border-color", "stitch-fabric", "stitch-ground", "stitch-pdf", "stitch-pdf-paper"]) {
+  for (const id of ["stitch-size", "stitch-shape", "stitch-border", "stitch-floss", "stitch-tile", "stitch-border-color", "stitch-fabric", "stitch-ground", "stitch-pdf", "stitch-pdf-paper", "stitch-stitched", "stitch-stitched-frame", "stitch-stitched-size"]) {
     $(id).addEventListener($(id).tagName === "SELECT" || $(id).type === "checkbox" ? "change" : "input", () => scheduleRun());
   }
   $("cw-paper").value = d.paper;
@@ -630,6 +644,11 @@ function currentSettings() {
       border_color: $("stitch-border-color").value.trim() || null, fabric: $("stitch-fabric").value.trim() || null,
       ground: $("stitch-ground").checked };
     if ($("stitch-pdf").checked) { s.stitch.pdf = true; s.stitch.pdf_paper = $("stitch-pdf-paper").value; }
+    if ($("stitch-stitched").checked) {
+      s.stitch.stitched = $("stitch-stitched-frame").value;
+      const px = $("stitch-stitched-size").value.trim();
+      if (px) s.stitch.stitched_size = px;
+    }
   }
   return s;
 }
@@ -642,6 +661,7 @@ const FILE_LABELS = [   // 出力名の後ろ → ボタンの言葉
   ["_sample.png", "PNG（並べた見本）"], [".json", "JSON（設定・出典）"], ["_description.md", "説明文の下書き"],
   ["_stitch.png", "マス目（1 目 ＝ 1 画素）"], ["_stitch_preview.png", "マス目（見るための拡大）"], ["_stitch.json", "マス目の JSON（目の数・色・大きさ）"],
   ["_stitch.pdf", "図案の PDF（印刷用・英語）"],
+  ["_stitched_hoop.png", "見本画像（刺しゅう枠）"], ["_stitched_plain.png", "見本画像（枠なし・拡大）"],
 ];
 function fileLabel(name, out) {
   const suffix = name.slice(out.length);
@@ -685,6 +705,9 @@ function showResult(r) {
   } else {
     $("stage-stitch").replaceChildren();
   }
+  const stitchedNames = ["hoop", "plain"].map((f) => `${r.out}_stitched_${f}.png`).filter((n) => files[n]);
+  $("view-stitched").hidden = !stitchedNames.length;
+  $("stage-stitched").replaceChildren(...stitchedNames.map((n) => el("img", { alt: "刺したように見える見本画像", src: blobUrl(files[n], n, "single") })));
   const info = r.info;
   const px = info.tile.pixel.map(([w]) => `${w}`).join("・");
   $("info").replaceChildren(
@@ -695,7 +718,8 @@ function showResult(r) {
       + (px ? `・ドット絵 ${px} px` : "・ドット絵なし")));
   if (info.stitch) {
     $("info").append(el("div", {}, `マス目 ${info.stitch.total[0]} × ${info.stitch.total[1]} 目・刺す目 ${info.stitch.stitches}・孤立した目 ${info.stitch.isolated}`
-      + (info.stitch.pdf ? `・図案の PDF ${info.stitch.pdf.pages} ページ（${info.stitch.pdf.paper === "a4" ? "A4" : "Letter"}）` : "")));
+      + (info.stitch.pdf ? `・図案の PDF ${info.stitch.pdf.pages} ページ（${info.stitch.pdf.paper === "a4" ? "A4" : "Letter"}）` : "")
+      + (info.stitch.stitched ? `・見本画像 ${info.stitch.stitched.size[0]} × ${info.stitch.stitched.size[1]} 画素` : "")));
   }
   const box = $("downloads");
   box.replaceChildren();
