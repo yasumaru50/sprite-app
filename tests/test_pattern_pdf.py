@@ -212,3 +212,38 @@ def test_int32():
     with emulate_int32():
         _make(floss=("blanc", "3820"))
         _make(motif="asanoha", width=150, height=100, shape="square", stitch_ground=True)
+
+
+# ---- 利用の決まり（本番の英文） ----
+
+def test_final_terms_with_shop():
+    pdf = _make(floss=("blanc",), pdf_shop="WaveStitchShop").files["_stitch.pdf"]
+    assert b"Terms of use \\(DRAFT\\)" not in pdf and b"The seller must rewrite" not in pdf
+    assert b"[the seller" not in pdf and b"[year]" not in pdf
+    for text in (b"Terms of use", b"in small quantities", b"Pattern by WaveStitchShop",
+                 b"Copyright \\(c\\) WaveStitchShop", b"message WaveStitchShop through the shop"):
+        assert text in pdf, text
+    info = json.loads(_make(floss=("blanc",), pdf_shop="WaveStitchShop").files["_stitch.json"])
+    assert info["pdf"]["terms"] == "final"
+    assert json.loads(_make(floss=("blanc",)).files["_stitch.json"])["pdf"]["terms"] == "draft"
+    # 同じ設定なら同じバイト列（年を入れないので日付で変わらない）
+    assert pdf == _make(floss=("blanc",), pdf_shop="WaveStitchShop").files["_stitch.pdf"]
+
+
+def test_final_terms_personal_and_contact():
+    pdf = _make(pdf_shop="Shop", pdf_finished="personal", pdf_contact="message me on Etsy").files["_stitch.pdf"]
+    assert b"personal use and gifts only" in pdf and b"in small quantities" not in pdf
+    assert b"Questions: message me on Etsy" in pdf
+
+
+def test_terms_errors(capsys):
+    for kw in ({"pdf_shop": "Shop", "stitch": "64"}, {"stitch": "64", "pdf": True, "pdf_contact": "x"},
+               {"stitch": "64", "pdf": True, "pdf_finished": "personal"},
+               {"stitch": "64", "pdf": True, "pdf_shop": "和風"}, {"stitch": "64", "pdf": True, "pdf_shop": "x" * 41},
+               {"stitch": "64", "pdf": True, "pdf_shop": "Shop", "pdf_finished": "nope"}):
+        with pytest.raises(PatternError):
+            stitch_from_values(**kw)
+    assert cli_main(["seigaiha", "--stitch", "64", "--pdf-shop", "Shop"]) == 2
+    assert "--pdf-shop" in capsys.readouterr().err
+    st = stitch_from_values("64", pdf=True, pdf_shop="Shop", pdf_contact="hi")
+    assert st.seller() == {"shop": "Shop", "finished": "sell-small", "contact": "hi"}

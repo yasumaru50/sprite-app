@@ -79,6 +79,15 @@ class StitchSettings:
     stitched: tuple[str, ...] = ()        # 刺したように見える見本画像の形（hoop・plain）。空は作らない
     stitched_size: int = 2000             # 見本画像の一辺の画素
     stitch_set: str | None = None         # 配色の組（stitch_sets.json）。組の全部の配色の PDF と表紙も作る
+    pdf_shop: str | None = None           # PDF の利用の決まりに入れる売る人（ショップ）の名前。None は仮の英文
+    pdf_finished: str = "sell-small"      # 刺した完成品の扱い（sell-small: 少量なら売ってよい・personal: 個人で楽しむだけ）
+    pdf_contact: str | None = None        # 問い合わせ先の 1 行（英語）。None は「買った店から連絡を」
+
+    def seller(self) -> dict | None:
+        """PDF の利用の決まりに入れる売る人（pdf.seller_terms() の形）。名前が無ければ None（仮の英文）。"""
+        if not self.pdf_shop:
+            return None
+        return {"shop": self.pdf_shop, "finished": self.pdf_finished, "contact": self.pdf_contact}
 
     def validate(self):
         for v, what in ((self.width, "幅"), (self.height, "高さ")):
@@ -109,6 +118,12 @@ class StitchSettings:
         from .pdf import PAPERS
         if self.pdf_paper not in PAPERS:
             raise PatternError(f"知らない紙の大きさです: {self.pdf_paper}（{', '.join(PAPERS)} から選ぶ）")
+        from .pdf import FINISHED_CHOICES
+        if self.pdf_finished not in FINISHED_CHOICES:
+            raise PatternError(f"知らない完成品の扱いです: {self.pdf_finished}（{', '.join(FINISHED_CHOICES)} から選ぶ）")
+        for v, what, most in ((self.pdf_shop, "ショップの名前", 40), (self.pdf_contact, "問い合わせ先", 120)):
+            if v is not None and (not v.strip() or len(v) > most or any(not 32 <= ord(ch) < 127 for ch in v)):
+                raise PatternError(f"{what}は英数字と記号（ASCII）で 1〜{most} 文字にしてください（PDF は英語のフォントで書くため）")
         from .stitched import FRAMES, validate_size
         for f in self.stitched:
             if f not in FRAMES:
@@ -149,13 +164,15 @@ def parse_floss(text) -> tuple[str | None, ...] | None:
 
 def stitch_from_values(stitch, tile=None, shape=None, border=None, border_color=None, stitch_ground=False,
                        floss=None, fabric=None, pdf=False, pdf_paper=None, stitched=None,
-                       stitched_size=None, stitch_set=None) -> StitchSettings | None:
+                       stitched_size=None, stitch_set=None, pdf_shop=None, pdf_finished=None,
+                       pdf_contact=None) -> StitchSettings | None:
     """CLI と画面に共通の組み立て（文字か数から）。stitch が空なら None（ほかの設定が書いてあればエラー）。"""
     if stitch is None or str(stitch).strip() == "":
         used = [n for n, v in (("--stitch-tile", tile), ("--shape", shape), ("--border", border),
                                ("--border-color", border_color), ("--floss", floss), ("--fabric", fabric),
                                ("--pdf-paper", pdf_paper), ("--stitched", stitched),
-                               ("--stitched-size", stitched_size), ("--stitch-set", stitch_set))
+                               ("--stitched-size", stitched_size), ("--stitch-set", stitch_set),
+                               ("--pdf-shop", pdf_shop), ("--pdf-finished", pdf_finished), ("--pdf-contact", pdf_contact))
                 if v not in (None, "")]
         if stitch_ground:
             used.append("--stitch-ground")
@@ -186,9 +203,14 @@ def stitch_from_values(stitch, tile=None, shape=None, border=None, border_color=
                         floss=parse_floss(floss), border_color=(border_color or None), fabric=(fabric or None),
                         pdf=bool(pdf), pdf_paper=(pdf_paper or "a4"), stitched=frames,
                         stitched_size=STITCHED_SIZE if size_px is None else size_px,
-                        stitch_set=(stitch_set or None))
+                        stitch_set=(stitch_set or None), pdf_shop=(pdf_shop or None),
+                        pdf_finished=(pdf_finished or "sell-small"), pdf_contact=(pdf_contact or None))
     if pdf_paper and not (st.pdf or st.stitch_set):
         raise PatternError("--pdf-paper は --pdf（図案の PDF）か --stitch-set（配色の組の図案）と一緒に使います")
+    if pdf_shop and not (st.pdf or st.stitch_set):
+        raise PatternError("--pdf-shop は --pdf（図案の PDF）か --stitch-set（配色の組の図案）と一緒に使います")
+    if (pdf_finished or pdf_contact) and not pdf_shop:
+        raise PatternError("--pdf-finished・--pdf-contact は --pdf-shop（ショップの名前）と一緒に使います")
     if size_px is not None and not frames:
         raise PatternError("--stitched-size は --stitched（刺したように見える見本画像）と一緒に使います")
     st.validate()
@@ -426,7 +448,8 @@ def make_stitch(key: str, name: str, st: StitchSettings, colors, dot_line: int, 
     if st.pdf:
         from . import catalog
         from .pdf import stitch_pdf
-        pdf_bytes, pdf_record = stitch_pdf(index, palette, info, catalog.load_catalog()[key], st.pdf_paper)
+        pdf_bytes, pdf_record = stitch_pdf(index, palette, info, catalog.load_catalog()[key], st.pdf_paper,
+                                           seller=st.seller())
         info["pdf"] = pdf_record
     stitched_files = {}
     if st.stitched:

@@ -164,3 +164,11 @@ def test_errors(capsys):
 def test_int32():
     with emulate_int32():
         _make(width=40, height=40)
+
+
+def test_set_final_terms():
+    files = _make(pdf_shop="WaveStitchShop").files
+    pdf = files["_set.pdf"]
+    assert b"Terms of use \\(DRAFT\\)" not in pdf and b"Pattern by WaveStitchShop" in pdf
+    assert b"[shop name" not in pdf
+    assert json.loads(files["_stitch.json"])["set"]["pdf"]["terms"] == "final"

@@ -10,7 +10,8 @@
   （配色の名前や番号は書かない。番号は左上から右へ、上の行から順で、PDF の配色の表と同じ）。
   見本の四角は、図案と同じタイル・同じ縁の目の数で、四角に切った物（図案の形が円でも四角で見せる）
 - `_set.pdf`: 図案の PDF（英語）。表紙（上の画像）・文様の由来・配色の表（6 通りで 1 ページ。糸の束の数の目安も）・記号の図・
-  配色ごとの色の図・大きさと用意する物と刺し方・利用の決まり（仮の英文）
+  配色ごとの色の図・大きさと用意する物と刺し方・利用の決まり（`--pdf-shop` があれば、その名前を入れた本番の英文。
+  無ければ仮の英文）
 
 文字は、フォントのファイルを読まずに `cover_glyphs.json`（`tools/make_cover_glyphs.py` で作った文字の形。しっぽり明朝・OFL）を
 並べて書く（CLI とブラウザ版で同じバイトにするため）。漢字の形が無い文様は、漢字の行を書かずに警告する。
@@ -241,7 +242,7 @@ def make_set(key: str, set_name: str, index: np.ndarray, role_index: dict, tile:
     counts = {"figure": int(np.count_nonzero(idx == 1)), "border": int(np.count_nonzero(idx == 2))}
     about = load_sets()["about_en"].get(key) or meta.get("meaning_en", "")
     pdf_bytes, pdf_record = set_pdf(idx, cws, counts, info, meta, about, half(cover, COVER_PDF_SCALE),
-                                    cell_idx, entry["title_en"], st.pdf_paper)
+                                    cell_idx, entry["title_en"], st.pdf_paper, seller=st.seller())
     record = {
         "name": set_name, "title_en": entry["title_en"], "count": len(cws),
         "colorways": [{**cw, "stitches": counts} for cw in cws],

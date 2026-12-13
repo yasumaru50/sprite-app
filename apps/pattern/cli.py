@@ -42,6 +42,7 @@ from retrocore.pattern.pdf import DEFAULT_PAPER as PDF_DEFAULT_PAPER, PAPERS as 
 from retrocore.pattern.stitched import (CHOICES as STITCHED_CHOICES, DEFAULT_CHOICE as STITCHED_DEFAULT,
                                         DEFAULT_SIZE as STITCHED_SIZE, SIZE_RANGE as STITCHED_SIZE_RANGE)
 from retrocore.pattern.stitch_set import set_names
+from retrocore.pattern.pdf import FINISHED_CHOICES
 from retrocore.pattern.stitch import (COUNTS, DEFAULT_BORDER, DEFAULT_SHAPE, GRID_EVERY, PREVIEW_SCALE, SHAPES,
                                       load_floss, stitch_from_values)
 from retrocore.sprite.palette import PaletteError, load_palette
@@ -111,6 +112,14 @@ def build_parser() -> argparse.ArgumentParser:
                    help="配色の組（retrocore/pattern/stitch_sets.json）の全部の配色で、1 つの図案の PDF（<出力名>_set.pdf。英語。"
                         "表紙・由来・配色ごとの糸の番号の表・記号の図・大きさと刺し方・利用の決まり（仮の英文））と、配色を四角に並べた表紙の画像"
                         "（<出力名>_set_cover.png。2000 × 2000 画素）も作る。ほかの出力は組の 1 番の配色で作る。--floss・--fabric とは一緒に使えない")
+    t.add_argument("--pdf-shop", default=None, metavar="名前",
+                   help="PDF の利用の決まりに入れるショップの名前（英数字。--pdf か --stitch-set と一緒に）。"
+                        "書くと仮の英文をやめて、この名前を入れた本番の英文にする")
+    t.add_argument("--pdf-finished", choices=list(FINISHED_CHOICES), default=None,
+                   help="刺した完成品の扱い（sell-small: 自分で手刺しした物を少量なら売ってよい・personal: 個人で楽しむだけ）。"
+                        "既定 sell-small。--pdf-shop と一緒に")
+    t.add_argument("--pdf-contact", default=None, metavar="文",
+                   help='利用の決まりの問い合わせ先の 1 行（英語。例 "message me on Etsy"）。既定は「買った店から連絡を」。--pdf-shop と一緒に')
     t.add_argument("--stitch-tile", type=int, default=None,
                    help="並べるタイルの大きさ（目）。既定は 16〜64 目で、この文様に描けて 2 回以上並び、幅と高さを割り切るいちばん大きい物")
     return p
@@ -151,7 +160,8 @@ def _stitch(args):
     return stitch_from_values(args.stitch, tile=args.stitch_tile, shape=args.shape, border=args.border,
                               border_color=args.border_color, stitch_ground=args.stitch_ground, floss=args.floss,
                               fabric=args.fabric, pdf=args.pdf, pdf_paper=args.pdf_paper, stitched=args.stitched,
-                              stitched_size=args.stitched_size, stitch_set=args.stitch_set)
+                              stitched_size=args.stitched_size, stitch_set=args.stitch_set, pdf_shop=args.pdf_shop,
+                              pdf_finished=args.pdf_finished, pdf_contact=args.pdf_contact)
 
 
 def pick_colorways(args):
