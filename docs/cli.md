@@ -784,6 +784,7 @@ python -m apps.still 写真.jpg --mode photo --width 640 --aspect 16:10 --colors
 | `--save-palette FILE` | 結果のパレットを、PNG の番号の順のまま `.hex`・`.gpl` に保存する（並べ替えない。読み直すと同じ番号。何度でも指定できる） |
 | `--canvas WxH` | 絵を真ん中に置き、余白を足して W×H にする（奇数の余りは右・下に 1 多く）。余白はパレットのいちばん暗い色（0 番）。絵より小さい・上限より大きいときはエラー |
 | `--tidy-pattern` | ざらついた範囲（AI のディザ風の所が減色でばらばらの点になった所）を、2 色の決まった模様（2×2 の Bayer 型・濃さ 5 段）に整える（既定は切。下の手順 6） |
+| `--record` | 作り方の記録を一緒に保存する（`<出力名>_record.png`・`<出力名>_record.txt`。`retrocore/still/record.py`）。下の「作り方の記録」 |
 | `-q` | 結果の表示を減らす |
 
 `--help` の項目の説明は、ブラウザ版の「？」の 1 行目と同じ文（`retrocore/still/guide.py`。そのあとに CLI だけの補足（既定の値など）を足す）。

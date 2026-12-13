@@ -40,6 +40,7 @@ from . import lone as lone_mod
 from . import outline as outline_mod
 from . import pattern as pattern_mod
 from . import photo as photo_mod
+from . import record as record_mod
 
 APP = "still"
 FORMAT_VERSION = 1
@@ -848,6 +849,26 @@ def palette_save_for_web(colors_json: str, name: str) -> str:
     return json.dumps({"ok": True, "text": text, "count": len(values)}, ensure_ascii=False)
 
 
+def record_for_web(data: bytes, name: str = "", settings_json: str = "{}", palette_name: str = "") -> str:
+    """画面の「作り方の記録を保存（ZIP）」。同じ設定で変換し直し、仕上がりの PNG・JSON と作り方の記録（絵と文）を
+    1 つの ZIP にする（CLI の --record と同じ中身。ZIP は日時を固定した retrocore.sprite.bundle）。例外は投げない。"""
+    from ..sprite.bundle import zip_files
+    try:
+        values = json.loads(settings_json or "{}")
+        if not isinstance(values, dict):
+            raise ValueError("設定は {\"colors\": 16} のような形で渡してください")
+        out = convert_still_bytes(data, name, StillSettings.from_dict(values))
+        stem = re.sub(r"\.[^.]+$", "", name) or "still"
+        rec = record_mod.make_record(data, out, f"{stem}.png", palette_name)
+        rec_png, rec_txt = record_mod.record_names(stem)
+        zipped = zip_files([(f"{stem}.png", out["png"]), (f"{stem}.json", out["json"].encode("utf-8")),
+                            (rec_png, rec["png"]), (rec_txt, rec["text"].encode("utf-8"))])
+    except Exception as e:  # 画面にそのまま出す
+        return json.dumps({"ok": False, "error": friendly_error(e)}, ensure_ascii=False)
+    return json.dumps({"ok": True, "zip_base64": base64.b64encode(zipped).decode("ascii"),
+                       "name": f"{stem}_record.zip"}, ensure_ascii=False)
+
+
 def spec() -> dict:
     """画面に埋め込む設定の選択肢と既定値（CLI の既定と同じ）。"""
     return {"modes": {k: {**{kk: (list(vv) if isinstance(vv, tuple) else vv) for kk, vv in v.items()}}
@@ -863,6 +884,7 @@ def spec() -> dict:
             "aspect_widths": [{"aspect": list(k), "widths": list(v)} for k, v in aspect_mod.WIDTH_CHOICES.items()],
             "default_anchor": list(aspect_mod.DEFAULT_ANCHOR),
             "items": list(ITEMS),
+            "item_names": dict(record_mod.ITEM_NAMES),   # 項目の名前（画面の表示と作り方の記録で共通）
             "max_side": MAX_SIDE,
             "guide": guide_mod.spec()}   # 「？」の説明の文（CLI の --help と共通。retrocore/still/guide.py）
 
