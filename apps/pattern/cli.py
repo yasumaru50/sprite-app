@@ -41,6 +41,7 @@ from retrocore.pattern.motifs import MOTIFS
 from retrocore.pattern.pdf import DEFAULT_PAPER as PDF_DEFAULT_PAPER, PAPERS as PDF_PAPERS
 from retrocore.pattern.stitched import (CHOICES as STITCHED_CHOICES, DEFAULT_CHOICE as STITCHED_DEFAULT,
                                         DEFAULT_SIZE as STITCHED_SIZE, SIZE_RANGE as STITCHED_SIZE_RANGE)
+from retrocore.pattern.stitch_set import set_names
 from retrocore.pattern.stitch import (COUNTS, DEFAULT_BORDER, DEFAULT_SHAPE, GRID_EVERY, PREVIEW_SCALE, SHAPES,
                                       load_floss, stitch_from_values)
 from retrocore.sprite.palette import PaletteError, load_palette
@@ -106,6 +107,10 @@ def build_parser() -> argparse.ArgumentParser:
                         "plain 枠なし（拡大）・both 両方。<出力名>_stitched_hoop.png・_stitched_plain.png")
     t.add_argument("--stitched-size", type=int, default=None,
                    help=f"見本画像の一辺の画素（{STITCHED_SIZE_RANGE[0]}〜{STITCHED_SIZE_RANGE[1]}）。既定 {STITCHED_SIZE}")
+    t.add_argument("--stitch-set", choices=set_names(), default=None,
+                   help="配色の組（retrocore/pattern/stitch_sets.json）の全部の配色で、1 つの図案の PDF（<出力名>_set.pdf。英語。"
+                        "表紙・由来・配色ごとの糸の番号の表・記号の図・大きさと刺し方・利用の決まり（仮の英文））と、配色を四角に並べた表紙の画像"
+                        "（<出力名>_set_cover.png。2000 × 2000 画素）も作る。ほかの出力は組の 1 番の配色で作る。--floss・--fabric とは一緒に使えない")
     t.add_argument("--stitch-tile", type=int, default=None,
                    help="並べるタイルの大きさ（目）。既定は 16〜64 目で、この文様に描けて 2 回以上並び、幅と高さを割り切るいちばん大きい物")
     return p
@@ -146,7 +151,7 @@ def _stitch(args):
     return stitch_from_values(args.stitch, tile=args.stitch_tile, shape=args.shape, border=args.border,
                               border_color=args.border_color, stitch_ground=args.stitch_ground, floss=args.floss,
                               fabric=args.fabric, pdf=args.pdf, pdf_paper=args.pdf_paper, stitched=args.stitched,
-                              stitched_size=args.stitched_size)
+                              stitched_size=args.stitched_size, stitch_set=args.stitch_set)
 
 
 def pick_colorways(args):
@@ -228,6 +233,10 @@ def run_one(key: str, args, out: Path) -> int:
             sd = st["stitched"]
             for f in sd["frames"]:
                 print(f"  見本画像: {out}_stitched_{f}.png（{sd['size'][0]} × {sd['size'][1]} 画素・1 目 {sd['cell_px'][f]} 画素）")
+        if "set" in st:
+            ss = st["set"]
+            print(f"  配色の組 {ss['name']}（{ss['count']} 通り）: {out}_set.pdf（{ss['pages']} ページ・{ss['paper']}）・"
+                  f"{out}_set_cover.png（{ss['cover'][0]} × {ss['cover'][1]} 画素）")
     return 0
 
 

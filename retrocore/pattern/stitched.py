@@ -288,3 +288,24 @@ def stitched_png(index: np.ndarray, palette, frame: str, size: int = DEFAULT_SIZ
     buf = io.BytesIO()
     Image.fromarray(arr).save(buf, format="PNG", optimize=False)
     return buf.getvalue(), c
+
+
+def render_cells(index: np.ndarray, palette, c: int) -> np.ndarray:
+    """図だけを 1 目 c 画素で描く（枠も余白もなし。RGB の uint8、形は (高さ × c, 幅 × c, 3)）。
+    1 目の絵と目ごとのむらは `render()` と同じ（表紙の配色の見本に使う）。"""
+    index = np.asarray(index, dtype=np.intp)
+    th, tw = index.shape
+    tiles = cell_tiles(palette, c)
+    off = 1 << 20
+    xx = np.arange(tw * c, dtype=np.intp)[None, :]
+    gx, lx = xx // c, xx % c
+    out = np.empty((th * c, tw * c, 3), dtype=np.uint8)
+    for y0 in range(0, th * c, BAND):
+        y1 = min(th * c, y0 + BAND)
+        yy = np.arange(y0, y1, dtype=np.intp)[:, None]
+        gy, ly = yy // c, yy % c
+        rgb = tiles[index[gy, gx], ly, lx]
+        jitter = (_hash01(gx + off, gy + off, 0x51ED) - 0.5) * 0.04
+        rgb = rgb * (1.0 + jitter)[:, :, None]
+        out[y0:y1] = np.floor(np.clip(rgb, 0.0, 255.0) + 0.5).astype(np.uint8)
+    return out

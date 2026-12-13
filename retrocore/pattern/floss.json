@@ -18,6 +18,14 @@
     "729": {"name": "Medium Old Gold", "name_ja": "古金", "hex": "#cfa344"},
     "3820": {"name": "Dark Straw", "name_ja": "濃い麦わら", "hex": "#dcb058"},
     "500": {"name": "Very Dark Blue Green", "name_ja": "濃い青緑", "hex": "#1f4a3a"},
-    "3768": {"name": "Dark Grey Green", "name_ja": "濃い灰緑", "hex": "#5d7a78"}
+    "3768": {"name": "Dark Grey Green", "name_ja": "濃い灰緑", "hex": "#5d7a78"},
+    "351": {"name": "Coral", "name_ja": "珊瑚", "hex": "#e5675a"},
+    "783": {"name": "Medium Topaz", "name_ja": "トパーズ", "hex": "#c8902a"},
+    "3345": {"name": "Dark Hunter Green", "name_ja": "濃い深緑", "hex": "#3e5a2a"},
+    "3731": {"name": "Very Dark Dusty Rose", "name_ja": "とても濃いくすんだ薔薇", "hex": "#c55a78"},
+    "3350": {"name": "Ultra Dark Dusty Rose", "name_ja": "いちばん濃いくすんだ薔薇", "hex": "#a23455"},
+    "3814": {"name": "Aquamarine", "name_ja": "アクアマリン", "hex": "#3f8f7a"},
+    "3746": {"name": "Dark Blue Violet", "name_ja": "濃い青紫", "hex": "#7a70b0"},
+    "333": {"name": "Very Dark Blue Violet", "name_ja": "とても濃い青紫", "hex": "#5a4b8e"}
   }
 }
