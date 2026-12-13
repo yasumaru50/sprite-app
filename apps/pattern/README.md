@@ -146,7 +146,7 @@ python -m apps.pattern seigaiha --stitch 64 --shape circle --border 2 --floss 37
 
 ブラウザ版では ② の下の「クロスステッチのマス目も作る」に同じ設定があります（タイルの大きさ・縁の色・布の色・地も刺すは「詳しく」）。オプションの全部は [docs/cli.md](../../docs/cli.md) の「クロスステッチのマス目」。
 
-**糸の番号（DMC）**: `--floss 柄,縁` で書きます（例 `3750,3865`。縁を省くと柄と同じ）。使える番号は `retrocore/pattern/floss.json` の 17 色だけです（`python -m apps.pattern list` で一覧）。
+**糸の番号（DMC）**: `--floss 柄,縁` で書きます（例 `3750,3865`。縁を省くと柄と同じ）。使える番号は `retrocore/pattern/floss.json` の 25 色だけです（`python -m apps.pattern list` で一覧）。
 表の番号と名前は DMC の糸の番号と色の名前で、**目安の色（hex）はこのリポジトリで画面に出すために決めた値です（DMC の公式の値ではありません）。画面の色は目安です。糸は実物の色見本で確かめてください。**
 外のデータは入れていません（MIT ライセンスの 454 色のデータがありますが、元になったデータのライセンスが確かめられなかったので使っていません）。
 
@@ -179,6 +179,25 @@ python -m apps.pattern seigaiha --stitch 64 --border 2 --floss blanc,3820 --fabr
 
 刺した写真ではないので、売るときは説明文に「画像はデジタルの見本です」と書いてください。
 ブラウザ版では「クロスステッチのマス目も作る」の中の「刺したように見える見本画像も作る」（大きさは「詳しく」）。2000 画素の絵は作るのに数秒かかります。
+
+**配色の組の図案（12 配色の PDF と表紙）**: `--stitch-set wa12` を付けると、組の 12 通りの配色（布・柄の糸・縁の糸。`retrocore/pattern/stitch_sets.json`）で、
+1 つの図案の PDF `<出力名>_set.pdf`（英語・A4 で 7 ページほど）と、12 通りを四角に並べた表紙 `<出力名>_set_cover.png`（2000 × 2000 画素。売り場の 1 枚目の画像に使える）も作ります。
+
+```bash
+python -m apps.pattern seigaiha --stitch 64 --border 2 --stitch-set wa12 --out out/pattern/青海波_12配色
+```
+
+- PDF: 表紙（下の画像）・文様の由来（英語）・配色の表（6 通りで 1 ページ。布の色・柄と縁の DMC の番号）・記号の図（全部の配色に共通。X ＝ 柄・O ＝ 縁）・大きさと刺し方・利用の決まり（仮の英文）
+- 表紙: 上の行ほど明るい布（白・生成り・黒と紺）、列ごとに暖かい色と寒い色を交互に並べ、番号（PDF の配色の表と同じ）と英語の名前を付けます。
+  見本の四角は、図案と同じタイルと縁で、刺したように見える見本画像と同じ 1 目の絵です（図案が円でも四角で見せます）。「デジタルの見本・生成 AI 不使用」と書きます
+- 布と糸の色は組で決まるので、`--floss`・`--fabric` などとは一緒に使えません。ほかの出力（`_stitch.png` など）は 1 番の配色で作ります
+- ブラウザ版では「クロスステッチのマス目も作る」の中の「配色の組の図案」
+
+**表紙の文字**: 表紙の「青海波」と英字は、しっぽり明朝（Shippori Mincho。FONTDASU。Copyright 2021 The Shippori Mincho Project Authors。
+[SIL Open Font License 1.1](https://openfontlicense.org)。https://github.com/fontdasu/ShipporiMincho ）で描いた文字の形です。
+フォントのファイルはリポジトリに入れず、`tools/make_cover_glyphs.py` で使う文字の形だけを `retrocore/pattern/cover_glyphs.json` に書き出しています
+（CLI とブラウザ版で同じ画像にするため）。OFL のフォントで作った画像は、商品の画像にも使えます。ほかの文様の漢字を足すときは、
+フォントを手元に用意して `python tools/make_cover_glyphs.py --font しっぽり明朝 Regular --font-kanji しっぽり明朝 Medium --kanji 漢字` で作り直します。
 
 ## 名前・意味・元の資料
 

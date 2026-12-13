@@ -18,6 +18,7 @@ NumPy と Pillow だけで動かすため、PDF の書き出しをここに小�
 from __future__ import annotations
 
 import unicodedata
+import zlib
 
 import numpy as np
 
@@ -102,6 +103,12 @@ class Page:
     def __init__(self, w: float, h: float):
         self.w, self.h = w, h
         self.ops: list[str] = []
+        self.images: list[np.ndarray] = []   # 貼る絵（RGB の uint8。配色の組の表紙だけで使う）
+
+    def image(self, x, y, w, h, rgb: np.ndarray):
+        """絵を貼る（左上 (x, y)、幅 w・高さ h のポイント）。"""
+        self.ops.append(f"q {_n(w)} 0 0 {_n(h)} {_n(x)} {_n(self.h - y - h)} cm /Im{len(self.images)} Do Q")
+        self.images.append(rgb)
 
     def fill(self, rgb):
         self.ops.append(f"{_c(rgb[0])} {_c(rgb[1])} {_c(rgb[2])} rg")
@@ -151,7 +158,7 @@ class Page:
 
 
 def build_pdf(pages: list[Page], title: str) -> bytes:
-    """ページの並び → PDF のバイト列（日時・ID を入れない）。"""
+    """ページの並び → PDF のバイト列（日時・ID を入れない）。絵はページの後ろに zlib で縮めて入れる（絵の無い PDF は圧縮しない）。"""
     n = len(pages)
     objs: list[bytes] = []
     kids = " ".join(f"{6 + 2 * i} 0 R" for i in range(n))
@@ -160,11 +167,23 @@ def build_pdf(pages: list[Page], title: str) -> bytes:
     for base in ("Helvetica", "Helvetica-Bold"):
         objs.append(f"<< /Type /Font /Subtype /Type1 /BaseFont /{base} /Encoding /WinAnsiEncoding >>".encode())
     objs.append(f"<< /Title ({_esc(ascii_text(title))}) /Producer (Pattern App) >>".encode("latin-1"))
+    images: list[np.ndarray] = []
     for i, p in enumerate(pages):
         content = p.content()
+        xobj = ""
+        if p.images:
+            refs = " ".join(f"/Im{j} {6 + 2 * n + len(images) + j} 0 R" for j in range(len(p.images)))
+            xobj = f" /XObject << {refs} >>"
+            images += p.images
         objs.append((f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {_n(p.w)} {_n(p.h)}] "
-                     f"/Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents {7 + 2 * i} 0 R >>").encode())
+                     f"/Resources << /Font << /F1 3 0 R /F2 4 0 R >>{xobj} >> /Contents {7 + 2 * i} 0 R >>").encode())
         objs.append(f"<< /Length {len(content)} >>\nstream\n".encode() + content + b"endstream")
+    for img in images:
+        h, w = img.shape[:2]
+        data = zlib.compress(np.ascontiguousarray(img, dtype=np.uint8).tobytes(), 6)
+        objs.append(f"<< /Type /XObject /Subtype /Image /Width {w} /Height {h} /ColorSpace /DeviceRGB "
+                    f"/BitsPerComponent 8 /Filter /FlateDecode /Length {len(data)} >>\nstream\n".encode()
+                    + data + b"\nendstream")
     out = bytearray(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")
     offsets = []
     for i, body in enumerate(objs, start=1):
@@ -321,6 +340,55 @@ def _thread_rows(colors: list[dict]):
     return rows
 
 
+def _sizes_block(p: Page, y: float, sizes: list[dict], pw: float) -> float:
+    """仕上がりの大きさと布を切る大きさの表（y は見出しの位置。表の下の y を返す）。"""
+    p.text(MARGIN, y, "Finished size", size=12, bold=True)
+    y += 16
+    heads = ("Fabric count", "Finished size (in)", "Finished size (cm)",
+             f"Fabric to cut, {FABRIC_MARGIN_IN} in margin (in)", "Fabric to cut (cm)")
+    sx = [MARGIN, MARGIN + 80, MARGIN + 180, MARGIN + 280, MARGIN + 430]
+    for x, head in zip(sx, heads):
+        p.text(x, y, head, size=9, bold=True)
+    p.lines([(MARGIN, y + 4, pw - MARGIN, y + 4)], (0, 0, 0), 0.6)
+    y += 18
+    for s in sizes:
+        cut_in = [round(v + 2 * FABRIC_MARGIN_IN, 1) for v in s["inch"]]
+        cut_cm = [round((v + 2 * FABRIC_MARGIN_IN) * 2.54, 1) for v in s["inch"]]
+        vals = (f"{s['count']}-count", f"{s['inch'][0]} x {s['inch'][1]}", f"{s['cm'][0]} x {s['cm'][1]}",
+                f"{cut_in[0]} x {cut_in[1]}", f"{cut_cm[0]} x {cut_cm[1]}")
+        for x, v in zip(sx, vals):
+            p.text(x, y, v, size=10)
+        y += 16
+    return y
+
+
+def _terms_page(pw: float, ph: float) -> Page:
+    """利用の決まり（**仮の英文**。売る前に利用者が書き直す、とページに書く）。"""
+    p = Page(pw, ph)
+    _header(p, "Terms of use (DRAFT)")
+    y = MARGIN + 60
+    p.fill((255, 240, 200))
+    p.rect(MARGIN, y - 14, pw - 2 * MARGIN, 44)
+    for line in wrap("DRAFT TEXT written by the app as a placeholder. The seller must rewrite this page "
+                     "before selling or sharing this pattern.", 11, pw - 2 * MARGIN - 16, bold=True):
+        p.text(MARGIN + 8, y + 2, line, size=11, bold=True)
+        y += 15
+    y += 30
+    terms = [
+        "This pattern is for personal use. You may print it as many times as you need for your own stitching.",
+        "Do not share, copy, resell or redistribute this PDF or the chart, in whole or in part.",
+        "Finished pieces: [the seller decides whether finished pieces may be sold, and writes it here].",
+        "Copyright (c) [year] [designer name]. All rights reserved.",
+    ]
+    for t in terms:
+        p.text(MARGIN + 2, y, "-", size=11)
+        for line in wrap(t, 11, pw - 2 * MARGIN - 14):
+            p.text(MARGIN + 14, y, line, size=11)
+            y += 15
+        y += 6
+    return p
+
+
 def stitch_pdf(index: np.ndarray, palette: list, info: dict, meta: dict, paper: str = DEFAULT_PAPER) -> tuple[bytes, dict]:
     """(PDF のバイト列, 記録 {"paper", "pages", "chart_pages", "cell_pt", "symbols"})。
     index は 1 目 ＝ 1 つの番号（0 は刺さない）、palette は [布の色, 番号 1 の色, …]、info は _stitch.json と同じ中身、
@@ -405,23 +473,7 @@ def stitch_pdf(index: np.ndarray, palette: list, info: dict, meta: dict, paper: 
     p.text(MARGIN, y, "Blank squares are not stitched (the fabric shows)." if info["stitch"]["ground"] == "skipped"
            else "Every square is stitched.", size=10)
     y += 30
-    p.text(MARGIN, y, "Finished size", size=12, bold=True)
-    y += 16
-    heads = ("Fabric count", "Finished size (in)", "Finished size (cm)",
-             f"Fabric to cut, {FABRIC_MARGIN_IN} in margin (in)", "Fabric to cut (cm)")
-    sx = [MARGIN, MARGIN + 80, MARGIN + 180, MARGIN + 280, MARGIN + 430]
-    for x, head in zip(sx, heads):
-        p.text(x, y, head, size=9, bold=True)
-    p.lines([(MARGIN, y + 4, pw - MARGIN, y + 4)], (0, 0, 0), 0.6)
-    y += 18
-    for s in sizes:
-        cut_in = [round(v + 2 * FABRIC_MARGIN_IN, 1) for v in s["inch"]]
-        cut_cm = [round((v + 2 * FABRIC_MARGIN_IN) * 2.54, 1) for v in s["inch"]]
-        vals = (f"{s['count']}-count", f"{s['inch'][0]} x {s['inch'][1]}", f"{s['cm'][0]} x {s['cm'][1]}",
-                f"{cut_in[0]} x {cut_in[1]}", f"{cut_cm[0]} x {cut_cm[1]}")
-        for x, v in zip(sx, vals):
-            p.text(x, y, v, size=10)
-        y += 16
+    y = _sizes_block(p, y, sizes, pw)
     y += 18
     p.text(MARGIN, y, "How to stitch", size=12, bold=True)
     y += 16
@@ -480,32 +532,184 @@ def stitch_pdf(index: np.ndarray, palette: list, info: dict, meta: dict, paper: 
         pages.append(p)
 
     # 5. 利用の決まり（仮の英文）
-    p = Page(pw, ph)
-    _header(p, "Terms of use (DRAFT)")
-    y = MARGIN + 60
-    p.fill((255, 240, 200))
-    p.rect(MARGIN, y - 14, pw - 2 * MARGIN, 44)
-    for line in wrap("DRAFT TEXT written by the app as a placeholder. The seller must rewrite this page "
-                     "before selling or sharing this pattern.", 11, pw - 2 * MARGIN - 16, bold=True):
-        p.text(MARGIN + 8, y + 2, line, size=11, bold=True)
-        y += 15
-    y += 30
-    terms = [
-        "This pattern is for personal use. You may print it as many times as you need for your own stitching.",
-        "Do not share, copy, resell or redistribute this PDF or the chart, in whole or in part.",
-        "Finished pieces: [the seller decides whether finished pieces may be sold, and writes it here].",
-        "Copyright (c) [year] [designer name]. All rights reserved.",
-    ]
-    for t in terms:
-        p.text(MARGIN + 2, y, "-", size=11)
-        for line in wrap(t, 11, pw - 2 * MARGIN - 14):
-            p.text(MARGIN + 14, y, line, size=11)
-            y += 15
-        y += 6
-    pages.append(p)
+    pages.append(_terms_page(pw, ph))
 
     for i, pg in enumerate(pages, start=1):
         _footer(pg, short, i, len(pages))
     record = {"paper": paper, "pages": len(pages), "chart_pages": len(parts), "cell_pt": round(cell, 2),
               "level": level, "symbols": {str(k + 1): SYMBOLS[k] for k in range(len(colors))}}
     return build_pdf(pages, f"{name} Cross Stitch Pattern"), record
+
+
+# ---- 配色の組の図案（--stitch-set） ----
+
+SET_SYMBOLS = ("X", "O")      # 柄・縁（配色が違っても記号は同じ）
+SET_PER_PAGE = 6              # 配色の表の 1 ページの数
+
+
+def _dmc(code: str) -> str:
+    return code.upper() if code in ("blanc", "ecru") else code
+
+
+def _swatch(p: Page, x, y, rgb, size=11.0):
+    p.fill(rgb)
+    p.stroke((120, 120, 120), 0.5)
+    p.rect(x, y, size, size, op="B")
+
+
+def set_pdf(index: np.ndarray, colorways: list[dict], counts: dict, info: dict, meta: dict, about: str,
+            cover: np.ndarray, cell_index: np.ndarray, title_en: str, paper: str = DEFAULT_PAPER) -> tuple[bytes, dict]:
+    """配色の組の図案の PDF（(バイト列, 記録)）。index は 1 が柄・2 が縁のマス目、cover は表紙の絵（RGB の uint8）、
+    cell_index は表紙の見本の四角のマス目（配色の表の小さな見本に使う）。"""
+    if paper not in PAPERS:
+        raise PatternError(f"知らない紙の大きさです: {paper}（{', '.join(PAPERS)} から選ぶ）")
+    pw, ph = PAPERS[paper]
+    th, tw = index.shape
+    name = ascii_text(meta.get("name_en") or info["motif"])
+    short = name.split(" (")[0]
+    has_border = counts["border"] > 0
+    stitches = counts["figure"] + counts["border"]
+    sizes = info["sizes"]
+    n_iso = info["isolated"]["count"]
+    level = difficulty(2 if has_border else 1, n_iso, stitches)
+    n_cw = len(colorways)
+    pages: list[Page] = []
+    width = pw - 2 * MARGIN
+
+    # 1. 表紙（表紙の画像と、図案の要点）
+    p = Page(pw, ph)
+    side = min(width, ph * 0.62)
+    p.image((pw - side) / 2, MARGIN, side, side, cover)
+    y = MARGIN + side + 30
+    p.text(MARGIN, y, f"{short} Cross Stitch Pattern  -  {title_en}", size=16, bold=True)
+    y += 24
+    s14 = next(s for s in sizes if s["count"] == 14)
+    facts = [
+        ("Design size", f"{tw} x {th} stitches ({_fmt_int(stitches)} full cross stitches)"),
+        ("Colorways", f"{n_cw}, each with {2 if has_border else 1} DMC stranded cotton colors on Aida"),
+        ("Finished size", f"{s14['inch'][0]} x {s14['inch'][1]} in ({s14['cm'][0]} x {s14['cm'][1]} cm) on 14-count Aida"),
+        ("Level", level),
+    ]
+    for label, value in facts:
+        p.text(MARGIN + 10, y, label, size=10, bold=True)
+        p.text(MARGIN + 100, y, value, size=10)
+        y += 15
+    y += 6
+    for line in wrap("The cover shows digital previews drawn from the chart, not photos of stitched pieces. "
+                     "No generative AI was used. Colors on screen and in print are approximate.", 9, width):
+        p.text(MARGIN + 10, y, line, size=9, rgb=(80, 80, 80))
+        y += 12
+    pages.append(p)
+
+    # 2. 文様の由来と、この PDF の中身
+    p = Page(pw, ph)
+    _header(p, f"About {short}")
+    y = MARGIN + 66
+    for line in wrap(about, 12, width):
+        p.text(MARGIN, y, line, size=12)
+        y += 17
+    y += 22
+    p.text(MARGIN, y, "What is in this pattern", size=12, bold=True)
+    y += 18
+    first_cw = 3
+    chart_page = first_cw + (n_cw + SET_PER_PAGE - 1) // SET_PER_PAGE
+    items = [
+        f"{n_cw} colorways: the fabric and the DMC floss numbers for each one (from page {first_cw}).",
+        f"One symbol chart for all colorways (page {chart_page}). Stitch X with the pattern floss"
+        + (" and O with the border floss" if has_border else "") + " of your colorway.",
+        "Finished sizes, fabric to cut and how to stitch.",
+    ]
+    for t in items:
+        p.text(MARGIN + 2, y, "-", size=10)
+        for line in wrap(t, 10, width - 14):
+            p.text(MARGIN + 14, y, line, size=10)
+            y += 14
+        y += 4
+    y += 18
+    for t in ("This design was drawn with code from a traditional pattern. No generative AI was used.",
+              "The previews are digital images drawn from the chart with the colors of each colorway; they are not photos.",
+              "Colors on screen and in print are approximate. Check each floss against a real DMC color card."):
+        for line in wrap(t, 9, width):
+            p.text(MARGIN, y, line, size=9, rgb=(80, 80, 80))
+            y += 12
+        y += 3
+    pages.append(p)
+
+    # 3. 配色の表（6 通りずつ）
+    n_pages = (n_cw + SET_PER_PAGE - 1) // SET_PER_PAGE
+    thumb = 92.0
+    row_h = (ph - MARGIN - 70 - MARGIN - 20) / SET_PER_PAGE
+    for pi in range(n_pages):
+        p = Page(pw, ph)
+        part = f" ({pi + 1} of {n_pages})" if n_pages > 1 else ""
+        _header(p, f"Colorways{part}", f"{tw} x {th} stitches.  X = pattern ({_fmt_int(counts['figure'])} stitches)"
+                + (f",  O = border ({_fmt_int(counts['border'])} stitches)." if has_border else "."))
+        y = MARGIN + 52
+        for cw in colorways[pi * SET_PER_PAGE:(pi + 1) * SET_PER_PAGE]:
+            pal = [parse_color(cw["fabric"]["hex"]), parse_color(cw["figure"]["hex"]), parse_color(cw["border"]["hex"])]
+            n = cell_index.shape[0]
+            draw_cells(p, cell_index, pal, MARGIN, y + 6, thumb / n)
+            x = MARGIN + thumb + 18
+            p.text(x, y + 20, f"{cw['no']:02d}   {ascii_text(cw['name_en'])}", size=13, bold=True)
+            lines = [(None, pal[0], f"Fabric:  {cw['fabric']['name_en']} Aida")]
+            lines.append(("X", pal[1], f"Pattern:  DMC {_dmc(cw['figure']['floss'])}  {cw['figure']['floss_name']}"))
+            if has_border:
+                lines.append(("O", pal[2], f"Border:  DMC {_dmc(cw['border']['floss'])}  {cw['border']['floss_name']}"))
+            ly = y + 40
+            for sym, rgb, text in lines:
+                if sym:
+                    p.stroke((0, 0, 0), 0.5)
+                    p.rect(x, ly - 10, 12, 12, op="S")
+                    p.symbols([(x + 6, ly - 4 + CAP_HEIGHT * 8 / 2, sym)], 8)
+                _swatch(p, x + 18, ly - 10, rgb)
+                p.text(x + 36, ly, text, size=10)
+                ly += 17
+            p.lines([(MARGIN, y + row_h - 6, pw - MARGIN, y + row_h - 6)], (200, 200, 200), 0.5)
+            y += row_h
+        pages.append(p)
+
+    # 4. 記号の図
+    cell, parts = chart_layout(tw, th, pw, ph)
+    key = "X = pattern floss" + ("   O = border floss" if has_border else "") + "   (DMC numbers: see Colorways)"
+    for i, (c0, r0, cols, rows_) in enumerate(parts, start=1):
+        p = Page(pw, ph)
+        part = f" - part {i} of {len(parts)}" if len(parts) > 1 else ""
+        _header(p, f"Symbol chart{part}", f"Columns {c0 + 1}-{c0 + cols}, rows {r0 + 1}-{r0 + rows_} of {tw} x {th}.   {key}")
+        ax, ay = chart_area(pw, ph)[:2]
+        draw_chart(p, index, ax, ay, cell, c0, r0, cols, rows_, mode="symbol", palette=None, symbols=SET_SYMBOLS)
+        pages.append(p)
+
+    # 5. 大きさと刺し方
+    p = Page(pw, ph)
+    _header(p, "Sizes and how to stitch", f"{short}  -  {tw} x {th} stitches")
+    y = MARGIN + 66
+    y = _sizes_block(p, y, sizes, pw)
+    y += 18
+    p.text(MARGIN, y, "How to stitch", size=12, bold=True)
+    y += 16
+    tips = [
+        "Choose a colorway and get its fabric and floss (see Colorways).",
+        "Find the center of the fabric and start from the center of the chart (marked by the red arrows).",
+        "Each square of the chart is one full cross stitch. Bold lines mark every 10 stitches.",
+        "Blank squares are not stitched: the fabric color is part of the design."
+        if info["stitch"]["ground"] == "skipped" else "Every square is stitched.",
+        "Use 2 strands on 14 and 16 count, and 1 or 2 strands on 18 count.",
+        "Make every top stitch lean the same way so the finished piece looks even.",
+    ]
+    for t in tips:
+        p.text(MARGIN + 2, y, "-", size=10)
+        for line in wrap(t, 10, width - 14):
+            p.text(MARGIN + 14, y, line, size=10)
+            y += 14
+        y += 2
+    pages.append(p)
+
+    # 6. 利用の決まり（仮の英文）
+    pages.append(_terms_page(pw, ph))
+
+    for i, pg in enumerate(pages, start=1):
+        _footer(pg, short, i, len(pages))
+    record = {"paper": paper, "pages": len(pages), "chart_pages": len(parts), "cell_pt": round(cell, 2), "level": level,
+              "symbols": {"1": SET_SYMBOLS[0], "2": SET_SYMBOLS[1]} if has_border else {"1": SET_SYMBOLS[0]},
+              "cover_px": [int(cover.shape[1]), int(cover.shape[0])]}
+    return build_pdf(pages, f"{short} Cross Stitch Pattern - {title_en}"), record

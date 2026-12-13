@@ -211,6 +211,8 @@
         <div class="field"><span class="label">見本画像</span><label class="radio"><input type="checkbox" id="stitch-stitched"> 刺したように見える見本画像も作る</label>
           <small>売り場の商品画像用。マス目と同じ目の数・形・色で、布の目の上の×の糸として描きます（刺した写真ではありません）。</small></div>
         <div class="field"><label for="stitch-stitched-frame">見本画像の形</label><select id="stitch-stitched-frame"></select></div>
+        <div class="field"><label for="stitch-set">配色の組の図案</label><select id="stitch-set"><option value="">作らない</option></select>
+          <small>組の全部の配色で、1 つの図案の PDF（英語）と、配色を四角に並べた表紙の画像（2000 × 2000 画素）を作ります。布と糸の色は組で決まるので、糸の番号・布の色・縁の色・地も刺すは空にしてください。</small></div>
       </div>
       <details style="margin-top:8px">
         <summary>詳しく</summary>
@@ -530,9 +532,10 @@ function buildSettings() {
   $("stitch-stitched-size").value = st.default_stitched_size;
   $("stitch-stitched-size").min = st.stitched_size_range[0];
   $("stitch-stitched-size").max = st.stitched_size_range[1];
+  for (const g of st.sets) $("stitch-set").append(el("option", { value: g.key }, g.label));
   for (const f of st.floss) $("floss-list").append(el("span", {}, el("span", { class: "chip", style: `background:${f.hex}` }), `${f.code} ${f.name_ja}`));
   $("stitch-on").addEventListener("change", () => { $("stitch-box").hidden = !$("stitch-on").checked; scheduleRun(); });
-  for (const id of ["stitch-size", "stitch-shape", "stitch-border", "stitch-floss", "stitch-tile", "stitch-border-color", "stitch-fabric", "stitch-ground", "stitch-pdf", "stitch-pdf-paper", "stitch-stitched", "stitch-stitched-frame", "stitch-stitched-size"]) {
+  for (const id of ["stitch-size", "stitch-shape", "stitch-border", "stitch-floss", "stitch-tile", "stitch-border-color", "stitch-fabric", "stitch-ground", "stitch-pdf", "stitch-pdf-paper", "stitch-stitched", "stitch-stitched-frame", "stitch-stitched-size", "stitch-set"]) {
     $(id).addEventListener($(id).tagName === "SELECT" || $(id).type === "checkbox" ? "change" : "input", () => scheduleRun());
   }
   $("cw-paper").value = d.paper;
@@ -643,7 +646,9 @@ function currentSettings() {
       floss: $("stitch-floss").value.trim() || null, tile: numOrNull("stitch-tile"),
       border_color: $("stitch-border-color").value.trim() || null, fabric: $("stitch-fabric").value.trim() || null,
       ground: $("stitch-ground").checked };
-    if ($("stitch-pdf").checked) { s.stitch.pdf = true; s.stitch.pdf_paper = $("stitch-pdf-paper").value; }
+    if ($("stitch-pdf").checked) s.stitch.pdf = true;
+    if ($("stitch-pdf").checked || $("stitch-set").value) s.stitch.pdf_paper = $("stitch-pdf-paper").value;
+    if ($("stitch-set").value) s.stitch.set = $("stitch-set").value;
     if ($("stitch-stitched").checked) {
       s.stitch.stitched = $("stitch-stitched-frame").value;
       const px = $("stitch-stitched-size").value.trim();
@@ -662,6 +667,7 @@ const FILE_LABELS = [   // 出力名の後ろ → ボタンの言葉
   ["_stitch.png", "マス目（1 目 ＝ 1 画素）"], ["_stitch_preview.png", "マス目（見るための拡大）"], ["_stitch.json", "マス目の JSON（目の数・色・大きさ）"],
   ["_stitch.pdf", "図案の PDF（印刷用・英語）"],
   ["_stitched_hoop.png", "見本画像（刺しゅう枠）"], ["_stitched_plain.png", "見本画像（枠なし・拡大）"],
+  ["_set.pdf", "配色の組の図案の PDF（英語）"], ["_set_cover.png", "配色の組の表紙（2000 × 2000 画素）"],
 ];
 function fileLabel(name, out) {
   const suffix = name.slice(out.length);
@@ -719,7 +725,8 @@ function showResult(r) {
   if (info.stitch) {
     $("info").append(el("div", {}, `マス目 ${info.stitch.total[0]} × ${info.stitch.total[1]} 目・刺す目 ${info.stitch.stitches}・孤立した目 ${info.stitch.isolated}`
       + (info.stitch.pdf ? `・図案の PDF ${info.stitch.pdf.pages} ページ（${info.stitch.pdf.paper === "a4" ? "A4" : "Letter"}）` : "")
-      + (info.stitch.stitched ? `・見本画像 ${info.stitch.stitched.size[0]} × ${info.stitch.stitched.size[1]} 画素` : "")));
+      + (info.stitch.stitched ? `・見本画像 ${info.stitch.stitched.size[0]} × ${info.stitch.stitched.size[1]} 画素` : "")
+      + (info.stitch.set ? `・配色の組 ${info.stitch.set.count} 通りの PDF ${info.stitch.set.pages} ページと表紙` : "")));
   }
   const box = $("downloads");
   box.replaceChildren();
