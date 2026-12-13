@@ -1,0 +1,23 @@
+{
+  "brand": "DMC",
+  "note": "糸の番号と名前の小さな表。目安の色（hex）は、このリポジトリで画面に出すために決めた値で、DMC の公式の値ではありません。画面の色は目安です。糸は実物の色見本で確かめてください。",
+  "floss": {
+    "blanc": {"name": "White", "name_ja": "白", "hex": "#ffffff"},
+    "3865": {"name": "Winter White", "name_ja": "冬の白", "hex": "#f7f4ec"},
+    "ecru": {"name": "Ecru", "name_ja": "生成り", "hex": "#efe8d6"},
+    "712": {"name": "Cream", "name_ja": "クリーム", "hex": "#fbf6e6"},
+    "310": {"name": "Black", "name_ja": "黒", "hex": "#000000"},
+    "3371": {"name": "Black Brown", "name_ja": "黒茶", "hex": "#2a1a10"},
+    "336": {"name": "Navy Blue", "name_ja": "紺", "hex": "#26386b"},
+    "939": {"name": "Very Dark Navy Blue", "name_ja": "濃い紺", "hex": "#1c2648"},
+    "311": {"name": "Medium Navy Blue", "name_ja": "中くらいの紺", "hex": "#1f4d6b"},
+    "3750": {"name": "Very Dark Antique Blue", "name_ja": "濃い藍鼠", "hex": "#213d52"},
+    "321": {"name": "Red", "name_ja": "赤", "hex": "#c42a36"},
+    "817": {"name": "Very Dark Coral Red", "name_ja": "濃い珊瑚の赤", "hex": "#b0222b"},
+    "666": {"name": "Bright Red", "name_ja": "明るい赤", "hex": "#e0283c"},
+    "729": {"name": "Medium Old Gold", "name_ja": "古金", "hex": "#cfa344"},
+    "3820": {"name": "Dark Straw", "name_ja": "濃い麦わら", "hex": "#dcb058"},
+    "500": {"name": "Very Dark Blue Green", "name_ja": "濃い青緑", "hex": "#1f4a3a"},
+    "3768": {"name": "Dark Grey Green", "name_ja": "濃い灰緑", "hex": "#5d7a78"}
+  }
+}

@@ -9,11 +9,14 @@
     python -m apps.pattern seigaiha --colorways all --zip         # 色違いをまとめて（→ out/pattern/seigaiha_colorways/）
     python -m apps.pattern asanoha --colorways wa --swap --out out/pattern/麻の葉_和の色
     python -m apps.pattern shippo --colorways-file 配色.txt --paper 0
+    python -m apps.pattern seigaiha --stitch 64 --shape circle --border 2 --floss 3750,3865   # クロスステッチのマス目
 
 出力（<出力名> は --out。既定 out/pattern/<文様>）:
     <出力名>.svg（1 枚のタイル。つなぎ目なし）・<出力名>_sheet.svg（4 × 4 に並べた見本）・<出力名>.png（高解像度のタイル）・
     <出力名>_16.png ほか（ドット絵のタイル。インデックスカラー）・<出力名>_sample.png（並べた見本）・
     <出力名>.json（名前・意味・元の資料・設定）・<出力名>_description.md（説明文の下書き）
+    --stitch を付けると、<出力名>_stitch.png（1 画素 ＝ 1 目）・<出力名>_stitch_preview.png（見るための拡大）・
+    <出力名>_stitch.json（目の数・色・孤立した目・大きさの表）も
 色違いのまとめ（--colorways・--colorways-file。--out はフォルダ。既定 out/pattern/<文様>_colorways）:
     svg/・png/・pixel/<大きさ>/・paper/（デジタルペーパー）・preview.png（番号付きの見本）・colorways.json・description.md
 処理は retrocore.pattern。
@@ -31,6 +34,8 @@ from retrocore.pattern.convert import (COLOR_PRESETS, DEFAULT_PNG_WIDTH, DEFAULT
 from retrocore.pattern.colorways import (DEFAULT_PAPER, DEFAULT_PAPER_REPEAT, PAPER_FORMATS, SETS, load_colorways,
                                          make_colorway_pack, parse_colorway_text, select_colorways, with_swapped, zip_pack)
 from retrocore.pattern.motifs import MOTIFS
+from retrocore.pattern.stitch import (COUNTS, DEFAULT_BORDER, DEFAULT_SHAPE, GRID_EVERY, PREVIEW_SCALE, SHAPES,
+                                      load_floss, stitch_from_values)
 from retrocore.sprite.palette import PaletteError, load_palette
 
 
@@ -74,6 +79,20 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("--paper-format", choices=PAPER_FORMATS, default=PAPER_FORMATS[0],
                    help="デジタルペーパーの形式。既定 png（2 色の絵なので JPG より小さく、色が崩れない）")
     c.add_argument("--zip", action="store_true", help="まとめたフォルダを 1 つの ZIP にもする（フォルダの横に <フォルダ名>.zip）")
+    t = p.add_argument_group("クロスステッチのマス目（1 画素 ＝ 1 目。--colorways とは一緒に使えない）")
+    t.add_argument("--stitch", default=None, metavar="目の数",
+                   help="マス目の目の数。64 か 64x48（幅 x 高さ）。ドット絵のタイル（1 ドット ＝ 1 目）を並べて作る")
+    t.add_argument("--shape", choices=list(SHAPES), default=None,
+                   help=f"形（{'・'.join(f'{k} {v}' for k, v in SHAPES.items())}）。外は刺さない（透明）。既定 {DEFAULT_SHAPE}")
+    t.add_argument("--border", type=int, default=None, help=f"形の外側の縁の目の数。0 で無し。既定 {DEFAULT_BORDER}")
+    t.add_argument("--floss", default=None, metavar="柄,縁,地",
+                   help="DMC の糸の番号で色を決める（例 3750,3865。縁を省くと柄と同じ。地は --stitch-ground のときだけ）。"
+                        "番号を書かないときは --preset・--colors の柄の色。使える番号は list で")
+    t.add_argument("--border-color", default=None, metavar="#RRGGBB", help="縁の色（--floss を使わないとき）。既定は柄と同じ")
+    t.add_argument("--fabric", default=None, metavar="#RRGGBB", help="布の色（見るための PNG の地）。既定は地の色")
+    t.add_argument("--stitch-ground", action="store_true", help="地も刺す（既定は刺さない ＝ 布の色のまま。PNG では透明）")
+    t.add_argument("--stitch-tile", type=int, default=None,
+                   help="並べるタイルの大きさ（目）。既定は 16〜64 目で、この文様に描けて 2 回以上並び、幅と高さを割り切るいちばん大きい物")
     return p
 
 
@@ -98,11 +117,20 @@ def print_list():
         for k, v in load_colorways().items():
             if v["set"] == set_key:
                 print(f"    {k:12s} {v['name']}（{v['name_en']}）  地 {v['ground']}・柄 {v['figure']}")
+    print("DMC の糸の番号（--floss。目安の色は公式の値ではない）:")
+    for k, v in load_floss().items():
+        print(f"  {k:10s} {v['name']}（{v['name_ja']}）  目安 {v['hex']}")
 
 
 def _settings(key: str, args) -> PatternSettings:
     return PatternSettings(motif=key, size=args.size, line=args.line, density=args.density, dot_line=args.dot_line,
                            pixel_sizes=_ints(args.pixel_sizes, "--pixel-sizes"), png_width=args.png_width)
+
+
+def _stitch(args):
+    return stitch_from_values(args.stitch, tile=args.stitch_tile, shape=args.shape, border=args.border,
+                              border_color=args.border_color, stitch_ground=args.stitch_ground, floss=args.floss,
+                              fabric=args.fabric)
 
 
 def pick_colorways(args):
@@ -111,6 +139,8 @@ def pick_colorways(args):
         if args.swap:
             raise PatternError("--swap は --colorways か --colorways-file と一緒に使います")
         return None
+    if _stitch(args) is not None:
+        raise PatternError("クロスステッチのマス目（--stitch）は、色違いのまとめ（--colorways・--colorways-file）と一緒に使えません")
     if args.colors or args.palette is not None or args.pick or args.preset != DEFAULT_PRESET:
         raise PatternError("色違いのまとめ（--colorways・--colorways-file）は、--preset・--colors・--palette と一緒に使えません")
     cws = []
@@ -145,6 +175,7 @@ def run_pack(key: str, args, cws, folder: Path) -> int:
 def run_one(key: str, args, out: Path) -> int:
     settings = _settings(key, args)
     settings.preset = args.preset
+    settings.stitch = _stitch(args)
     if args.colors:
         parts = [c for c in args.colors.split(",") if c.strip()]
         if len(parts) != 2:
@@ -171,6 +202,10 @@ def run_one(key: str, args, out: Path) -> int:
         (out.parent / (out.name + suffix)).write_bytes(data)
     print(f"{res.info['name']}: {out}.svg ほか {len(res.files)} ファイル（地 {res.info['colors']['ground']}・"
           f"柄 {res.info['colors']['figure']}）")
+    if "stitch" in res.info:
+        st = res.info["stitch"]
+        print(f"  マス目: {st['total'][0]} × {st['total'][1]} 目・刺す目 {st['stitches']}・孤立した目 {st['isolated']}"
+              f"（{out}_stitch.png ほか）")
     return 0
 
 

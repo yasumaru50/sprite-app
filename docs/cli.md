@@ -953,6 +953,36 @@ python -m apps.pattern meander --palette out/still/部屋.gpl --pick 0,5
 麻の葉・亀甲・菱・八角形と四角形・アーガイル・襷・ケルトのキーパターン・花菱・入子菱・雪輪・霰の 16 px、毘沙門亀甲・鮫・グレンチェックの 16・32 px のように、小さすぎて形が残らない大きさは作らずに警告する（`warnings`）。
 同じ設定なら出力はバイト単位で同じ（乱数なし）。
 
+### クロスステッチのマス目（`--stitch`）
+
+```bash
+python -m apps.pattern seigaiha --stitch 64 --shape circle --border 2 --floss 3750,3865 --out out/pattern/青海波_刺しゅう
+python -m apps.pattern shippo --stitch 60x40 --shape square --border 0 --preset shu
+```
+
+| オプション | 意味 |
+| --- | --- |
+| `--stitch` | マス目の目の数（`64` か `64x48`。1〜400）。ドット絵のタイル（1 ドット ＝ 1 目）を並べて作る |
+| `--shape` | `circle`（既定。幅と高さが違うときは楕円）か `square`。中心は図の中心。外は刺さない（透明） |
+| `--border` | 形の外側の縁の目の数（0〜20。既定 2。0 で無し）。全体は 幅 + 縁 × 2 |
+| `--floss 柄,縁,地` | DMC の糸の番号（`retrocore/pattern/floss.json` の 17 色。`list` で一覧）。縁を省くと柄と同じ。地は `--stitch-ground` のときだけ。書かないときは `--preset`・`--colors`・`--palette` の柄の色 |
+| `--border-color` | 縁の色（`#RRGGBB`。`--floss` を使わないとき）。既定は柄と同じ |
+| `--fabric` | 布の色（`#RRGGBB`。見るための PNG の地と、`_stitch.png` の透明の番号の色）。既定は地の色 |
+| `--stitch-ground` | 地も刺す（既定は刺さない ＝ 布の色のまま） |
+| `--stitch-tile` | 並べるタイルの大きさ（目）。既定は 16〜64 目で、この文様に描けて短いほうの辺に 2 回以上並び、幅と高さを割り切るいちばん大きい物（無ければ 16・32・48 のうち使えるいちばん大きい物）。文様のドット絵の決まり（倍数・最小）に合わないときはエラーで近い大きさを出す |
+
+幅・高さがタイルで割り切れないときは、はみ出しを両側に半分ずつにして、近い割り切れる数を警告に出す。`--colorways` とは一緒に使えない。
+
+出力（`<出力名>` に付ける。ほかのファイルは前と同じで、`.json` に `stitch`（`stitches`・`isolated`・`total`）が足される）:
+
+| ファイル | 中身 |
+| --- | --- |
+| `_stitch.png` | 1 画素 ＝ 1 目のインデックスカラー。番号 0 は刺さない所（透明。色は布の色）、1 から糸の色 |
+| `_stitch_preview.png` | 見るための絵（1 目 ＝ 8 画素。刺さない所は布の色。10 目ごとに薄い線） |
+| `_stitch.json` | `app`・`kind`（`"stitch"`）・`version`・`motif`・`name`・`stitch`（`width`・`height`・`total`・`shape`・`border`・`tile`・`tile_density`・`ground`（`skipped`／`stitched`））・`fabric`・`brand`（糸の番号を使ったとき `"DMC"`）・`colors`（`index`・`roles`（`ground`・`figure`・`border`）・あれば `floss`・`floss_name`・`floss_name_ja`・`hex`・`stitches`・`isolated`。同じ糸の役目は 1 つにまとめる）・`stitches`・`isolated`（`count`・`positions`（`[x, y]`））・`sizes`（14・16・18 カウントの `inch`・`cm`。縁を含む全体）・`note`・`files`・あれば `warnings` |
+
+孤立した目は、刺す目のうち上下左右ななめの 8 目に同じ色が無い目。あれば警告に出す。
+
 ### 色違いのまとめ（`--colorways`）
 
 ```bash
