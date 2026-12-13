@@ -146,7 +146,7 @@ python -m apps.pattern seigaiha --stitch 64 --shape circle --border 2 --floss 37
 
 ブラウザ版では ② の下の「クロスステッチのマス目も作る」に同じ設定があります（タイルの大きさ・縁の色・布の色・地も刺すは「詳しく」）。オプションの全部は [docs/cli.md](../../docs/cli.md) の「クロスステッチのマス目」。
 
-**糸の番号（DMC）**: `--floss 柄,縁` で書きます（例 `3750,3865`。縁を省くと柄と同じ）。使える番号は `retrocore/pattern/floss.json` の 25 色だけです（`python -m apps.pattern list` で一覧）。
+**糸の番号（DMC）**: `--floss 柄,縁` で書きます（例 `3750,3865`。縁を省くと柄と同じ）。使える番号は `retrocore/pattern/floss.json` の 48 色だけです（`python -m apps.pattern list` で一覧）。
 表の番号と名前は DMC の糸の番号と色の名前で、**目安の色（hex）はこのリポジトリで画面に出すために決めた値です（DMC の公式の値ではありません）。画面の色は目安です。糸は実物の色見本で確かめてください。**
 外のデータは入れていません（MIT ライセンスの 454 色のデータがありますが、元になったデータのライセンスが確かめられなかったので使っていません）。
 
@@ -185,8 +185,16 @@ python -m apps.pattern seigaiha --stitch 64 --border 2 --floss blanc,3820 --fabr
 
 ```bash
 python -m apps.pattern seigaiha --stitch 64 --border 2 --stitch-set wa12 --out out/pattern/青海波_12配色
+python -m apps.pattern asanoha --stitch 64 --border 2 --stitch-set asanoha12 --out out/pattern/麻の葉_12配色
+python -m apps.pattern shippo --stitch 64 --border 2 --stitch-set shippo12 --out out/pattern/七宝_12配色
+python -m apps.pattern uroko --stitch 64 --border 2 --stitch-set uroko12 --out out/pattern/鱗_12配色
+python -m apps.pattern yagasuri --stitch 64 --border 2 --stitch-set yagasuri12 --out out/pattern/矢絣_12配色
 ```
 
+- 組: `wa12`（和の 12 配色。青海波で作った組）と、文様ごとに選んだ組 `asanoha12`（麻の葉）・`shippo12`（七宝）・`uroko12`（鱗）・`yagasuri12`（矢絣）。
+  文様ごとの組は、その文様の線の細さや塗りの多さに合わせて、布から柄がはっきり見える糸を選んでいます（布は白・生成り・黒・紺だけ、糸は DMC の 25 番）。
+  七宝と鱗の組は、`--stitch-tile` を書かなければタイル 16 目で作ります（64 目に 4 回並び、形が分かりやすい）。どの組も 64 目・縁 2 目で孤立した目は 0 です。
+  文様ごとの組をほかの文様に使うと、作りますが警告を出します
 - PDF: 表紙（下の画像）・文様の由来（英語）・配色の表（6 通りで 1 ページ。布の色・柄と縁の DMC の番号・糸の束の数の目安）・記号の図（全部の配色に共通。X ＝ 柄・O ＝ 縁）・
   配色ごとの色の図（見て確かめる用）・大きさと用意する物と刺し方・利用の決まり（仮の英文）
 - 表紙: 上の行ほど明るい布（白・生成り・黒と紺）、列ごとに暖かい色と寒い色を交互に、四角を隙間なくくっつけて並べます。配色の名前や番号は書きません
@@ -195,7 +203,7 @@ python -m apps.pattern seigaiha --stitch 64 --border 2 --stitch-set wa12 --out o
 - 布と糸の色は組で決まるので、`--floss`・`--fabric` などとは一緒に使えません。ほかの出力（`_stitch.png` など）は 1 番の配色で作ります
 - ブラウザ版では「クロスステッチのマス目も作る」の中の「配色の組の図案」
 
-**表紙の文字**: 表紙の「青海波」と英字は、しっぽり明朝（Shippori Mincho。FONTDASU。Copyright 2021 The Shippori Mincho Project Authors。
+**表紙の文字**: 表紙の漢字（青海波・麻の葉・七宝・鱗・矢絣）と英字は、しっぽり明朝（Shippori Mincho。FONTDASU。Copyright 2021 The Shippori Mincho Project Authors。
 [SIL Open Font License 1.1](https://openfontlicense.org)。https://github.com/fontdasu/ShipporiMincho ）で描いた文字の形です。
 フォントのファイルはリポジトリに入れず、`tools/make_cover_glyphs.py` で使う文字の形だけを `retrocore/pattern/cover_glyphs.json` に書き出しています
 （CLI とブラウザ版で同じ画像にするため）。OFL のフォントで作った画像は、商品の画像にも使えます。ほかの文様の漢字を足すときは、

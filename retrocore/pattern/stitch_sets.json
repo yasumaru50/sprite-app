@@ -1,6 +1,6 @@
 {
-  "note": "クロスステッチの配色の組（--stitch-set）。1 つの図案を、組の全部の配色（布・柄の糸・縁の糸）で 1 つの PDF と表紙にまとめる。布と糸の目安の色は、このリポジトリで決めた値です（公式の値ではありません）。並べ順は表紙の 4 列 × 3 行の順（上の行ほど明るい布。列ごとに暖かい色と寒い色を交互に）。",
-  "motifs": ["seigaiha"],
+  "note": "クロスステッチの配色の組（--stitch-set）。1 つの図案を、組の全部の配色（布・柄の糸・縁の糸）で 1 つの PDF と表紙にまとめる。布と糸の目安の色は、このリポジトリで決めた値です（公式の値ではありません）。並べ順は表紙の 4 列 × 3 行の順（上の行ほど明るい布。列ごとに暖かい色と寒い色を交互に）。motif がある組はその文様のために選んだ配色（ほかの文様に使うと警告）。tile がある組は、--stitch-tile を書かないときのタイルの大きさ（目）。motifs は表紙の漢字の形を作る文様（tools/make_cover_glyphs.py の既定）。",
+  "motifs": ["seigaiha", "asanoha", "shippo", "uroko", "yagasuri"],
   "fabrics": {
     "white": {"name_en": "White", "name_ja": "白", "hex": "#f8f7f3"},
     "ecru": {"name_en": "Antique White", "name_ja": "生成り", "hex": "#f4efe4"},
@@ -25,9 +25,91 @@
         {"name": "紺とコーラル", "name_en": "Navy & Coral", "fabric": "navy", "floss": ["351", "3865"]},
         {"name": "墨と白", "name_en": "Ink & White", "fabric": "black", "floss": ["blanc", "321"]}
       ]
+    },
+    "asanoha12": {
+      "name": "麻の葉の 12 配色",
+      "title_en": "12 Colorways",
+      "motif": "asanoha",
+      "colorways": [
+        {"name": "白と茜", "name_en": "White & Madder", "fabric": "white", "floss": ["815", "3371"]},
+        {"name": "白と藍", "name_en": "White & Indigo", "fabric": "white", "floss": ["3750", "931"]},
+        {"name": "白と金茶", "name_en": "White & Amber", "fabric": "white", "floss": ["976", "3371"]},
+        {"name": "白と灰緑", "name_en": "White & Sage", "fabric": "white", "floss": ["924", "3768"]},
+        {"name": "生成りと弁柄", "name_en": "Ecru & Rust", "fabric": "ecru", "floss": ["3777", "3371"]},
+        {"name": "生成りと藍鼠", "name_en": "Ecru & Slate Blue", "fabric": "ecru", "floss": ["930", "3750"]},
+        {"name": "生成りと葡萄", "name_en": "Ecru & Plum", "fabric": "ecru", "floss": ["3685", "729"]},
+        {"name": "生成りと鈍色", "name_en": "Ecru & Pewter", "fabric": "ecru", "floss": ["413", "310"]},
+        {"name": "黒と銅", "name_en": "Black & Copper", "fabric": "black", "floss": ["920", "3865"]},
+        {"name": "紺と白", "name_en": "Navy & White", "fabric": "navy", "floss": ["blanc", "931"]},
+        {"name": "紺と麦わら", "name_en": "Navy & Straw", "fabric": "navy", "floss": ["3820", "3865"]},
+        {"name": "墨と象牙", "name_en": "Ink & Ivory", "fabric": "black", "floss": ["712", "3768"]}
+      ]
+    },
+    "shippo12": {
+      "name": "七宝の 12 配色",
+      "title_en": "12 Colorways",
+      "motif": "shippo",
+      "tile": 16,
+      "colorways": [
+        {"name": "白と紅", "name_en": "White & Crimson", "fabric": "white", "floss": ["817", "729"]},
+        {"name": "白と青碧", "name_en": "White & Jade", "fabric": "white", "floss": ["3810", "3808"]},
+        {"name": "白と柿", "name_en": "White & Persimmon", "fabric": "white", "floss": ["3830", "3777"]},
+        {"name": "白と古代紫", "name_en": "White & Antique Violet", "fabric": "white", "floss": ["3740", "3371"]},
+        {"name": "生成りと金茶", "name_en": "Ecru & Amber", "fabric": "ecru", "floss": ["976", "3371"]},
+        {"name": "生成りと常磐", "name_en": "Ecru & Evergreen", "fabric": "ecru", "floss": ["3362", "3371"]},
+        {"name": "生成りと薄紅", "name_en": "Ecru & Rose", "fabric": "ecru", "floss": ["3721", "3685"]},
+        {"name": "生成りと濃紺", "name_en": "Ecru & Deep Navy", "fabric": "ecru", "floss": ["939", "729"]},
+        {"name": "黒と紅", "name_en": "Black & Red", "fabric": "black", "floss": ["321", "729"]},
+        {"name": "紺と白藍", "name_en": "Navy & Aqua", "fabric": "navy", "floss": ["3814", "3865"]},
+        {"name": "紺と金", "name_en": "Navy & Gold", "fabric": "navy", "floss": ["729", "3865"]},
+        {"name": "墨と生成り", "name_en": "Ink & Ecru", "fabric": "black", "floss": ["ecru", "3810"]}
+      ]
+    },
+    "uroko12": {
+      "name": "鱗の 12 配色",
+      "title_en": "12 Colorways",
+      "motif": "uroko",
+      "tile": 16,
+      "colorways": [
+        {"name": "白と弁柄", "name_en": "White & Rust", "fabric": "white", "floss": ["3777", "3371"]},
+        {"name": "白と鉄紺", "name_en": "White & Steel Blue", "fabric": "white", "floss": ["930", "3750"]},
+        {"name": "白と金茶", "name_en": "White & Ochre", "fabric": "white", "floss": ["3826", "3371"]},
+        {"name": "白と鈍色", "name_en": "White & Slate", "fabric": "white", "floss": ["413", "310"]},
+        {"name": "生成りと臙脂", "name_en": "Ecru & Garnet", "fabric": "ecru", "floss": ["902", "729"]},
+        {"name": "生成りと苔色", "name_en": "Ecru & Moss", "fabric": "ecru", "floss": ["3051", "3371"]},
+        {"name": "生成りと赤茶", "name_en": "Ecru & Terra Cotta", "fabric": "ecru", "floss": ["3830", "3371"]},
+        {"name": "生成りと鉄紺", "name_en": "Ecru & Iron Navy", "fabric": "ecru", "floss": ["939", "3768"]},
+        {"name": "黒と金", "name_en": "Black & Golden Olive", "fabric": "black", "floss": ["832", "3865"]},
+        {"name": "紺と白", "name_en": "Navy & White", "fabric": "navy", "floss": ["blanc", "729"]},
+        {"name": "紺と山吹", "name_en": "Navy & Topaz", "fabric": "navy", "floss": ["783", "3865"]},
+        {"name": "墨と銀鼠", "name_en": "Ink & Silver Gray", "fabric": "black", "floss": ["415", "3777"]}
+      ]
+    },
+    "yagasuri12": {
+      "name": "矢絣の 12 配色",
+      "title_en": "12 Colorways",
+      "motif": "yagasuri",
+      "colorways": [
+        {"name": "白と海老茶", "name_en": "White & Maroon", "fabric": "white", "floss": ["902", "729"]},
+        {"name": "白と江戸紫", "name_en": "White & Purple", "fabric": "white", "floss": ["550", "729"]},
+        {"name": "白と朱", "name_en": "White & Vermilion", "fabric": "white", "floss": ["321", "3371"]},
+        {"name": "白と藍", "name_en": "White & Indigo", "fabric": "white", "floss": ["336", "729"]},
+        {"name": "生成りと葡萄", "name_en": "Ecru & Wine", "fabric": "ecru", "floss": ["3685", "729"]},
+        {"name": "生成りと紫", "name_en": "Ecru & Violet", "fabric": "ecru", "floss": ["327", "3371"]},
+        {"name": "生成りと弁柄", "name_en": "Ecru & Rust", "fabric": "ecru", "floss": ["3777", "3371"]},
+        {"name": "生成りと紺", "name_en": "Ecru & Navy", "fabric": "ecru", "floss": ["939", "321"]},
+        {"name": "黒と紅梅", "name_en": "Black & Plum Pink", "fabric": "black", "floss": ["3731", "3865"]},
+        {"name": "紺と白", "name_en": "Navy & White", "fabric": "navy", "floss": ["blanc", "321"]},
+        {"name": "紺と金", "name_en": "Navy & Gold", "fabric": "navy", "floss": ["729", "3865"]},
+        {"name": "墨と藤", "name_en": "Ink & Lavender", "fabric": "black", "floss": ["210", "blanc"]}
+      ]
     }
   },
   "about_en": {
-    "seigaiha": "Seigaiha means \"blue sea waves.\" Rows of overlapping half circles show calm waves spreading endlessly across the sea, and the pattern carries a wish for a peaceful life that goes on forever. It is said to take its name from Seigaiha, a piece of gagaku (Japanese court music and dance), because the dancers' costumes were decorated with this pattern."
+    "seigaiha": "Seigaiha means \"blue sea waves.\" Rows of overlapping half circles show calm waves spreading endlessly across the sea, and the pattern carries a wish for a peaceful life that goes on forever. It is said to take its name from Seigaiha, a piece of gagaku (Japanese court music and dance), because the dancers' costumes were decorated with this pattern.",
+    "asanoha": "Asanoha means \"hemp leaf.\" It is a geometric star pattern built on hexagons, likened to the leaves of the hemp plant. Hemp grows straight, strong and fast, so the pattern was often used on clothes for babies as a wish for healthy growth. It is also said to ward off evil.",
+    "shippo": "Shippo means \"seven treasures.\" Circles of the same size are linked so that each overlaps its neighbours by a quarter, and the chain of circles goes on without end in every direction. It is said to carry a wish for harmony, and for good relationships with people that continue for a long time.",
+    "uroko": "Uroko means \"scales.\" Triangles set alternately in rows are likened to the scales of a snake or a dragon. Because a snake sheds its skin and is renewed, the pattern is said to ward off evil and bad luck. In Noh and Kabuki theater, it is used on the costumes of demons and serpent spirits.",
+    "yagasuri": "Yagasuri means \"arrow feather pattern.\" The feathers of arrows are lined up in columns. Since an arrow that has been shot flies straight and never comes back, it is said to be a lucky pattern for a bride, and it was used on kimono and wedding goods. It is also known as the kimono of schoolgirls in the early twentieth century."
   }
 }

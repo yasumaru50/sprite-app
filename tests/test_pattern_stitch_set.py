@@ -52,6 +52,64 @@ def test_sets_table():
     assert all(ss.has_glyphs(k, "".join(chr(i) for i in range(32, 127))) for k in ("text", "small"))
 
 
+MOTIF_SETS = {"asanoha12": ("asanoha", 32), "shippo12": ("shippo", 16), "uroko12": ("uroko", 16),
+              "yagasuri12": ("yagasuri", 32)}
+
+
+def _lum(hex_):
+    r, g, b = (int(hex_[i:i + 2], 16) / 255 for i in (1, 3, 5))
+    lin = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in (r, g, b)]
+    return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
+
+
+def _contrast(a, b):
+    la, lb = sorted((_lum(a), _lum(b)))
+    return (lb + 0.05) / (la + 0.05)
+
+
+def test_motif_sets_table():
+    """文様ごとの組: 12 通り・配色（布と柄の糸）が重ならない・柄の糸が布からはっきり見える・柄と縁の糸の色が違う。"""
+    data = ss.load_sets()
+    for name, (motif, _) in MOTIF_SETS.items():
+        entry = ss.set_entry(name)
+        assert entry["motif"] == motif and motif in data["motifs"] and motif in data["about_en"]
+        assert "said to" in data["about_en"][motif]
+        cws = ss.colorways(name)
+        assert len(cws) == 12
+        assert len({(cw["fabric"]["key"], cw["figure"]["floss"]) for cw in cws}) == 12
+        for cw in cws:
+            assert _contrast(cw["fabric"]["hex"], cw["figure"]["hex"]) >= 2.4, (name, cw["name"])
+            assert _contrast(cw["fabric"]["hex"], cw["border"]["hex"]) >= 2.0, (name, cw["name"])
+            assert _contrast(cw["figure"]["hex"], cw["border"]["hex"]) >= 1.2, (name, cw["name"])
+        # 表紙の並べ順: 上の行ほど明るい布（白・生成り・黒か紺）
+        assert [cw["fabric"]["key"] for cw in cws[:8]] == ["white"] * 4 + ["ecru"] * 4
+        assert {cw["fabric"]["key"] for cw in cws[8:]} <= {"black", "navy"}
+
+
+@pytest.mark.parametrize("name", sorted(MOTIF_SETS))
+def test_motif_sets_make(name):
+    """文様ごとの組で作ると、その組のタイルの大きさになり、孤立した目が無く、表紙の四角にも孤立した目が無い。"""
+    from retrocore.pattern.stitch import choose_tile, isolated_mask
+    motif, tile = MOTIF_SETS[name]
+    res = _make(motif=motif, stitch_set=name)
+    info = json.loads(res.files["_stitch.json"])
+    assert info["stitch"]["tile"] == tile and info["isolated"]["count"] == 0
+    assert info["set"]["motif"] == motif and info["set"]["pdf"]["pages"] == 19
+    assert "warnings" not in info   # マス目と組の警告（漢字が無い・タイルが割り切れないなど）が無い
+    _, t, _ = choose_tile(motif, StitchSettings(64, 64, tile=tile), 1, None)
+    assert not isolated_mask(ss.cover_index(t, 2)).any()
+
+
+def test_motif_set_tile_override_and_other_motif():
+    res = _make(motif="shippo", stitch_set="shippo12", tile=32)
+    assert json.loads(res.files["_stitch.json"])["stitch"]["tile"] == 32
+    # ほかの文様に使うと警告（ファイルは作る）
+    res = _make(motif="seigaiha", stitch_set="asanoha12")
+    assert any("麻の葉" in w for w in res.warnings) and "_set_cover.png" in res.files
+    # wa12 には文様の決まりが無い（記録にも motif が無い）
+    assert "motif" not in json.loads(_make().files["_stitch.json"])["set"]
+
+
 def test_files_and_record(made):
     files, info = made.files, json.loads(made.files["_stitch.json"])
     assert {"_set.pdf", "_set_cover.png"} <= set(files)
@@ -124,7 +182,7 @@ def test_same_bytes_and_plain_unchanged(made):
 
 
 def test_missing_kanji_warns():
-    res = _make(motif="asanoha", width=64, height=64)
+    res = _make(motif="kikko", width=64, height=64)
     assert any("漢字" in w for w in res.warnings)
     assert "_set_cover.png" in res.files
 
@@ -141,7 +199,7 @@ def test_cli_and_web_match(tmp_path):
     assert sorted(files) == sorted(p.name for p in tmp_path.iterdir())
     for name, data in files.items():
         assert (tmp_path / name).read_bytes() == data, name
-    assert web.spec()["stitch"]["sets"][0]["key"] == "wa12"
+    assert [s["key"] for s in web.spec()["stitch"]["sets"]] == ["wa12", "asanoha12", "shippo12", "uroko12", "yagasuri12"]
 
 
 def test_errors(capsys):
