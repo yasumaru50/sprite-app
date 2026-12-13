@@ -6,7 +6,8 @@
 - `spec()`: 画面に埋め込む文様・配色の一覧と既定値（`tools/build_pattern_web.py` が使う。文様は地域ごとにまとめる）
 - `thumbs_for_web()`: 一覧の小さな見本（2 × 2 に並べた SVG。今の色で）
 - `palette_read_for_web()`: パレットのファイル（`.gpl`・`.hex`・`.png`）を読む（CLI の `--palette` と同じ読み方）
-- `pattern_for_web()`: 1 つの文様の出力（CLI の `python -m apps.pattern <文様>` と同じファイルと、全部を入れた ZIP）
+- `pattern_for_web()`: 1 つの文様の出力（CLI の `python -m apps.pattern <文様>` と同じファイルと、全部を入れた ZIP。
+  クロスステッチのマス目（`--stitch`）も）
 - `colorways_for_web()`: 色違いのまとめ（CLI の `--colorways`・`--colorways-file`・`--swap`・`--zip` と同じ ZIP）
 
 ファイルの中身は CLI と同じ関数（`make_pattern()`・`make_colorway_pack()`・`zip_pack()`）で作るので、同じ設定ならバイト単位で同じになる。
@@ -25,6 +26,7 @@ from .colorways import (DEFAULT_PAPER, DEFAULT_PAPER_REPEAT, MAX_COLORWAYS, MAX_
 from .convert import (COLOR_PRESETS, DEFAULT_PIXEL_SIZES, DEFAULT_PNG_WIDTH, DEFAULT_PRESET, DEFAULT_SIZE,
                       MAX_PIXEL_SIZE, MAX_PNG_WIDTH, PatternError, PatternSettings, hex_color, make_pattern, parse_color)
 from .motifs import MOTIFS
+from .stitch import (DEFAULT_BORDER, DEFAULT_SHAPE, MAX_BORDER, MAX_STITCH, SHAPES, load_floss, stitch_from_values)
 
 # 一覧のまとめ方（画面の見出し, catalog.json の region の始まり）。どれにも合わない文様は「そのほか」に入る
 REGION_GROUPS: tuple[tuple[str, str], ...] = (
@@ -72,6 +74,10 @@ def spec() -> dict:
         "limits": {"png_width": [16, MAX_PNG_WIDTH], "pixel_size": [1, MAX_PIXEL_SIZE], "density": [1, 12],
                    "dot_line": [1, 8], "paper": [256, MAX_PAPER], "paper_repeat": [1, 32], "colorways": MAX_COLORWAYS},
         "paper_formats": list(PAPER_FORMATS),
+        "stitch": {"shapes": [{"key": k, "label": v} for k, v in SHAPES.items()], "default_shape": DEFAULT_SHAPE,
+                   "default_border": DEFAULT_BORDER, "max_stitch": MAX_STITCH, "max_border": MAX_BORDER,
+                   "floss": [{"code": k, "name": v["name"], "name_ja": v["name_ja"], "hex": v["hex"]}
+                             for k, v in load_floss().items()]},
     }
 
 
@@ -141,7 +147,10 @@ def settings_from_json(d: dict) -> PatternSettings:
     """画面の設定 → PatternSettings（CLI の run_one() と同じ組み立て）。
 
     色は color_mode で決める: "preset"（preset）・"colors"（colors = [地, 柄]）・"palette"（palette = 読んだ色の並び、
-    palette_name・pick = [地の番号, 柄の番号] か null）。"""
+    palette_name・pick = [地の番号, 柄の番号] か null）。
+
+    クロスステッチのマス目は stitch = {"size": "64" か "64x48", "tile", "shape", "border", "border_color", "ground"（地も刺す）,
+    "floss": "柄,縁,地", "fabric"}（CLI の --stitch・--stitch-tile・--shape・--border・--border-color・--stitch-ground・--floss・--fabric と同じ）。"""
     s = _base_settings(d)
     mode = d.get("color_mode", "preset")
     if mode == "preset":
@@ -165,6 +174,11 @@ def settings_from_json(d: dict) -> PatternSettings:
             s.pick = pick
     else:
         raise PatternError(f"知らない色の決め方です: {mode}")
+    st = d.get("stitch")
+    if st:
+        s.stitch = stitch_from_values(st.get("size"), tile=st.get("tile"), shape=st.get("shape"), border=st.get("border"),
+                                      border_color=st.get("border_color"), stitch_ground=bool(st.get("ground")),
+                                      floss=st.get("floss"), fabric=st.get("fabric"))
     return s
 
 

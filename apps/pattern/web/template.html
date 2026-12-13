@@ -108,6 +108,10 @@
   .cw-item input { width: 16px; height: 16px; flex: none; }
   .cw-tools { display: flex; gap: 6px; padding: 0 12px 8px; }
   #cw-preview { max-width: 100%; border: 1px solid var(--line); border-radius: 6px; display: block; margin-top: 10px; }
+  /* クロスステッチのマス目 */
+  .floss-list { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 0.82em; color: var(--muted); margin-top: 6px; }
+  .floss-list span.chip { vertical-align: middle; margin-right: 3px; }
+  #stage-stitch img { max-width: 100%; image-rendering: pixelated; }
   footer { color: var(--muted); font-size: 0.82em; }
 </style>
 </head>
@@ -187,6 +191,35 @@
   </section>
 
   <section class="panel">
+    <label class="radio"><input type="checkbox" id="stitch-on"> <b>クロスステッチのマス目も作る</b>（1 目 ＝ 1 画素。図案のもと）</label>
+    <div id="stitch-box" hidden>
+      <div class="controls" style="margin-top:10px">
+        <div class="field"><label for="stitch-size">目の数（幅 × 高さ）</label><input type="text" id="stitch-size" size="8" value="64">
+          <small>64 か 64x48。縁はこの外側に足します。</small></div>
+        <div class="field"><label for="stitch-shape">形</label><select id="stitch-shape"></select>
+          <small>形の外は刺さない所（透明）。</small></div>
+        <div class="field"><label for="stitch-border">縁（目）</label><input type="number" id="stitch-border" min="0" step="1">
+          <small>0 で縁なし。</small></div>
+        <div class="field"><label for="stitch-floss">DMC の糸の番号（柄,縁）</label><input type="text" id="stitch-floss" size="14" placeholder="例 3750,3865">
+          <small>空なら ② の柄の色。縁を省くと柄と同じ。画面の色は目安です。</small></div>
+      </div>
+      <div class="floss-list" id="floss-list"></div>
+      <details style="margin-top:8px">
+        <summary>詳しく</summary>
+        <div class="controls" style="margin-top:8px">
+          <div class="field"><label for="stitch-tile">並べるタイルの大きさ（目）</label><input type="number" id="stitch-tile" min="1" step="1" placeholder="自動">
+            <small>空なら、2 回以上並んで目の数を割り切る大きさを選びます。</small></div>
+          <div class="field"><label for="stitch-border-color">縁の色（糸の番号を使わないとき）</label><input type="text" id="stitch-border-color" size="9" placeholder="柄と同じ"></div>
+          <div class="field"><label for="stitch-fabric">布の色</label><input type="text" id="stitch-fabric" size="9" placeholder="地の色">
+            <small>#RRGGBB。見るための絵の地の色。</small></div>
+          <div class="field"><span class="label">地</span><label class="radio"><input type="checkbox" id="stitch-ground"> 地も刺す</label>
+            <small>糸の番号は 柄,縁,地 の 3 つ目に。</small></div>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <section class="panel">
     <h2>③ 見本</h2>
     <div class="status" id="run-status"></div>
     <div id="run-error" class="message error" hidden></div>
@@ -197,6 +230,8 @@
       <div class="view"><h3>ドット絵のタイル（並べて拡大）と高解像度のタイル</h3>
         <div class="stage" id="stage-sample"><span class="empty">文様を選ぶと、ここに出ます</span></div></div>
     </div>
+    <div class="view" id="view-stitch" hidden><h3>クロスステッチのマス目（見るための拡大。10 目ごとに薄い線）</h3>
+      <div class="stage" id="stage-stitch"></div></div>
     <div class="info" id="info"></div>
   </section>
 
@@ -208,7 +243,7 @@
       <div class="field"><span class="label">&nbsp;</span><a class="button" id="dl-zip" aria-disabled="true">まとめて保存（ZIP）</a></div>
     </div>
     <div class="downloads" id="downloads"></div>
-    <p class="note">ZIP の中は、SVG（1 枚のタイル・並べた見本）・高解像度の PNG・ドット絵のタイル・並べた見本の PNG・設定と出典の JSON・説明文の下書き（Markdown）です。</p>
+    <p class="note">ZIP の中は、SVG（1 枚のタイル・並べた見本）・高解像度の PNG・ドット絵のタイル・並べた見本の PNG・設定と出典の JSON・説明文の下書き（Markdown）です。クロスステッチのマス目を作ったときは、マス目の PNG（2 枚）と JSON も入ります。</p>
   </section>
 
   <section class="panel">
@@ -468,6 +503,16 @@ function buildSettings() {
   $("dot-line").value = d.dot_line;
   $("pixel-sizes").value = d.pixel_sizes.join(",");
   for (const id of ["size", "png-width", "density", "line", "dot-line", "pixel-sizes", "out-name"]) $(id).addEventListener("input", () => scheduleRun());
+  const st = SPEC.stitch;
+  for (const sh of st.shapes) $("stitch-shape").append(el("option", { value: sh.key }, sh.label));
+  $("stitch-shape").value = st.default_shape;
+  $("stitch-border").value = st.default_border;
+  $("stitch-border").max = st.max_border;
+  for (const f of st.floss) $("floss-list").append(el("span", {}, el("span", { class: "chip", style: `background:${f.hex}` }), `${f.code} ${f.name_ja}`));
+  $("stitch-on").addEventListener("change", () => { $("stitch-box").hidden = !$("stitch-on").checked; scheduleRun(); });
+  for (const id of ["stitch-size", "stitch-shape", "stitch-border", "stitch-floss", "stitch-tile", "stitch-border-color", "stitch-fabric", "stitch-ground"]) {
+    $(id).addEventListener($(id).tagName === "SELECT" || $(id).type === "checkbox" ? "change" : "input", () => scheduleRun());
+  }
   $("cw-paper").value = d.paper;
   $("cw-repeat").value = d.paper_repeat;
   for (const f of SPEC.paper_formats) $("cw-format").append(el("option", { value: f }, f.toUpperCase()));
@@ -571,6 +616,12 @@ function currentSettings() {
   if (s.color_mode === "preset") s.preset = $("preset").value;
   else if (s.color_mode === "colors") s.colors = [$("color-ground").value, $("color-figure").value];
   else if (palette) { s.palette = palette.colors; s.palette_name = palette.name; s.pick = palette.pick; }
+  if ($("stitch-on").checked) {
+    s.stitch = { size: $("stitch-size").value.trim(), shape: $("stitch-shape").value, border: numOrNull("stitch-border"),
+      floss: $("stitch-floss").value.trim() || null, tile: numOrNull("stitch-tile"),
+      border_color: $("stitch-border-color").value.trim() || null, fabric: $("stitch-fabric").value.trim() || null,
+      ground: $("stitch-ground").checked };
+  }
   return s;
 }
 function scheduleRun(delay = 300) {
@@ -580,6 +631,7 @@ function scheduleRun(delay = 300) {
 const FILE_LABELS = [   // 出力名の後ろ → ボタンの言葉
   [".svg", "SVG（1 枚のタイル）"], ["_sheet.svg", "SVG（並べた見本）"], [".png", "PNG（高解像度のタイル）"],
   ["_sample.png", "PNG（並べた見本）"], [".json", "JSON（設定・出典）"], ["_description.md", "説明文の下書き"],
+  ["_stitch.png", "マス目（1 目 ＝ 1 画素）"], ["_stitch_preview.png", "マス目（見るための拡大）"], ["_stitch.json", "マス目の JSON（目の数・色・大きさ）"],
 ];
 function fileLabel(name, out) {
   const suffix = name.slice(out.length);
@@ -616,6 +668,13 @@ function showResult(r) {
   $("stage-sheet").replaceChildren(sheet);
   const sampleName = `${r.out}_sample.png`;
   $("stage-sample").replaceChildren(el("img", { class: "pixel", alt: "ドット絵のタイルの見本", src: blobUrl(files[sampleName], sampleName, "single") }));
+  const stitchName = `${r.out}_stitch_preview.png`;
+  $("view-stitch").hidden = !files[stitchName];
+  if (files[stitchName]) {
+    $("stage-stitch").replaceChildren(el("img", { alt: "クロスステッチのマス目", src: blobUrl(files[stitchName], stitchName, "single") }));
+  } else {
+    $("stage-stitch").replaceChildren();
+  }
   const info = r.info;
   const px = info.tile.pixel.map(([w]) => `${w}`).join("・");
   $("info").replaceChildren(
@@ -624,6 +683,9 @@ function showResult(r) {
     el("div", { class: "meaning" }, info.meaning),
     el("div", { class: "note" }, `SVG ${info.tile.svg[0]} × ${info.tile.svg[1]}・PNG ${info.tile.png[0]} × ${info.tile.png[1]} 画素`
       + (px ? `・ドット絵 ${px} px` : "・ドット絵なし")));
+  if (info.stitch) {
+    $("info").append(el("div", {}, `マス目 ${info.stitch.total[0]} × ${info.stitch.total[1]} 目・刺す目 ${info.stitch.stitches}・孤立した目 ${info.stitch.isolated}`));
+  }
   const box = $("downloads");
   box.replaceChildren();
   for (const f of r.files) {

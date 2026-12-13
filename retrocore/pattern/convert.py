@@ -92,6 +92,7 @@ class PatternSettings:
     palette: np.ndarray | None = field(default=None, repr=False)
     pick: tuple[int, int] | None = None
     palette_name: str | None = None       # JSON に書くパレットのファイル名
+    stitch: object = None                 # クロスステッチのマス目（stitch.StitchSettings）。None は作らない
 
     def validate(self):
         if self.motif not in MOTIFS:
@@ -113,6 +114,8 @@ class PatternSettings:
             raise PatternError(f"知らない配色です: {self.preset}（{', '.join(COLOR_PRESETS)} から選ぶ）")
         if self.colors is not None and self.palette is not None:
             raise PatternError("色の直接の指定と、パレットのファイルは一緒に使えません")
+        if self.stitch is not None:
+            self.stitch.validate()
 
     def resolve_colors(self) -> tuple[tuple, tuple]:
         if self.palette is not None:
@@ -175,6 +178,13 @@ def make_pattern(s: PatternSettings, out_name: str = "pattern") -> PatternResult
     for size, idx in pixel_tiles.items():
         files[f"_{size}.png"] = render.indexed_png(idx, colors)
     files["_sample.png"] = render.encode_png(render.sample_sheet(pixel_tiles, hires, colors))
+    stitch_info = None
+    if s.stitch is not None:
+        from .stitch import make_stitch
+        stitch_files, stitch_info, stitch_warnings = make_stitch(s.motif, meta["name"], s.stitch, colors, s.dot_line,
+                                                                 s.density, out_name)
+        files.update(stitch_files)
+        warnings += stitch_warnings
     names = [out_name + k for k in files] + [out_name + ".json", out_name + "_description.md"]
     colors_hex = [hex_color(c) for c in colors]
     settings = {"motif": s.motif, "size": s.size, "density": density, "line": line_pct, "dot_line": s.dot_line,
@@ -195,6 +205,9 @@ def make_pattern(s: PatternSettings, out_name: str = "pattern") -> PatternResult
                  "pixel": [[k, k] for k in pixel_tiles]},
         "settings": settings, "files": names,
     }
+    if stitch_info is not None:
+        info["stitch"] = {"stitches": stitch_info["stitches"], "isolated": stitch_info["isolated"]["count"],
+                          "total": stitch_info["stitch"]["total"]}
     if warnings:
         info["warnings"] = warnings
     files[".json"] = (json.dumps(info, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
