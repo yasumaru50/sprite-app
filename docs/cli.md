@@ -1031,7 +1031,7 @@ python -m apps.pattern seigaiha --stitch 64 --border 2 --stitch-set wa12 --out o
 | `--stitch-set 名前` | 配色の組（`retrocore/pattern/stitch_sets.json`。今は `wa12`（和の 12 配色）だけ）の全部の配色で、図案の PDF `_set.pdf`（英語）と表紙 `_set_cover.png`（2000 × 2000 画素）も作る。布と糸は組で決まるので `--floss`・`--fabric`・`--border-color`・`--stitch-ground` とは一緒に使えない。ほかの出力（`_stitch.png` など。`--pdf`・`--stitched` も）は組の 1 番の配色で作る。紙は `--pdf-paper` |
 
 表紙: 上に文様の名前（漢字と英字）・「CROSS STITCH PATTERN - 12 COLORWAYS」、その下に 4 列 × 3 行の四角に配色ごとの見本（図案と同じタイル・同じ縁の目の数を 50 × 50 目の四角に切り、
-`stitched.py` と同じ 1 目の絵で 1 目 8 画素に描く）と、番号・英語の名前。いちばん下に「PDF pattern / digital preview, not a photo / no generative AI」。
+`stitched.py` と同じ 1 目の絵で 1 目 9 画素に描く）を隙間なく並べる（配色の名前と番号は書かない。番号は左上から右へ、上の行から順）。いちばん下に「PDF pattern / digital preview, not a photo / no generative AI」。
 文字はフォントのファイルを読まずに `cover_glyphs.json`（`tools/make_cover_glyphs.py` で作った文字の形。しっぽり明朝・SIL OFL 1.1）を並べて書くので、CLI と画面で同じバイト。
 漢字の形が無い文様は、漢字の行を書かずに警告する。
 
@@ -1039,12 +1039,13 @@ python -m apps.pattern seigaiha --stitch 64 --border 2 --stitch-set wa12 --out o
 | --- | --- |
 | 1 | 表紙の画像（1000 × 1000 画素に縮めて貼る。この PDF だけ画像を zlib で縮めて入れる）・題名・目の数・配色の数・14 カウントの大きさ・難しさ・「デジタルの見本・生成 AI 不使用・色は目安」 |
 | 2 | 文様の由来（`stitch_sets.json` の `about_en`。無ければ `catalog.json` の `meaning_en`）・この PDF の中身・注意書き |
-| 3〜 | 配色の表（6 通りで 1 ページ）: 小さな見本・番号と名前・布（Aida の色）・柄（記号 X）と縁（記号 O）の DMC の番号と名前・色の見本 |
+| 3〜 | 配色の表（6 通りで 1 ページ）: 小さな見本・番号と名前・布（Aida の色）・柄（記号 X）と縁（記号 O）の DMC の番号と名前・色の見本・糸の束の数の目安（14 カウント・2 本どりで 1 束 1,400 目、1 割の余りを足して切り上げ） |
 | 次 | 記号の図（全部の配色に共通。X ＝ 柄・O ＝ 縁。分け方は `--pdf` と同じ） |
-| 次 | 大きさ（14／16／18 カウントと布を切る大きさ）と刺し方 |
-| 最後 | 利用の決まり（**仮の英文**。`--pdf` と同じ） |
+| 次 | 配色ごとの色の図（1 配色 1 ページ。見て確かめる用で、図が大きくても 1 ページに収める） |
+| 次 | 大きさ（14／16／18 カウントと布を切る大きさ）・用意する物（布・糸・針の番手・刺しゅう枠）・刺し方（糸の始末・仕上げの洗いとアイロンも） |
+| 最後 | 利用の決まり（**仮の英文**。`--pdf` と同じ文に「問い合わせ先」の行を足す） |
 
-青海波 64 目・縁 2 目（68 × 68 目）・12 配色は A4 で 7 ページ・約 0.45 MB。`_stitch.json` に `set`（組の名前・配色ごとの布と糸・表紙の大きさ・PDF の記録・`note`）が、
+青海波 64 目・縁 2 目（68 × 68 目）・12 配色は A4 で 19 ページ・約 0.96 MB。`_stitch.json` に `set`（組の名前・配色ごとの布と糸・表紙の大きさ・PDF の記録・`note`）が、
 `.json` の `stitch` に `set`（`name`・`count`・`pages`・`paper`・`cover`）が足される（`--stitch-set` のときだけ）。
 
 ### 色違いのまとめ（`--colorways`）

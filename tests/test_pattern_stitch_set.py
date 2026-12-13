@@ -57,12 +57,12 @@ def test_files_and_record(made):
     assert {"_set.pdf", "_set_cover.png"} <= set(files)
     assert "x_set.pdf" in info["files"] and "x_set_cover.png" in info["files"]
     rec = info["set"]
-    assert rec["name"] == "wa12" and rec["count"] == 12 and rec["pdf"]["pages"] == 7
+    assert rec["name"] == "wa12" and rec["count"] == 12 and rec["pdf"]["pages"] == 19
     # ふつうの出力は 1 番の配色
     first = ss.colorways("wa12")[0]
     assert info["fabric"] == first["fabric"]["hex"]
     assert [c["floss"] for c in info["colors"]] == [first["figure"]["floss"], first["border"]["floss"]]
-    assert made.info["stitch"]["set"] == {"name": "wa12", "count": 12, "pages": 7, "paper": "a4", "cover": [2000, 2000]}
+    assert made.info["stitch"]["set"] == {"name": "wa12", "count": 12, "pages": 19, "paper": "a4", "cover": [2000, 2000]}
 
 
 def test_pdf_structure_and_symbols(made):
@@ -72,7 +72,7 @@ def test_pdf_structure_and_symbols(made):
     entries = re.findall(rb"(\d{10}) 00000 n ", pdf[start:])
     for i, off in enumerate(entries, start=1):
         assert pdf[int(off):].startswith(f"{i} 0 obj\n".encode())
-    assert pdf.count(b"/Type /Page ") == 7
+    assert pdf.count(b"/Type /Page ") == 19
     # 表紙の絵が 1 枚（1000 × 1000 画素）
     assert pdf.count(b"/Subtype /Image") == 1 and b"/Width 1000 /Height 1000" in pdf
     # 記号の数 ＝ 目の数（配色の表の記号の分を足す）
@@ -82,8 +82,14 @@ def test_pdf_structure_and_symbols(made):
     for m in re.finditer(rb" Tm \((.)\) Tj", pdf):
         counts[m.group(1)] = counts.get(m.group(1), 0) + 1
     assert counts[b"X"] == n["figure"] + 12 and counts[b"O"] == n["border"] + 12
-    for t in (b"About Seigaiha", b"is said to", b"No generative AI", b"DRAFT", b"DMC 3731"):
+    for t in (b"About Seigaiha", b"is said to", b"No generative AI", b"DRAFT", b"DMC 3731", b"skein",
+              b"What you need", b"tapestry needle", b"Color chart 01", b"Color chart 12", b"Questions:"):
         assert t in pdf
+
+
+def test_skeins():
+    from retrocore.pattern.pdf import skeins
+    assert [skeins(n) for n in (0, 1, 1272, 1273, 2545, 2546)] == [0, 1, 1, 2, 2, 3]
 
 
 def test_cover(made):
