@@ -11,6 +11,7 @@
 
 出すファイル（`<出力名>` の後ろ）: `_stitch.png`（1 画素 ＝ 1 目。刺さない所は透明のインデックスカラー）・
 `_stitch_preview.png`（1 目を 8 画素に拡大し、布の色で地を塗り、10 目ごとに薄い線）・`_stitch.json`（目の数・色・孤立した目・大きさの表）。
+`pdf` を付けると `_stitch.pdf`（印刷用の図案。英語。`pdf.py`）も出す（付けないときは前とバイト単位で同じ）。
 
 32 ビット（Pyodide）でも動くように、`np.bincount`・`np.repeat` などは使わない（数えるのは `np.count_nonzero`、拡大は番号の配列で引く）。
 """
@@ -72,6 +73,8 @@ class StitchSettings:
     floss: tuple[str | None, ...] | None = None   # 糸の番号（柄, 縁, 地）。空は None
     border_color: str | None = None       # 糸の番号を使わないときの縁の色（#rrggbb）。None は柄と同じ
     fabric: str | None = None             # 布の色（#rrggbb）。None は地の色
+    pdf: bool = False                     # 図案の PDF（_stitch.pdf）も作る
+    pdf_paper: str = "a4"                 # PDF の紙の大きさ（a4・letter）
 
     def validate(self):
         for v, what in ((self.width, "幅"), (self.height, "高さ")):
@@ -99,6 +102,9 @@ class StitchSettings:
             parse_color(self.border_color)
         if self.fabric is not None:
             parse_color(self.fabric)
+        from .pdf import PAPERS
+        if self.pdf_paper not in PAPERS:
+            raise PatternError(f"知らない紙の大きさです: {self.pdf_paper}（{', '.join(PAPERS)} から選ぶ）")
 
 
 def parse_size(text) -> tuple[int, int]:
@@ -123,14 +129,17 @@ def parse_floss(text) -> tuple[str | None, ...] | None:
 
 
 def stitch_from_values(stitch, tile=None, shape=None, border=None, border_color=None, stitch_ground=False,
-                       floss=None, fabric=None) -> StitchSettings | None:
+                       floss=None, fabric=None, pdf=False, pdf_paper=None) -> StitchSettings | None:
     """CLI と画面に共通の組み立て（文字か数から）。stitch が空なら None（ほかの設定が書いてあればエラー）。"""
     if stitch is None or str(stitch).strip() == "":
         used = [n for n, v in (("--stitch-tile", tile), ("--shape", shape), ("--border", border),
-                               ("--border-color", border_color), ("--floss", floss), ("--fabric", fabric))
+                               ("--border-color", border_color), ("--floss", floss), ("--fabric", fabric),
+                               ("--pdf-paper", pdf_paper))
                 if v not in (None, "")]
         if stitch_ground:
             used.append("--stitch-ground")
+        if pdf:
+            used.append("--pdf")
         if used:
             raise PatternError(f"{'・'.join(used)} は --stitch（マス目の目の数）と一緒に使います")
         return None
@@ -150,7 +159,10 @@ def stitch_from_values(stitch, tile=None, shape=None, border=None, border_color=
     b = _int(border, "縁の目の数")
     st = StitchSettings(width=w, height=h, tile=_int(tile, "タイルの大きさ"), shape=(shape or DEFAULT_SHAPE),
                         border=DEFAULT_BORDER if b is None else b, stitch_ground=bool(stitch_ground),
-                        floss=parse_floss(floss), border_color=(border_color or None), fabric=(fabric or None))
+                        floss=parse_floss(floss), border_color=(border_color or None), fabric=(fabric or None),
+                        pdf=bool(pdf), pdf_paper=(pdf_paper or "a4"))
+    if pdf_paper and not st.pdf:
+        raise PatternError("--pdf-paper は --pdf（図案の PDF）と一緒に使います")
     st.validate()
     return st
 
@@ -356,6 +368,8 @@ def make_stitch(key: str, name: str, st: StitchSettings, colors, dot_line: int, 
                         f"刺しにくいので、{out_name}_stitch.json の isolated.positions の場所を見て、直すかそのままにするか決めてください")
 
     names = [out_name + s for s in ("_stitch.png", "_stitch_preview.png", "_stitch.json")]
+    if st.pdf:
+        names.append(out_name + "_stitch.pdf")
     info = {
         "app": "pattern", "kind": "stitch", "version": 1, "motif": key, "name": name,
         "stitch": {"width": st.width, "height": st.height, "total": [tw, th], "shape": st.shape, "border": st.border,
@@ -370,6 +384,12 @@ def make_stitch(key: str, name: str, st: StitchSettings, colors, dot_line: int, 
         "note": SCREEN_NOTE if st.floss else "画面の色は目安です。",
         "files": names,
     }
+    pdf_bytes = None
+    if st.pdf:
+        from . import catalog
+        from .pdf import stitch_pdf
+        pdf_bytes, pdf_record = stitch_pdf(index, palette, info, catalog.load_catalog()[key], st.pdf_paper)
+        info["pdf"] = pdf_record
     if warnings:
         info["warnings"] = warnings
     files = {
@@ -377,6 +397,8 @@ def make_stitch(key: str, name: str, st: StitchSettings, colors, dot_line: int, 
         "_stitch_preview.png": _encode_rgb(preview_rgb(index, palette)),
         "_stitch.json": (json.dumps(info, ensure_ascii=False, indent=2) + "\n").encode("utf-8"),
     }
+    if pdf_bytes is not None:
+        files["_stitch.pdf"] = pdf_bytes
     return files, info, warnings
 
 

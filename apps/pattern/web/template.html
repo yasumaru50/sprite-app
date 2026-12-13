@@ -204,6 +204,10 @@
           <small>空なら ② の柄の色。縁を省くと柄と同じ。画面の色は目安です。</small></div>
       </div>
       <div class="floss-list" id="floss-list"></div>
+      <div class="controls" style="margin-top:8px">
+        <div class="field"><span class="label">図案の PDF</span><label class="radio"><input type="checkbox" id="stitch-pdf"> 印刷用の図案の PDF も作る</label>
+          <small>英語。表紙・色の表と大きさ・色の図・記号の図・利用の決まり（仮の英文。売る前に書き直す）。</small></div>
+      </div>
       <details style="margin-top:8px">
         <summary>詳しく</summary>
         <div class="controls" style="margin-top:8px">
@@ -214,6 +218,8 @@
             <small>#RRGGBB。見るための絵の地の色。</small></div>
           <div class="field"><span class="label">地</span><label class="radio"><input type="checkbox" id="stitch-ground"> 地も刺す</label>
             <small>糸の番号は 柄,縁,地 の 3 つ目に。</small></div>
+          <div class="field"><label for="stitch-pdf-paper">PDF の紙</label><select id="stitch-pdf-paper"></select>
+            <small>図案の PDF を作るときだけ使います。</small></div>
         </div>
       </details>
     </div>
@@ -508,9 +514,11 @@ function buildSettings() {
   $("stitch-shape").value = st.default_shape;
   $("stitch-border").value = st.default_border;
   $("stitch-border").max = st.max_border;
+  for (const p of st.pdf_papers) $("stitch-pdf-paper").append(el("option", { value: p }, p === "a4" ? "A4" : "Letter"));
+  $("stitch-pdf-paper").value = st.default_pdf_paper;
   for (const f of st.floss) $("floss-list").append(el("span", {}, el("span", { class: "chip", style: `background:${f.hex}` }), `${f.code} ${f.name_ja}`));
   $("stitch-on").addEventListener("change", () => { $("stitch-box").hidden = !$("stitch-on").checked; scheduleRun(); });
-  for (const id of ["stitch-size", "stitch-shape", "stitch-border", "stitch-floss", "stitch-tile", "stitch-border-color", "stitch-fabric", "stitch-ground"]) {
+  for (const id of ["stitch-size", "stitch-shape", "stitch-border", "stitch-floss", "stitch-tile", "stitch-border-color", "stitch-fabric", "stitch-ground", "stitch-pdf", "stitch-pdf-paper"]) {
     $(id).addEventListener($(id).tagName === "SELECT" || $(id).type === "checkbox" ? "change" : "input", () => scheduleRun());
   }
   $("cw-paper").value = d.paper;
@@ -582,7 +590,7 @@ function decodeBase64(text) {
   for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
   return out;
 }
-const MIME = { svg: "image/svg+xml", png: "image/png", jpg: "image/jpeg", json: "application/json", md: "text/markdown", zip: "application/zip" };
+const MIME = { svg: "image/svg+xml", png: "image/png", jpg: "image/jpeg", json: "application/json", md: "text/markdown", zip: "application/zip", pdf: "application/pdf" };
 function blobUrl(bytes, name, bucket) {
   const ext = name.split(".").pop().toLowerCase();
   const url = URL.createObjectURL(new Blob([bytes], { type: MIME[ext] || "application/octet-stream" }));
@@ -621,6 +629,7 @@ function currentSettings() {
       floss: $("stitch-floss").value.trim() || null, tile: numOrNull("stitch-tile"),
       border_color: $("stitch-border-color").value.trim() || null, fabric: $("stitch-fabric").value.trim() || null,
       ground: $("stitch-ground").checked };
+    if ($("stitch-pdf").checked) { s.stitch.pdf = true; s.stitch.pdf_paper = $("stitch-pdf-paper").value; }
   }
   return s;
 }
@@ -632,6 +641,7 @@ const FILE_LABELS = [   // 出力名の後ろ → ボタンの言葉
   [".svg", "SVG（1 枚のタイル）"], ["_sheet.svg", "SVG（並べた見本）"], [".png", "PNG（高解像度のタイル）"],
   ["_sample.png", "PNG（並べた見本）"], [".json", "JSON（設定・出典）"], ["_description.md", "説明文の下書き"],
   ["_stitch.png", "マス目（1 目 ＝ 1 画素）"], ["_stitch_preview.png", "マス目（見るための拡大）"], ["_stitch.json", "マス目の JSON（目の数・色・大きさ）"],
+  ["_stitch.pdf", "図案の PDF（印刷用・英語）"],
 ];
 function fileLabel(name, out) {
   const suffix = name.slice(out.length);
@@ -684,7 +694,8 @@ function showResult(r) {
     el("div", { class: "note" }, `SVG ${info.tile.svg[0]} × ${info.tile.svg[1]}・PNG ${info.tile.png[0]} × ${info.tile.png[1]} 画素`
       + (px ? `・ドット絵 ${px} px` : "・ドット絵なし")));
   if (info.stitch) {
-    $("info").append(el("div", {}, `マス目 ${info.stitch.total[0]} × ${info.stitch.total[1]} 目・刺す目 ${info.stitch.stitches}・孤立した目 ${info.stitch.isolated}`));
+    $("info").append(el("div", {}, `マス目 ${info.stitch.total[0]} × ${info.stitch.total[1]} 目・刺す目 ${info.stitch.stitches}・孤立した目 ${info.stitch.isolated}`
+      + (info.stitch.pdf ? `・図案の PDF ${info.stitch.pdf.pages} ページ（${info.stitch.pdf.paper === "a4" ? "A4" : "Letter"}）` : "")));
   }
   const box = $("downloads");
   box.replaceChildren();
