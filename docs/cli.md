@@ -969,6 +969,8 @@ python -m apps.pattern shippo --stitch 60x40 --shape square --border 0 --preset 
 | `--border-color` | 縁の色（`#RRGGBB`。`--floss` を使わないとき）。既定は柄と同じ |
 | `--fabric` | 布の色（`#RRGGBB`。見るための PNG の地と、`_stitch.png` の透明の番号の色）。既定は地の色 |
 | `--stitch-ground` | 地も刺す（既定は刺さない ＝ 布の色のまま） |
+| `--pdf` | 印刷用の図案の PDF（`_stitch.pdf`）も作る（下の「図案の PDF」） |
+| `--pdf-paper` | PDF の紙の大きさ（`a4`（既定）・`letter`）。`--pdf` と一緒に使う |
 | `--stitch-tile` | 並べるタイルの大きさ（目）。既定は 16〜64 目で、この文様に描けて短いほうの辺に 2 回以上並び、幅と高さを割り切るいちばん大きい物（無ければ 16・32・48 のうち使えるいちばん大きい物）。文様のドット絵の決まり（倍数・最小）に合わないときはエラーで近い大きさを出す |
 
 幅・高さがタイルで割り切れないときは、はみ出しを両側に半分ずつにして、近い割り切れる数を警告に出す。`--colorways` とは一緒に使えない。
@@ -982,6 +984,25 @@ python -m apps.pattern shippo --stitch 60x40 --shape square --border 0 --preset 
 | `_stitch.json` | `app`・`kind`（`"stitch"`）・`version`・`motif`・`name`・`stitch`（`width`・`height`・`total`・`shape`・`border`・`tile`・`tile_density`・`ground`（`skipped`／`stitched`））・`fabric`・`brand`（糸の番号を使ったとき `"DMC"`）・`colors`（`index`・`roles`（`ground`・`figure`・`border`）・あれば `floss`・`floss_name`・`floss_name_ja`・`hex`・`stitches`・`isolated`。同じ糸の役目は 1 つにまとめる）・`stitches`・`isolated`（`count`・`positions`（`[x, y]`））・`sizes`（14・16・18 カウントの `inch`・`cm`。縁を含む全体）・`note`・`files`・あれば `warnings` |
 
 孤立した目は、刺す目のうち上下左右ななめの 8 目に同じ色が無い目。あれば警告に出す。
+
+#### 図案の PDF（`--pdf`）
+
+```bash
+python -m apps.pattern seigaiha --stitch 64 --border 2 --floss blanc --pdf --out out/pattern/青海波_刺しゅう
+```
+
+`_stitch.pdf` は `_stitch.json` と同じデータから作る印刷用の図案（`retrocore/pattern/pdf.py`）。画像を貼らずに文字と線で書く（Pattern Keeper などの図案のアプリが記号と格子を読めるように）。
+文字は PDF の標準のフォント（Helvetica。埋め込まない）なので、中は英語。日時を入れず圧縮もしないので、同じ設定なら同じバイト（CLI と画面も同じ）。
+
+| ページ | 中身 |
+| --- | --- |
+| 1 | 表紙: 題名（`catalog.json` の `name_en`）・完成図（色の四角）・目の数・色の数・刺す目の数・難しさ（色 3 つまでで孤立した目が無ければ Beginner、色 8 つまでで孤立した目が 2 % 以下なら Intermediate、ほかは Advanced。自分で決めた目安）・14 カウントの大きさ・布 |
+| 2 | 色の表（記号・色の見本・DMC の番号・名前・目の数・使う所）・孤立した目の数・14／16／18 カウントの仕上がりと布を切る大きさ（周りに 3 インチずつ）・刺し方・文様の意味（`meaning_en`）・「画面と印刷の色は目安」 |
+| 3 | 色付きの図（1 ページに全体。刺さない所は布の色） |
+| 4〜 | 記号の図（白黒。10 目ごとに太線・中心に赤い矢印・10 目ごとの番号）。1 目 7 pt 以上で 1 ページに入れば 1 ページ（青海波 68 × 68 目は A4 で 1 目約 7.2 pt ＝ 約 2.5 mm）、入らなければ 1 目 8 pt で 10 目の区切りでページを分ける（重なりの行は無い） |
+| 最後 | 利用の決まり。**仮の英文**で、「売る前に書き直す」とページに書いてある |
+
+記号は色の番号の順に `X`・`O`・`#`・`+`・… 。`_stitch.json` に `pdf`（`paper`・`pages`・`chart_pages`・`cell_pt`・`level`・`symbols`）が、`.json` の `stitch` に `pdf`（`pages`・`paper`）が足される（`--pdf` のときだけ）。
 
 ### 色違いのまとめ（`--colorways`）
 

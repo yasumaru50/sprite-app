@@ -26,6 +26,7 @@ from .colorways import (DEFAULT_PAPER, DEFAULT_PAPER_REPEAT, MAX_COLORWAYS, MAX_
 from .convert import (COLOR_PRESETS, DEFAULT_PIXEL_SIZES, DEFAULT_PNG_WIDTH, DEFAULT_PRESET, DEFAULT_SIZE,
                       MAX_PIXEL_SIZE, MAX_PNG_WIDTH, PatternError, PatternSettings, hex_color, make_pattern, parse_color)
 from .motifs import MOTIFS
+from .pdf import DEFAULT_PAPER as PDF_DEFAULT_PAPER, PAPERS as PDF_PAPERS
 from .stitch import (DEFAULT_BORDER, DEFAULT_SHAPE, MAX_BORDER, MAX_STITCH, SHAPES, load_floss, stitch_from_values)
 
 # 一覧のまとめ方（画面の見出し, catalog.json の region の始まり）。どれにも合わない文様は「そのほか」に入る
@@ -77,7 +78,8 @@ def spec() -> dict:
         "stitch": {"shapes": [{"key": k, "label": v} for k, v in SHAPES.items()], "default_shape": DEFAULT_SHAPE,
                    "default_border": DEFAULT_BORDER, "max_stitch": MAX_STITCH, "max_border": MAX_BORDER,
                    "floss": [{"code": k, "name": v["name"], "name_ja": v["name_ja"], "hex": v["hex"]}
-                             for k, v in load_floss().items()]},
+                             for k, v in load_floss().items()],
+                   "pdf_papers": list(PDF_PAPERS), "default_pdf_paper": PDF_DEFAULT_PAPER},
     }
 
 
@@ -150,7 +152,8 @@ def settings_from_json(d: dict) -> PatternSettings:
     palette_name・pick = [地の番号, 柄の番号] か null）。
 
     クロスステッチのマス目は stitch = {"size": "64" か "64x48", "tile", "shape", "border", "border_color", "ground"（地も刺す）,
-    "floss": "柄,縁,地", "fabric"}（CLI の --stitch・--stitch-tile・--shape・--border・--border-color・--stitch-ground・--floss・--fabric と同じ）。"""
+    "floss": "柄,縁,地", "fabric", "pdf"（図案の PDF も作る）, "pdf_paper"}（CLI の --stitch・--stitch-tile・--shape・--border・
+    --border-color・--stitch-ground・--floss・--fabric・--pdf・--pdf-paper と同じ）。"""
     s = _base_settings(d)
     mode = d.get("color_mode", "preset")
     if mode == "preset":
@@ -178,7 +181,8 @@ def settings_from_json(d: dict) -> PatternSettings:
     if st:
         s.stitch = stitch_from_values(st.get("size"), tile=st.get("tile"), shape=st.get("shape"), border=st.get("border"),
                                       border_color=st.get("border_color"), stitch_ground=bool(st.get("ground")),
-                                      floss=st.get("floss"), fabric=st.get("fabric"))
+                                      floss=st.get("floss"), fabric=st.get("fabric"), pdf=bool(st.get("pdf")),
+                                      pdf_paper=st.get("pdf_paper"))
     return s
 
 

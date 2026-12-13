@@ -208,6 +208,8 @@ def make_pattern(s: PatternSettings, out_name: str = "pattern") -> PatternResult
     if stitch_info is not None:
         info["stitch"] = {"stitches": stitch_info["stitches"], "isolated": stitch_info["isolated"]["count"],
                           "total": stitch_info["stitch"]["total"]}
+        if "pdf" in stitch_info:
+            info["stitch"]["pdf"] = {"pages": stitch_info["pdf"]["pages"], "paper": stitch_info["pdf"]["paper"]}
     if warnings:
         info["warnings"] = warnings
     files[".json"] = (json.dumps(info, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
