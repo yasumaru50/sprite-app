@@ -6,9 +6,11 @@
 出すファイル（`<出力名>` の後ろ）:
 
 - `_set_cover.png`: 表紙（2000 × 2000 画素の正方形。売り場の商品画像の 1 枚目に使える）。上に文様の名前（漢字と英字）、
-  その下に 4 列 × 3 行の四角に、配色ごとの「刺したように見える見本」（`stitched.py` と同じ 1 目の絵）を並べ、番号と配色の名前を書く。
+  その下に 4 列 × 3 行の四角に、配色ごとの「刺したように見える見本」（`stitched.py` と同じ 1 目の絵）を隙間なく並べる
+  （配色の名前や番号は書かない。番号は左上から右へ、上の行から順で、PDF の配色の表と同じ）。
   見本の四角は、図案と同じタイル・同じ縁の目の数で、四角に切った物（図案の形が円でも四角で見せる）
-- `_set.pdf`: 図案の PDF（英語）。表紙（上の画像）・文様の由来・配色の表（6 通りで 1 ページ）・記号の図・大きさと刺し方・利用の決まり（仮の英文）
+- `_set.pdf`: 図案の PDF（英語）。表紙（上の画像）・文様の由来・配色の表（6 通りで 1 ページ。糸の束の数の目安も）・記号の図・
+  配色ごとの色の図・大きさと用意する物と刺し方・利用の決まり（仮の英文）
 
 文字は、フォントのファイルを読まずに `cover_glyphs.json`（`tools/make_cover_glyphs.py` で作った文字の形。しっぽり明朝・OFL）を
 並べて書く（CLI とブラウザ版で同じバイトにするため）。漢字の形が無い文様は、漢字の行を書かずに警告する。
@@ -36,10 +38,10 @@ GLYPHS_PATH = Path(__file__).with_name("cover_glyphs.json")
 COVER_SIZE = 2000             # 表紙の一辺（画素）
 COVER_PDF_SCALE = 2           # PDF に入れる表紙は 1/2（1000 画素。PDF を小さくするため）
 COLS, ROWS = 4, 3
-CELL_PX = 400                 # 見本の四角の一辺（画素）
-CELL_STITCH_PX = 8            # 見本の 1 目の画素（50 × 50 目）
-GAP_X, ROW_H = 40, 470        # 四角の横の間・1 行の高さ（四角＋名前＋間）
-GRID_TOP = 486
+CELL_PX = 450                 # 見本の四角の一辺（画素）
+CELL_STITCH_PX = 9            # 見本の 1 目の画素（50 × 50 目）
+GAP_X, ROW_H = 0, CELL_PX     # 四角は隙間なくくっつける（四角の中に文字は書かない）
+GRID_TOP = 490
 PAPER = (245, 242, 236)       # 表紙の地（少し温かい白）
 INK = (43, 41, 38)            # 文字（墨色）
 ACCENT = (168, 134, 78)       # 線と番号（くすんだ金）
@@ -201,10 +203,8 @@ def cover_rgb(key: str, meta: dict, cws: list[dict], cell_idx: np.ndarray, title
         x0 = margin + c * (CELL_PX + GAP_X)
         y0 = GRID_TOP + r * ROW_H
         img[y0:y0 + CELL_PX, x0:x0 + CELL_PX] = render_cells(cell_idx, palette_of(cw), CELL_STITCH_PX)
-        draw_text(img, x0, y0 + CELL_PX + 38, f"{cw['no']:02d}", "small", ACCENT, tracking=0.05)
-        draw_text(img, x0 + 52, y0 + CELL_PX + 38, ascii_text(cw["name_en"]), "small", INK)
-    _hline(img, margin, s - margin, 1912, 2, ACCENT)
-    draw_text(img, s / 2, 1962, "PDF pattern  /  digital preview, not a photo  /  no generative AI", "small", MUTED,
+    _hline(img, margin, s - margin, 1882, 2, ACCENT)
+    draw_text(img, s / 2, 1948, "PDF pattern  /  digital preview, not a photo  /  no generative AI", "small", MUTED,
               tracking=0.06, align="center")
     return np.floor(np.clip(img, 0.0, 255.0) + 0.5).astype(np.uint8), warnings
 

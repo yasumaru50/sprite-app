@@ -362,8 +362,8 @@ def _sizes_block(p: Page, y: float, sizes: list[dict], pw: float) -> float:
     return y
 
 
-def _terms_page(pw: float, ph: float) -> Page:
-    """利用の決まり（**仮の英文**。売る前に利用者が書き直す、とページに書く）。"""
+def _terms_page(pw: float, ph: float, extra: tuple[str, ...] = ()) -> Page:
+    """利用の決まり（**仮の英文**。売る前に利用者が書き直す、とページに書く）。extra は後ろに足す行。"""
     p = Page(pw, ph)
     _header(p, "Terms of use (DRAFT)")
     y = MARGIN + 60
@@ -379,6 +379,7 @@ def _terms_page(pw: float, ph: float) -> Page:
         "Do not share, copy, resell or redistribute this PDF or the chart, in whole or in part.",
         "Finished pieces: [the seller decides whether finished pieces may be sold, and writes it here].",
         "Copyright (c) [year] [designer name]. All rights reserved.",
+        *extra,
     ]
     for t in terms:
         p.text(MARGIN + 2, y, "-", size=11)
@@ -545,10 +546,29 @@ def stitch_pdf(index: np.ndarray, palette: list, info: dict, meta: dict, paper: 
 
 SET_SYMBOLS = ("X", "O")      # 柄・縁（配色が違っても記号は同じ）
 SET_PER_PAGE = 6              # 配色の表の 1 ページの数
+STITCHES_PER_SKEIN = 1400     # 糸 1 束（8 m・6 本どり）で刺せる目の数の目安（14 カウント・2 本どり。少なめに見積もる）
+SKEIN_SPARE_TENTHS = 11      # 1 割の余り（10 分の 11 倍）
 
 
 def _dmc(code: str) -> str:
     return code.upper() if code in ("blanc", "ecru") else code
+
+
+def skeins(stitches: int) -> int:
+    """糸の束の数の目安（14 カウント・2 本どり、1 割の余りを足して切り上げ。目が無ければ 0）。"""
+    if stitches <= 0:
+        return 0
+    return max(1, -(-(stitches * SKEIN_SPARE_TENTHS) // (STITCHES_PER_SKEIN * 10)))
+
+
+def _bullets(p: Page, y: float, items, width: float, size: float = 10) -> float:
+    for t in items:
+        p.text(MARGIN + 2, y, "-", size=size)
+        for line in wrap(t, size, width - 14):
+            p.text(MARGIN + 14, y, line, size=size)
+            y += size + 4
+        y += 2
+    return y
 
 
 def _swatch(p: Page, x, y, rgb, size=11.0):
@@ -612,20 +632,19 @@ def set_pdf(index: np.ndarray, colorways: list[dict], counts: dict, info: dict, 
     p.text(MARGIN, y, "What is in this pattern", size=12, bold=True)
     y += 18
     first_cw = 3
+    cell, parts = chart_layout(tw, th, pw, ph)
     chart_page = first_cw + (n_cw + SET_PER_PAGE - 1) // SET_PER_PAGE
+    color_page = chart_page + len(parts)
+    sizes_page = color_page + n_cw
     items = [
-        f"{n_cw} colorways: the fabric and the DMC floss numbers for each one (from page {first_cw}).",
+        (f"{n_cw} colorways: the fabric, the DMC floss numbers and how many skeins you need for each one "
+         f"(from page {first_cw}). They are numbered from left to right and top to bottom, as on the cover."),
         f"One symbol chart for all colorways (page {chart_page}). Stitch X with the pattern floss"
         + (" and O with the border floss" if has_border else "") + " of your colorway.",
-        "Finished sizes, fabric to cut and how to stitch.",
+        f"A color chart for each colorway (pages {color_page}-{color_page + n_cw - 1}), to see how it will look.",
+        f"Finished sizes, fabric to cut, what you need and how to stitch (page {sizes_page}).",
     ]
-    for t in items:
-        p.text(MARGIN + 2, y, "-", size=10)
-        for line in wrap(t, 10, width - 14):
-            p.text(MARGIN + 14, y, line, size=10)
-            y += 14
-        y += 4
-    y += 18
+    y = _bullets(p, y, items, width) + 18
     for t in ("This design was drawn with code from a traditional pattern. No generative AI was used.",
               "The previews are digital images drawn from the chart with the colors of each colorway; they are not photos.",
               "Colors on screen and in print are approximate. Check each floss against a real DMC color card."):
@@ -652,9 +671,13 @@ def set_pdf(index: np.ndarray, colorways: list[dict], counts: dict, info: dict, 
             x = MARGIN + thumb + 18
             p.text(x, y + 20, f"{cw['no']:02d}   {ascii_text(cw['name_en'])}", size=13, bold=True)
             lines = [(None, pal[0], f"Fabric:  {cw['fabric']['name_en']} Aida")]
-            lines.append(("X", pal[1], f"Pattern:  DMC {_dmc(cw['figure']['floss'])}  {cw['figure']['floss_name']}"))
+            sk = skeins(counts["figure"])
+            lines.append(("X", pal[1], (f"Pattern:  DMC {_dmc(cw['figure']['floss'])}  {cw['figure']['floss_name']}"
+                                        f"  -  {sk} skein{'s' if sk > 1 else ''}")))
             if has_border:
-                lines.append(("O", pal[2], f"Border:  DMC {_dmc(cw['border']['floss'])}  {cw['border']['floss_name']}"))
+                sk = skeins(counts["border"])
+                lines.append(("O", pal[2], (f"Border:  DMC {_dmc(cw['border']['floss'])}  {cw['border']['floss_name']}"
+                                            f"  -  {sk} skein{'s' if sk > 1 else ''}")))
             ly = y + 40
             for sym, rgb, text in lines:
                 if sym:
@@ -666,10 +689,11 @@ def set_pdf(index: np.ndarray, colorways: list[dict], counts: dict, info: dict, 
                 ly += 17
             p.lines([(MARGIN, y + row_h - 6, pw - MARGIN, y + row_h - 6)], (200, 200, 200), 0.5)
             y += row_h
+        p.text(MARGIN, ph - MARGIN - 4, f"Skeins: estimate for 14-count Aida with 2 strands, about "
+               f"{_fmt_int(STITCHES_PER_SKEIN)} stitches per 8 m skein, plus 10% spare.", size=8, rgb=(90, 90, 90))
         pages.append(p)
 
     # 4. 記号の図
-    cell, parts = chart_layout(tw, th, pw, ph)
     key = "X = pattern floss" + ("   O = border floss" if has_border else "") + "   (DMC numbers: see Colorways)"
     for i, (c0, r0, cols, rows_) in enumerate(parts, start=1):
         p = Page(pw, ph)
@@ -679,12 +703,32 @@ def set_pdf(index: np.ndarray, colorways: list[dict], counts: dict, info: dict, 
         draw_chart(p, index, ax, ay, cell, c0, r0, cols, rows_, mode="symbol", palette=None, symbols=SET_SYMBOLS)
         pages.append(p)
 
+    # 4b. 配色ごとの色の図（見て確かめる用。図が大きくても 1 ページに収める）
+    ax, ay, aw, ah = chart_area(pw, ph)
+    ccell = min(aw / tw, ah / th, CHART_MAX_CELL)
+    for cw in colorways:
+        pal = [parse_color(cw["fabric"]["hex"]), parse_color(cw["figure"]["hex"]), parse_color(cw["border"]["hex"])]
+        p = Page(pw, ph)
+        sub = f"{cw['fabric']['name_en']} Aida,  X = DMC {_dmc(cw['figure']['floss'])}" + (
+            f",  O = DMC {_dmc(cw['border']['floss'])}" if has_border else "") + ".  To see the colors; stitch from the symbol chart."
+        _header(p, f"Color chart {cw['no']:02d}  -  {ascii_text(cw['name_en'])}", sub)
+        draw_chart(p, index, ax, ay, ccell, 0, 0, tw, th, mode="color", palette=pal, symbols=SET_SYMBOLS)
+        pages.append(p)
+
     # 5. 大きさと刺し方
     p = Page(pw, ph)
     _header(p, "Sizes and how to stitch", f"{short}  -  {tw} x {th} stitches")
     y = MARGIN + 66
     y = _sizes_block(p, y, sizes, pw)
     y += 18
+    p.text(MARGIN, y, "What you need", size=12, bold=True)
+    y += 16
+    y = _bullets(p, y, [
+        "Aida fabric in the color of your colorway, cut to the size in the table above.",
+        "DMC stranded cotton (6-strand floss) in the colors and skeins listed in Colorways.",
+        "A tapestry needle: size 24 for 14-count, size 26 for 16 and 18 count.",
+        "An embroidery hoop or frame, and small sharp scissors.",
+    ], width) + 14
     p.text(MARGIN, y, "How to stitch", size=12, bold=True)
     y += 16
     tips = [
@@ -695,17 +739,14 @@ def set_pdf(index: np.ndarray, colorways: list[dict], counts: dict, info: dict, 
         if info["stitch"]["ground"] == "skipped" else "Every square is stitched.",
         "Use 2 strands on 14 and 16 count, and 1 or 2 strands on 18 count.",
         "Make every top stitch lean the same way so the finished piece looks even.",
+        "Start and end each thread by weaving it under stitches on the back; do not tie knots.",
+        "When you finish, wash gently by hand if needed and press face down on a towel.",
     ]
-    for t in tips:
-        p.text(MARGIN + 2, y, "-", size=10)
-        for line in wrap(t, 10, width - 14):
-            p.text(MARGIN + 14, y, line, size=10)
-            y += 14
-        y += 2
+    _bullets(p, y, tips, width)
     pages.append(p)
 
     # 6. 利用の決まり（仮の英文）
-    pages.append(_terms_page(pw, ph))
+    pages.append(_terms_page(pw, ph, ("Questions: [shop name and how to contact the seller].",)))
 
     for i, pg in enumerate(pages, start=1):
         _footer(pg, short, i, len(pages))
