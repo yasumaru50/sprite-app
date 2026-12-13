@@ -11,6 +11,7 @@
     python -m apps.pattern shippo --colorways-file 配色.txt --paper 0
     python -m apps.pattern seigaiha --stitch 64 --shape circle --border 2 --floss 3750,3865   # クロスステッチのマス目
     python -m apps.pattern seigaiha --stitch 64 --floss blanc --fabric "#1f2a44" --pdf      # 図案の PDF も
+    python -m apps.pattern seigaiha --stitch 64 --floss blanc --fabric "#1f2a44" --stitched both   # 刺したように見える見本画像も
 
 出力（<出力名> は --out。既定 out/pattern/<文様>）:
     <出力名>.svg（1 枚のタイル。つなぎ目なし）・<出力名>_sheet.svg（4 × 4 に並べた見本）・<出力名>.png（高解像度のタイル）・
@@ -19,6 +20,7 @@
     --stitch を付けると、<出力名>_stitch.png（1 画素 ＝ 1 目）・<出力名>_stitch_preview.png（見るための拡大）・
     <出力名>_stitch.json（目の数・色・孤立した目・大きさの表）も
     --pdf も付けると、<出力名>_stitch.pdf（印刷用の図案。英語）も
+    --stitched も付けると、<出力名>_stitched_hoop.png・<出力名>_stitched_plain.png（刺したように見える見本画像）も
 色違いのまとめ（--colorways・--colorways-file。--out はフォルダ。既定 out/pattern/<文様>_colorways）:
     svg/・png/・pixel/<大きさ>/・paper/（デジタルペーパー）・preview.png（番号付きの見本）・colorways.json・description.md
 処理は retrocore.pattern。
@@ -37,6 +39,8 @@ from retrocore.pattern.colorways import (DEFAULT_PAPER, DEFAULT_PAPER_REPEAT, PA
                                          make_colorway_pack, parse_colorway_text, select_colorways, with_swapped, zip_pack)
 from retrocore.pattern.motifs import MOTIFS
 from retrocore.pattern.pdf import DEFAULT_PAPER as PDF_DEFAULT_PAPER, PAPERS as PDF_PAPERS
+from retrocore.pattern.stitched import (CHOICES as STITCHED_CHOICES, DEFAULT_CHOICE as STITCHED_DEFAULT,
+                                        DEFAULT_SIZE as STITCHED_SIZE, SIZE_RANGE as STITCHED_SIZE_RANGE)
 from retrocore.pattern.stitch import (COUNTS, DEFAULT_BORDER, DEFAULT_SHAPE, GRID_EVERY, PREVIEW_SCALE, SHAPES,
                                       load_floss, stitch_from_values)
 from retrocore.sprite.palette import PaletteError, load_palette
@@ -97,6 +101,11 @@ def build_parser() -> argparse.ArgumentParser:
     t.add_argument("--pdf", action="store_true",
                    help="印刷用の図案の PDF（<出力名>_stitch.pdf。英語。表紙・色の表と大きさ・色の図・記号の図・利用の決まり（仮の英文））も作る")
     t.add_argument("--pdf-paper", choices=list(PDF_PAPERS), default=None, help=f"PDF の紙の大きさ。既定 {PDF_DEFAULT_PAPER}")
+    t.add_argument("--stitched", nargs="?", const=STITCHED_DEFAULT, choices=list(STITCHED_CHOICES), default=None,
+                   help="刺したように見える見本画像（売り場の商品画像用）も作る。hoop 刺しゅう枠に入れる（既定）・"
+                        "plain 枠なし（拡大）・both 両方。<出力名>_stitched_hoop.png・_stitched_plain.png")
+    t.add_argument("--stitched-size", type=int, default=None,
+                   help=f"見本画像の一辺の画素（{STITCHED_SIZE_RANGE[0]}〜{STITCHED_SIZE_RANGE[1]}）。既定 {STITCHED_SIZE}")
     t.add_argument("--stitch-tile", type=int, default=None,
                    help="並べるタイルの大きさ（目）。既定は 16〜64 目で、この文様に描けて 2 回以上並び、幅と高さを割り切るいちばん大きい物")
     return p
@@ -136,7 +145,8 @@ def _settings(key: str, args) -> PatternSettings:
 def _stitch(args):
     return stitch_from_values(args.stitch, tile=args.stitch_tile, shape=args.shape, border=args.border,
                               border_color=args.border_color, stitch_ground=args.stitch_ground, floss=args.floss,
-                              fabric=args.fabric, pdf=args.pdf, pdf_paper=args.pdf_paper)
+                              fabric=args.fabric, pdf=args.pdf, pdf_paper=args.pdf_paper, stitched=args.stitched,
+                              stitched_size=args.stitched_size)
 
 
 def pick_colorways(args):
@@ -214,6 +224,10 @@ def run_one(key: str, args, out: Path) -> int:
               f"（{out}_stitch.png ほか）")
         if "pdf" in st:
             print(f"  図案の PDF: {out}_stitch.pdf（{st['pdf']['pages']} ページ・{st['pdf']['paper']}）")
+        if "stitched" in st:
+            sd = st["stitched"]
+            for f in sd["frames"]:
+                print(f"  見本画像: {out}_stitched_{f}.png（{sd['size'][0]} × {sd['size'][1]} 画素・1 目 {sd['cell_px'][f]} 画素）")
     return 0
 
 
