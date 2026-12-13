@@ -330,6 +330,11 @@
       <span class="note" id="palette-save-status" role="status" aria-live="polite"></span>
     </div>
     <small class="help guide" id="palette-save-help" data-guide-extra="save_palette"></small>
+    <div class="actions">
+      <button type="button" class="secondary" id="dl-record" disabled>作り方の記録を保存（ZIP）</button>
+      <span class="note" id="record-status" role="status" aria-live="polite"></span>
+    </div>
+    <small class="help guide" id="record-help" data-guide-extra="record"></small>
 
   </section>
 
@@ -346,7 +351,7 @@
 <script id="worker-src" type="text/plain">
 // ---- Web Worker（変換中も画面が固まらないよう、Python は別のスレッドで動かす） ----
 let pyodide = null;
-let stillForWeb = null, paletteReadForWeb = null, paletteSaveForWeb = null, imageSizeForWeb = null;
+let stillForWeb = null, paletteReadForWeb = null, paletteSaveForWeb = null, imageSizeForWeb = null, recordForWeb = null;
 async function init(indexURL, sources) {
   importScripts(indexURL + "pyodide.js");
   pyodide = await loadPyodide({ indexURL });
@@ -360,11 +365,13 @@ async function init(indexURL, sources) {
   pyodide.runPython([
     "import sys",
     `sys.path.insert(0, "${root}")`,
-    "from retrocore.still.convert import still_for_web, palette_read_for_web, palette_save_for_web, image_size_for_web",
+    "from retrocore.still.convert import still_for_web, palette_read_for_web, palette_save_for_web, image_size_for_web, record_for_web",
     "def still_app_convert(js_bytes, name, settings_json):",
     "    return still_for_web(js_bytes.to_bytes(), name, settings_json)",
     "def still_app_palette_read(js_bytes, name):",
     "    return palette_read_for_web(js_bytes.to_bytes(), name)",
+    "def still_app_record(js_bytes, name, settings_json, palette_name):",
+    "    return record_for_web(js_bytes.to_bytes(), name, settings_json, palette_name)",
     "def still_app_image_size(js_bytes):",
     "    return image_size_for_web(js_bytes.to_bytes())",
   ].join("\n"));
@@ -372,6 +379,7 @@ async function init(indexURL, sources) {
   paletteReadForWeb = pyodide.globals.get("still_app_palette_read");
   paletteSaveForWeb = pyodide.globals.get("palette_save_for_web");
   imageSizeForWeb = pyodide.globals.get("still_app_image_size");
+  recordForWeb = pyodide.globals.get("still_app_record");
 }
 self.onmessage = async (ev) => {
   const msg = ev.data;
@@ -381,6 +389,10 @@ self.onmessage = async (ev) => {
       self.postMessage({ type: "ready", id: msg.id });
     } else if (msg.type === "convert") {
       const json = stillForWeb(new Uint8Array(msg.bytes), msg.name, JSON.stringify(msg.settings));
+      self.postMessage({ type: "result", id: msg.id, result: JSON.parse(json) });
+    } else if (msg.type === "record") {
+      // 作り方の記録: CLI の --record と同じ中身（仕上がりの PNG・JSON と一緒に ZIP にする）
+      const json = recordForWeb(new Uint8Array(msg.bytes), msg.name, JSON.stringify(msg.settings), msg.paletteName || "");
       self.postMessage({ type: "result", id: msg.id, result: JSON.parse(json) });
     } else if (msg.type === "image-size") {
       // 切り抜く範囲の数の元になる、画像の大きさ（Python が読む画素。向きを直す・直さないの両方）
@@ -814,6 +826,9 @@ function clearResult(text) {
   stillPalette.result = null;
   $("dl-palette-gpl").disabled = $("dl-palette-hex").disabled = true;
   $("palette-save-status").textContent = "";
+  lastRun = null;
+  $("dl-record").disabled = true;
+  $("record-status").textContent = "";
   showWarnings([]);
   render();
 }
@@ -1000,11 +1015,9 @@ function startWorker() {
 }
 
 // JSON の preset.changed の項目の名前（画面の言葉）
-const ITEM_NAMES = { orient: "写真の向き", crop: "四角く切り抜く", find_grid: "マス目の決め方", width: "横のマス数", aspect: "比率に合わせて切り抜く",
-  anchor: "切る位置", max_size: "大きさの上限",
-  smooth: "色の塊をまとめる", colors: "色数", four_bit: "4096 色に丸める", keep_darkest: "いちばん暗い色",
-  merge_similar: "似た色をまとめる", dither: "ディザ", tidy_dots: "孤立したドット", tidy_pattern: "模様を整える", outline: "輪郭の線",
-  canvas: "余白（キャンバス）" };
+const ITEM_NAMES = SPEC.item_names;   // 項目の名前（retrocore/still/record.py。作り方の記録と同じ言葉）
+// 作り方の記録に使う、いま出ている結果の元（変換したときの画像・名前・設定・読み込んだパレットの名前）
+let lastRun = null;
 function outName() { return srcFile && srcFile.name ? srcFile.name.replace(/\.[^.]+$/, "") : "still"; }
 
 async function runConvert() {
@@ -1088,6 +1101,8 @@ async function runConvert() {
     }
     stillPalette.result = result.palette.map((p) => p.hex);
     $("dl-palette-gpl").disabled = $("dl-palette-hex").disabled = false;
+    lastRun = { bytes: srcBytes.slice(), name: srcFile.name, settings, paletteName: stillPalette.name || "" };
+    $("dl-record").disabled = false;
     showWarnings(result.warnings);
     render();
     setStatus(`変換しました（${((performance.now() - t0) / 1000).toFixed(1)} 秒）。`, false);
@@ -1142,6 +1157,28 @@ async function paletteSave(ext) {
 }
 $("dl-palette-gpl").addEventListener("click", () => paletteSave("gpl"));
 $("dl-palette-hex").addEventListener("click", () => paletteSave("hex"));
+// 作り方の記録を保存（ZIP）: 同じ設定で変換し直し、仕上がりの PNG・JSON と記録の絵（_record.png）・文（_record.txt）をまとめる
+$("dl-record").addEventListener("click", async () => {
+  if (!lastRun || busy) return;
+  const run = lastRun;
+  $("dl-record").disabled = true;
+  $("record-status").textContent = "作り方の記録を作っています…";
+  try {
+    const { result } = await call({ type: "record", bytes: run.bytes.slice().buffer, name: run.name, settings: run.settings,
+                                    paletteName: run.paletteName });
+    if (!result.ok) { $("record-status").textContent = `作れませんでした: ${result.error}`; return; }
+    const url = URL.createObjectURL(new Blob([decodeBase64(result.zip_base64)], { type: "application/zip" }));
+    const a = document.createElement("a");
+    a.href = url; a.download = result.name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    $("record-status").textContent = `${result.name} を保存しました（中の _record.txt の「用意のしかた」は自分で書き足してください）`;
+  } catch (e) {
+    $("record-status").textContent = `作れませんでした: ${(e && e.detail) || e}`;
+  } finally {
+    $("dl-record").disabled = !lastRun;
+  }
+});
 
 async function boot() {
   setStatus("準備中です。Python（Pyodide）を読み込んでいます（初回は 10〜30 秒ほどかかります）…", true);

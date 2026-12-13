@@ -144,10 +144,10 @@ def test_palette_text_keeps_order():
 
 def test_guide_has_the_extras():
     g = guide.spec()
-    assert set(g["extras"]) == {"palette", "save_palette"}
+    assert set(g["extras"]) == {"palette", "save_palette", "record"}
     text = cli.build_parser().format_help()
     flat = "".join(text.split())
-    for key in ("palette", "save_palette"):
+    for key in ("palette", "save_palette", "record"):
         assert "".join(guide.EXTRAS[key]["lead"].split()) in flat
 
 

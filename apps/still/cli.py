@@ -11,6 +11,7 @@
     python -m apps.still 写真.jpg --mode photo --crop 800,300,1200,900       # 写真の一部（X,Y,幅,高さ）だけを横 320 マスに
     python -m apps.still 部屋.png --save-palette out/still/部屋.gpl           # 使った色を保存（PNG の番号の順）
     python -m apps.still 廊下.png --palette out/still/部屋.gpl                # その色だけで描く（番号がそろう）
+    python -m apps.still 写真.jpg --mode photo --record                      # 作り方の記録（写真_record.png・.txt）も保存
 
 --mode は初めの設定（項目の値の組み合わせ）で、どの値も個別のオプション（項目）で変えられる。
     python -m apps.still 入力.png --mode modern --width 600 --smooth weak     # 今風＋色の塊を弱くまとめる
@@ -31,6 +32,7 @@ from retrocore.still import aspect as aspect_mod
 from retrocore.still import convert as convert_mod
 from retrocore.still import crop as crop_mod
 from retrocore.still import guide
+from retrocore.still import record as record_mod
 from retrocore.still.convert import (DEFAULT_MODE, DITHER_CHOICES, MODES, SMOOTH_CHOICES, StillError, StillSettings,
                                      parse_size)
 
@@ -96,6 +98,8 @@ def build_parser() -> argparse.ArgumentParser:
     pal.add_argument("--palette", type=Path, default=None, metavar="FILE", help=guide.extra_help("palette", ".hex・.gpl・.png"))
     pal.add_argument("--save-palette", type=Path, action="append", default=None, metavar="FILE",
                      help=guide.extra_help("save_palette", ".hex・.gpl。何度でも指定できる"))
+    p.add_argument("--record", action="store_true",
+                   help=guide.extra_help("record", "出力と同じ名前の _record.png・_record.txt"))
     p.add_argument("-q", "--quiet", action="store_true", help="結果の表示を減らす")
     return p
 
@@ -146,7 +150,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"エラー: 入力のファイルがありません: {args.input}", file=sys.stderr)
         return 1
     try:
-        out = convert_mod.convert_still_bytes(args.input.read_bytes(), args.input.name, settings)
+        data = args.input.read_bytes()   # 記録（--record）でも、書き出す前に読んだこのバイト列を使う
+        out = convert_mod.convert_still_bytes(data, args.input.name, settings)
     except StillError as e:
         print(f"エラー（{args.input.name}）: {e}", file=sys.stderr)
         if e.candidates:
@@ -163,6 +168,12 @@ def main(argv: list[str] | None = None) -> int:
     png.write_bytes(out["png"])
     js.write_bytes(out["json"].encode("utf-8"))
     info = out["info"]
+    rec_paths = []
+    if args.record:
+        rec = record_mod.make_record(data, out, png.name, "" if args.palette is None else args.palette.name)
+        rec_paths = [base.parent / n for n in record_mod.record_names(base.name)]
+        rec_paths[0].write_bytes(rec["png"])
+        rec_paths[1].write_bytes(rec["text"].encode("utf-8"))
     for sp in args.save_palette or []:
         sp.parent.mkdir(parents=True, exist_ok=True)
         sp.write_text(convert_mod.palette_text(out["result"].palette, sp.name), encoding="utf-8", newline="\n")
@@ -202,6 +213,8 @@ def main(argv: list[str] | None = None) -> int:
         if args.palette is not None:
             print(f"  パレット {args.palette.name}（{len(info['palette'])} 色。ファイルの順のまま）の色だけで描きました")
         print(f"  → {png}\n  → {js}")
+        for rp in rec_paths:
+            print(f"  → {rp}（作り方の記録）")
         for sp in args.save_palette or []:
             print(f"  → {sp}（パレット {len(info['palette'])} 色。PNG の番号の順）")
     return 0
