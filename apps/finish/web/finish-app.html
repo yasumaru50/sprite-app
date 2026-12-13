@@ -94,6 +94,9 @@
   .tabpanel { margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px dashed var(--line); }
   .toolbar .label { font-weight: 600; min-width: 4.5em; }
   details.more { margin: 0 0 6px; }
+  .anchor { display: inline-grid; grid-template-columns: repeat(3, 24px); gap: 2px; }
+  .anchor button { width: 24px; height: 24px; padding: 0; font-size: 12px; line-height: 1; background: var(--panel); color: var(--muted); border: 1px solid var(--line); }
+  .anchor button[aria-pressed="true"] { background: var(--accent); color: #fff; }
   details.more > summary { font-weight: 400; color: var(--muted); font-size: 0.9em; }
   details.more[open] > summary { margin-bottom: 6px; }
   .frames { display: flex; gap: 6px; overflow-x: auto; padding: 4px 2px 8px; }
@@ -124,6 +127,9 @@
       <input id="open-file" type="file" accept=".png,image/png,.json,application/json" hidden>
       <button id="save-png" type="button" class="secondary" disabled>PNG で保存</button>
       <button id="save-work" type="button" class="secondary" disabled>作業のファイルを保存</button>
+      <label class="check" title="PNG・GIF を、ドットを何倍にして書き出すか（ぼかさずに拡大する。作業のファイルはいつも 1 倍）">書き出す大きさ <select id="out-scale">
+        <option value="1" selected>1 倍</option><option value="2">2 倍</option><option value="3">3 倍</option><option value="4">4 倍</option>
+        <option value="5">5 倍</option><option value="6">6 倍</option><option value="8">8 倍</option><option value="10">10 倍</option></select></label>
       <span class="note">PNG（パレットつき・256 色まで）か、このアプリで保存した作業のファイル（.finish.json）を開けます。絵の上へドラッグしても開けます。</span>
     </div>
     <div id="msg" class="message" hidden></div>
@@ -164,6 +170,23 @@
           </div>
           <p class="note">「範囲を選ぶ」（S）で囲んでから使います。囲んだ中をドラッグ・矢印キーで動かせて、回した物も浮いたまま動かせます（Enter で決める・Esc でやめる。空いた所は今の色）。
             回すのは何度でも、もとの形から回し直すので崩れません。1 段明るく・暗くは、範囲の色をパレットの中で近い色のうち 1 段明るい（暗い）色に変えます（範囲が無ければ絵の全部）。</p>
+        </details>
+        <details class="more" id="rs-box">
+          <summary>絵の大きさ（余白を足す・切る）</summary>
+          <div class="toolbar">
+            <label class="check">幅 <input type="number" id="rs-w" min="1" max="4096" step="1" style="width:5em"></label>
+            <label class="check">高さ <input type="number" id="rs-h" min="1" max="4096" step="1" style="width:5em"></label>
+            <span class="anchor" id="rs-anchor" role="radiogroup" aria-label="絵を置く場所">
+              <button type="button" data-a="0,0" title="左上">↖</button><button type="button" data-a="1,0" title="上">↑</button><button type="button" data-a="2,0" title="右上">↗</button>
+              <button type="button" data-a="0,1" title="左">←</button><button type="button" data-a="1,1" title="真ん中" aria-pressed="true">●</button><button type="button" data-a="2,1" title="右">→</button>
+              <button type="button" data-a="0,2" title="左下">↙</button><button type="button" data-a="1,2" title="下">↓</button><button type="button" data-a="2,2" title="右下">↘</button>
+            </span>
+            <label class="check">余白 <select id="rs-fill"><option value="trans" selected>透明</option><option value="cur">今の色</option></select></label>
+            <button type="button" class="small" id="rs-apply" disabled>大きさを変える</button>
+          </div>
+          <p class="note">絵を 3×3 のどこに置くかを選び、新しい幅と高さにします（全部のコマ）。大きくすると余白を足し、小さくするとはみ出た所を切ります。
+            余白の「透明」は、透明の番号が無ければパレットに足します。ドットと色は変わりません。「元に戻す」で戻せます。
+            アイコンなどに使うときは、ここで大きさを合わせてから、上の「書き出す大きさ」で 2 倍・4 倍などにします（123×90 → 200×200 → 2 倍で 400×400）。</p>
         </details>
       </div>
 
@@ -777,6 +800,29 @@ function loadDoc(d) {
     for (const [id, key] of [["time-steps", "steps"], ["mk-ms", "step_ms"], ["time-hold", "hold_ms"]]) if (d.time[key]) $(id).value = String(d.time[key]);
     if (typeof d.time.loop === "boolean") $("time-loop").checked = d.time.loop;
   }
+  setupCanvases();
+  undoStack = []; redoStack = [];
+  previewPal = null; rectSel = null; drag = null; sel = null; spLight = null; floatSel = null; pivot = null; pickPivot = false; pickChar = false;
+  cur = opaqueIndices()[0] ?? 0;
+  dirty = false;
+  $("empty").hidden = true;
+  for (const id of ["save-png", "save-work", "save-gif", "key-add", "fr-dup", "fr-play", "sp-make", "sp-light-cur", "st-up", "st-down", "cb-copy", "cb-cut", "cb-paste", "rot-left", "rot-right", "rot-pivot", "rot-pivot-reset", "ch-load", "sw-add", "sw-clear", "sw-make", "pal-trans", "pal-corners", "fr-ms", "fr-ms-all", "pal-load", "pal-gpl", "pal-hex", "pal-reset", "tone-preview", "cur-color", "cur-hex", "cur-apply", "rs-apply"])
+    $(id).disabled = false;
+  updateSize();
+  fitView();
+  renderAll();
+  buildPalette();
+  buildFrames();
+  buildKeys();
+  updateSparkle();
+  swList = []; updateSwap();
+  updateChar();
+  updateTransButtons();
+  updateButtons();
+  updateTone();
+}
+// 今の大きさ（doc.w・doc.h）で、表示に使う画面外のキャンバスを作り直す
+function setupCanvases() {
   onionCanvas = document.createElement("canvas");
   onionCanvas.width = doc.w; onionCanvas.height = doc.h;
   off = document.createElement("canvas");
@@ -793,25 +839,10 @@ function loadDoc(d) {
     for (let k = 0; k < doc.origPix.length; k++) bu[k] = lut[doc.origPix[k]];
     bctx.putImageData(bd, 0, 0);
   }
-  undoStack = []; redoStack = [];
-  previewPal = null; rectSel = null; drag = null; sel = null; spLight = null; floatSel = null; pivot = null; pickPivot = false; pickChar = false;
-  cur = opaqueIndices()[0] ?? 0;
-  dirty = false;
-  $("empty").hidden = true;
-  for (const id of ["save-png", "save-work", "save-gif", "key-add", "fr-dup", "fr-play", "sp-make", "sp-light-cur", "st-up", "st-down", "cb-copy", "cb-cut", "cb-paste", "rot-left", "rot-right", "rot-pivot", "rot-pivot-reset", "ch-load", "sw-add", "sw-clear", "sw-make", "pal-trans", "pal-corners", "fr-ms", "fr-ms-all", "pal-load", "pal-gpl", "pal-hex", "pal-reset", "tone-preview", "cur-color", "cur-hex", "cur-apply"])
-    $(id).disabled = false;
+}
+function updateSize() {
   $("st-size").innerHTML = `<b>${doc.w}×${doc.h}</b> ドット・${doc.pal.length} 色`;
-  fitView();
-  renderAll();
-  buildPalette();
-  buildFrames();
-  buildKeys();
-  updateSparkle();
-  swList = []; updateSwap();
-  updateChar();
-  updateTransButtons();
-  updateButtons();
-  updateTone();
+  $("rs-w").value = String(doc.w); $("rs-h").value = String(doc.h);
 }
 
 // ---- 表示 ----
@@ -1030,7 +1061,9 @@ stage.addEventListener("wheel", (e) => {
 }, { passive: false });
 
 // ---- 元に戻す ----
-function snapshot() { return { frames: doc.frames.map((f) => ({ pix: f.pix.slice(), ms: f.ms })), fi: doc.fi, pal: copyPal(doc.pal) }; }
+function snapshot() {
+  return { frames: doc.frames.map((f) => ({ pix: f.pix.slice(), ms: f.ms })), fi: doc.fi, pal: copyPal(doc.pal), w: doc.w, h: doc.h, origPix: doc.origPix };
+}
 function pushUndo(snap) {
   undoStack.push(snap);
   if (undoStack.length > UNDO_LIMIT) undoStack.shift();
@@ -1040,7 +1073,9 @@ function pushUndo(snap) {
 }
 function restore(s) {
   const palChanged = s.pal.some((c, i) => rgbHex(c) !== rgbHex(doc.pal[i]));
+  const sized = s.w !== doc.w || s.h !== doc.h;
   doc.frames = s.frames; doc.fi = Math.min(s.fi, s.frames.length - 1); doc.pix = doc.frames[doc.fi].pix; doc.pal = s.pal;
+  if (sized) { doc.w = s.w; doc.h = s.h; doc.origPix = s.origPix; sel = null; rectSel = null; setupCanvases(); updateSize(); fitView(); }
   previewPal = null;
   buildFrames();
   renderAll();
@@ -1686,7 +1721,7 @@ $("save-gif").addEventListener("click", () => {
   if (!doc) return;
   finishColorEdit();
   if (previewPal && !confirm("色調の見本はまだ決まっていません。見本の前の色で保存しますか？")) return;
-  download(new Blob([encodeGif(doc.w, doc.h, doc.frames, doc.pal, doc.trans)], { type: "image/gif" }), stem(doc.name) + "_finish.gif");
+  download(new Blob([scaledGif(doc.frames)], { type: "image/gif" }), stem(doc.name) + "_finish" + scaleTag() + ".gif");
   if (doc.frames.length === 1) showMsg("コマが 1 つなので、動かない GIF になりました。動かすには「コマを複製」して、2 コマ目を塗り替えてください。", "info");
 });
 
@@ -2164,6 +2199,19 @@ function updateTransButtons() {
   $("pal-trans").hidden = !doc || doc.trans !== null;
   $("pal-corners").hidden = !doc;
 }
+// 透明の番号をパレットの終わりに足す（足せないときは false）
+function addTransIndex() {
+  if (doc.trans !== null) return true;
+  if (doc.pal.length >= MAX_COLORS) { showMsg("パレットが 256 色でいっぱいなので、透明の色を足せません。", "warn"); return false; }
+  const add = (pal) => pal.push([0, 0, 0]);
+  doc.trans = doc.pal.length;
+  add(doc.pal); add(doc.origPal);
+  doc.keys.forEach((k) => add(k.pal));
+  [...undoStack, ...redoStack].forEach((s) => add(s.pal));
+  dirty = true;
+  buildPalette(); buildKeys(); buildFrames(); renderAll(); updateTransButtons();
+  return true;
+}
 $("pal-trans").addEventListener("click", () => {
   if (!doc || doc.trans !== null) return;
   if (doc.pal.length >= MAX_COLORS) { showMsg("パレットが 256 色でいっぱいなので、透明の色を足せません。", "warn"); return; }
@@ -2433,13 +2481,65 @@ $("time-play").addEventListener("click", () => {
   };
   step();
 });
+// ---- 絵の大きさ（余白を足す・切る）と、書き出す大きさ ----
+let rsAnchor = [1, 1];
+document.querySelectorAll("#rs-anchor button").forEach((b) => b.addEventListener("click", () => {
+  rsAnchor = b.dataset.a.split(",").map(Number);
+  document.querySelectorAll("#rs-anchor button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+}));
+function padPix(pix, w, h, W, H, ox, oy, fill) {
+  const out = new Uint8Array(W * H).fill(fill);
+  for (let y = 0; y < h; y++) {
+    const ty = y + oy;
+    if (ty < 0 || ty >= H) continue;
+    const x0 = Math.max(0, -ox), x1 = Math.min(w, W - ox);
+    if (x1 > x0) out.set(pix.subarray(y * w + x0, y * w + x1), ty * W + x0 + ox);
+  }
+  return out;
+}
+function resizeDoc(W, H, anchor, fillMode) {
+  if (!doc) return;
+  W = Math.round(W); H = Math.round(H);
+  if (!(W >= 1 && H >= 1 && W <= 4096 && H <= 4096)) { showMsg("幅と高さは 1〜4096 ドットにしてください。", "warn"); return; }
+  if (W === doc.w && H === doc.h) { showMsg("大きさが今と同じです。", "info"); return; }
+  stopPlay(); stopTime(); commitFloat(); cancelTone(); finishColorEdit();
+  if (fillMode === "trans" && !addTransIndex()) return;
+  const fill = fillMode === "trans" ? doc.trans : cur;
+  const ox = Math.floor((W - doc.w) * anchor[0] / 2), oy = Math.floor((H - doc.h) * anchor[1] / 2);
+  const snap = snapshot(), w = doc.w, h = doc.h;
+  doc.frames = doc.frames.map((f) => ({ pix: padPix(f.pix, w, h, W, H, ox, oy, fill), ms: f.ms }));
+  doc.origPix = padPix(doc.origPix, w, h, W, H, ox, oy, fill);
+  doc.w = W; doc.h = H; doc.pix = doc.frames[doc.fi].pix;
+  sel = null; rectSel = null;
+  pushUndo(snap);
+  setupCanvases(); updateSize(); fitView();
+  buildFrames(); renderAll(); updateCurrent(); updateSparkle();
+  showMsg(`絵の大きさを ${w}×${h} から ${W}×${H} ドットにしました。`, "info");
+}
+$("rs-apply").addEventListener("click", () => resizeDoc(+$("rs-w").value, +$("rs-h").value, rsAnchor, $("rs-fill").value));
+function outScale() { return Math.max(1, Math.min(10, Math.round(+$("out-scale").value || 1))); }
+function scalePix(pix, w, h, n) {
+  if (n === 1) return pix;
+  const W = w * n, out = new Uint8Array(W * h * n), row = new Uint8Array(W);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) row.fill(pix[y * w + x], x * n, x * n + n);
+    for (let k = 0; k < n; k++) out.set(row, (y * n + k) * W);
+  }
+  return out;
+}
+const scaleTag = () => (outScale() > 1 ? `_x${outScale()}` : "");
+function scaledGif(frames) {
+  const n = outScale();
+  return encodeGif(doc.w * n, doc.h * n, n === 1 ? frames : frames.map((f) => ({ ...f, pix: scalePix(f.pix, doc.w, doc.h, n) })), doc.pal, doc.trans);
+}
+
 $("time-gif").addEventListener("click", () => {
   if (!doc || doc.keys.length < 2) return;
   stopTime();
   finishColorEdit();
   const seq = checkedTimeline();
   if (!seq) return;
-  download(new Blob([encodeGif(doc.w, doc.h, seq, doc.pal, doc.trans)], { type: "image/gif" }), stem(doc.name) + "_time.gif");
+  download(new Blob([scaledGif(seq)], { type: "image/gif" }), stem(doc.name) + "_time" + scaleTag() + ".gif");
 });
 
 // ---- 開く・保存のボタン ----
@@ -2450,8 +2550,8 @@ $("save-png").addEventListener("click", async () => {
   finishColorEdit();
   if (previewPal && !confirm("色調の見本はまだ決まっていません。見本の前の色で保存しますか？")) return;
   try {
-    const tag = doc.frames.length > 1 ? `_finish_${doc.fi + 1}.png` : "_finish.png";
-    download(await encodeIndexedPng(doc.w, doc.h, doc.pix, doc.pal, doc.trans), stem(doc.name) + tag);
+    const tag = (doc.frames.length > 1 ? `_finish_${doc.fi + 1}` : "_finish") + scaleTag() + ".png", n = outScale();
+    download(await encodeIndexedPng(doc.w * n, doc.h * n, scalePix(doc.pix, doc.w, doc.h, n), doc.pal, doc.trans), stem(doc.name) + tag);
     dirty = false;
   } catch (e) {
     showMsg("PNG を作れませんでした：" + (e && e.message ? e.message : e), "error");
@@ -2476,8 +2576,9 @@ window.finishApp = {
   openBytes: (bytes, name) => openFile(new File([bytes], name)),
   state: () => doc && { w: doc.w, h: doc.h, pal: doc.pal.map(rgbHex), trans: doc.trans, pix: Array.from(doc.pix),
                         cur, zoom, fi: doc.fi, nframes: doc.frames.length, preview: previewPal && previewPal.map(rgbHex), undo: undoStack.length, redo: redoStack.length },
-  gifBytes: () => encodeGif(doc.w, doc.h, doc.frames, doc.pal, doc.trans),
-  timeGifBytes: () => encodeGif(doc.w, doc.h, timeline(), doc.pal, doc.trans),
+  gifBytes: () => scaledGif(doc.frames),
+  timeGifBytes: () => scaledGif(timeline()),
+  resize: (w, h, ax, ay, fill) => resizeDoc(w, h, [ax, ay], fill),
   makeSparkle: (seed) => makeSparkle(seed),
   stepRange: (dir) => stepRange(dir),
   floating: () => !!floatSel,
@@ -2492,7 +2593,7 @@ window.finishApp = {
   setSel: (r) => { sel = r; updateSparkle(); requestDraw(); },
   timeline: () => timeline().map((f) => ({ fi: f.fi, ms: f.ms, pal: f.pal.map(rgbHex) })),
   frames: () => doc.frames.map((f) => ({ ms: f.ms, pix: Array.from(f.pix) })),
-  pngBytes: async () => new Uint8Array(await (await encodeIndexedPng(doc.w, doc.h, doc.pix, doc.pal, doc.trans)).arrayBuffer()),
+  pngBytes: async () => { const n = outScale(); return new Uint8Array(await (await encodeIndexedPng(doc.w * n, doc.h * n, scalePix(doc.pix, doc.w, doc.h, n), doc.pal, doc.trans)).arrayBuffer()); },
   workJson: () => workJson(),
   paletteText: (ext) => { const cols = opaqueIndices().map((i) => doc.pal[i]); return ext === ".gpl" ? formatGpl(cols, stem(doc.name)) : formatHex(cols); },
   toImageScreen: (x, y) => { const r = stage.getBoundingClientRect(); return { x: r.left + panX + (x + 0.5) * zoom, y: r.top + panY + (y + 0.5) * zoom }; },

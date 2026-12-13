@@ -117,3 +117,9 @@ def test_html_has_tabs_and_one_frame_time():
         assert f'id="{id_}"' in html
     for old in ("sp-ms", "sw-ms", "time-step"):
         assert f'id="{old}"' not in html
+
+
+def test_html_has_resize_and_output_scale():
+    html = _html()
+    for id_ in ("rs-w", "rs-h", "rs-anchor", "rs-fill", "rs-apply", "out-scale"):
+        assert f'id="{id_}"' in html
