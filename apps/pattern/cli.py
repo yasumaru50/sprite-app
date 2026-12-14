@@ -9,6 +9,7 @@
     python -m apps.pattern seigaiha --colorways all --zip         # 色違いをまとめて（→ out/pattern/seigaiha_colorways/）
     python -m apps.pattern asanoha --colorways wa --swap --out out/pattern/麻の葉_和の色
     python -m apps.pattern shippo --colorways-file 配色.txt --paper 0
+    python -m apps.pattern seigaiha --colorways wa --texture 1024,2048 --paper 0   # 3D（VRChat・lilToon）の生地テクスチャも
     python -m apps.pattern seigaiha --stitch 64 --shape circle --border 2 --floss 3750,3865   # クロスステッチのマス目
     python -m apps.pattern seigaiha --stitch 64 --floss blanc --fabric "#1f2a44" --pdf      # 図案の PDF も
     python -m apps.pattern seigaiha --stitch 64 --floss blanc --fabric "#1f2a44" --stitched both   # 刺したように見える見本画像も
@@ -21,8 +22,11 @@
     <出力名>_stitch.json（目の数・色・孤立した目・大きさの表）も
     --pdf も付けると、<出力名>_stitch.pdf（印刷用の図案。英語）も
     --stitched も付けると、<出力名>_stitched_hoop.png・<出力名>_stitched_plain.png（刺したように見える見本画像）も
+    --texture 1024,2048 を付けると、<出力名>_tex1024_color.png・_normal.png・_height.png（3D 用の生地のテクスチャ。正方形で
+    つなぎ目なし）と <出力名>_tex_preview.png（光を当てた板の見本）も
 色違いのまとめ（--colorways・--colorways-file。--out はフォルダ。既定 out/pattern/<文様>_colorways）:
     svg/・png/・pixel/<大きさ>/・paper/（デジタルペーパー）・preview.png（番号付きの見本）・colorways.json・description.md
+    --texture を付けると texture/<大きさ>/（配色ごとの色と、共通の normal.png・height.png）・texture_preview.png も
 処理は retrocore.pattern。
 """
 
@@ -38,6 +42,7 @@ from retrocore.pattern.convert import (COLOR_PRESETS, DEFAULT_PNG_WIDTH, DEFAULT
 from retrocore.pattern.colorways import (DEFAULT_PAPER, DEFAULT_PAPER_REPEAT, PAPER_FORMATS, SETS, load_colorways,
                                          make_colorway_pack, parse_colorway_text, select_colorways, with_swapped, zip_pack)
 from retrocore.pattern.motifs import MOTIFS
+from retrocore.pattern.texture import MAX_REPEAT as TEXTURE_MAX_REPEAT
 from retrocore.pattern.pdf import DEFAULT_PAPER as PDF_DEFAULT_PAPER, PAPERS as PDF_PAPERS
 from retrocore.pattern.stitched import (CHOICES as STITCHED_CHOICES, DEFAULT_CHOICE as STITCHED_DEFAULT,
                                         DEFAULT_SIZE as STITCHED_SIZE, SIZE_RANGE as STITCHED_SIZE_RANGE)
@@ -88,6 +93,16 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("--paper-format", choices=PAPER_FORMATS, default=PAPER_FORMATS[0],
                    help="デジタルペーパーの形式。既定 png（2 色の絵なので JPG より小さく、色が崩れない）")
     c.add_argument("--zip", action="store_true", help="まとめたフォルダを 1 つの ZIP にもする（フォルダの横に <フォルダ名>.zip）")
+    x = p.add_argument_group("3D 用の生地のテクスチャ（VRChat の lilToon・Unity・Blender。色・ノーマルマップ・ハイトマップ）")
+    x.add_argument("--texture", default=None, metavar="大きさ",
+                   help="正方形のテクスチャの一辺（画素）をカンマで。例 1024,2048。色違いのまとめでは、ノーマル・ハイトは共通の 1 枚")
+    x.add_argument("--texture-repeat", type=int, default=1,
+                   help=f"テクスチャの横にタイルを最低いくつ並べるか（1〜{TEXTURE_MAX_REPEAT}）。既定 1。"
+                        "縦横の比が 1 でない文様は、正方形に近くなる数を自動で選ぶ")
+    x.add_argument("--normal-strength", type=float, default=1.0, help="ノーマルマップの凹凸の強さ。既定 1")
+    x.add_argument("--normal-dx", action="store_true",
+                   help="ノーマルマップを DirectX 形式に（緑を反転。Unreal など）。既定は OpenGL 形式（Unity・lilToon・Blender）")
+    x.add_argument("--sunken", action="store_true", help="柄を低く（彫ったように）する。既定は柄を高く（刺しゅう・織りのように）")
     t = p.add_argument_group("クロスステッチのマス目（1 画素 ＝ 1 目。--colorways とは一緒に使えない）")
     t.add_argument("--stitch", default=None, metavar="目の数",
                    help="マス目の目の数。64 か 64x48（幅 x 高さ）。ドット絵のタイル（1 ドット ＝ 1 目）を並べて作る")
@@ -158,7 +173,10 @@ def print_list():
 
 def _settings(key: str, args) -> PatternSettings:
     return PatternSettings(motif=key, size=args.size, line=args.line, density=args.density, dot_line=args.dot_line,
-                           pixel_sizes=_ints(args.pixel_sizes, "--pixel-sizes"), png_width=args.png_width)
+                           pixel_sizes=_ints(args.pixel_sizes, "--pixel-sizes"), png_width=args.png_width,
+                           textures=_ints(args.texture, "--texture") if args.texture else (),
+                           texture_repeat=args.texture_repeat, normal_strength=args.normal_strength,
+                           normal_dx=args.normal_dx, sunken=args.sunken)
 
 
 def _stitch(args):
@@ -200,6 +218,10 @@ def run_pack(key: str, args, cws, folder: Path) -> int:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
     msg = f"{pack.info['name']}: {len(cws)} 通りの配色を {folder}/ に（{len(pack.files)} ファイル）"
+    tex = pack.info["settings"].get("texture")
+    if tex:
+        msg += (f"・生地のテクスチャ {'・'.join(str(z) for z in tex['sizes'])} px（タイル {tex['tiles'][0]} × {tex['tiles'][1]} 個"
+                f"・伸び縮み {tex['stretch_pct']}%）")
     if args.zip:
         zpath = folder.parent / (folder.name + ".zip")
         zpath.write_bytes(zip_pack(pack.files, folder.name))
@@ -238,6 +260,10 @@ def run_one(key: str, args, out: Path) -> int:
         (out.parent / (out.name + suffix)).write_bytes(data)
     print(f"{res.info['name']}: {out}.svg ほか {len(res.files)} ファイル（地 {res.info['colors']['ground']}・"
           f"柄 {res.info['colors']['figure']}）")
+    if "texture" in res.info:
+        tx = res.info["texture"]
+        print(f"  生地のテクスチャ: {out}_tex<大きさ>_color.png・_normal.png・_height.png（{'・'.join(str(z) for z in tx['sizes'])} px・"
+              f"タイル {tx['tiles'][0]} × {tx['tiles'][1]} 個・伸び縮み {tx['stretch_pct']}%）・{out}_tex_preview.png")
     if "stitch" in res.info:
         st = res.info["stitch"]
         print(f"  マス目: {st['total'][0]} × {st['total'][1]} 目・刺す目 {st['stitches']}・孤立した目 {st['isolated']}"

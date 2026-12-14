@@ -93,6 +93,11 @@ class PatternSettings:
     pick: tuple[int, int] | None = None
     palette_name: str | None = None       # JSON に書くパレットのファイル名
     stitch: object = None                 # クロスステッチのマス目（stitch.StitchSettings）。None は作らない
+    textures: tuple[int, ...] = ()        # 3D 用の生地のテクスチャ（色・ノーマル・ハイト）の大きさ（画素）。空なら作らない
+    texture_repeat: int = 1               # テクスチャの横にタイルを最低いくつ並べるか
+    normal_strength: float = 1.0          # ノーマルマップの凹凸の強さ
+    normal_dx: bool = False               # ノーマルマップを DirectX 形式に（既定は OpenGL 形式。Unity・lilToon）
+    sunken: bool = False                  # ハイトマップで柄を低く（既定は柄を高く）
 
     def validate(self):
         if self.motif not in MOTIFS:
@@ -116,6 +121,16 @@ class PatternSettings:
             raise PatternError("色の直接の指定と、パレットのファイルは一緒に使えません")
         if self.stitch is not None:
             self.stitch.validate()
+        if self.textures:
+            from .texture import MAX_REPEAT, TextureError, validate_sizes
+            try:
+                validate_sizes(self.textures)
+            except TextureError as e:
+                raise PatternError(str(e)) from None
+            if not 1 <= self.texture_repeat <= MAX_REPEAT:
+                raise PatternError(f"--texture-repeat は 1〜{MAX_REPEAT} にしてください")
+            if not 0 < self.normal_strength <= 10:
+                raise PatternError("--normal-strength は 0 より大きく 10 以下にしてください")
 
     def resolve_colors(self) -> tuple[tuple, tuple]:
         if self.palette is not None:
@@ -185,6 +200,13 @@ def make_pattern(s: PatternSettings, out_name: str = "pattern") -> PatternResult
                                                                  s.density, out_name)
         files.update(stitch_files)
         warnings += stitch_warnings
+    texture_info = None
+    if s.textures:
+        from .texture import make_textures
+        tex_files, texture_info = make_textures(vec, colors, s.textures, s.texture_repeat, s.normal_strength,
+                                                s.normal_dx, s.sunken)
+        for k, data in tex_files.items():           # "1024/color.png" → "_tex1024_color.png"・"preview.png" → "_tex_preview.png"
+            files["_tex" + k.replace("/", "_") if "/" in k else "_tex_" + k] = data
     names = [out_name + k for k in files] + [out_name + ".json", out_name + "_description.md"]
     colors_hex = [hex_color(c) for c in colors]
     settings = {"motif": s.motif, "size": s.size, "density": density, "line": line_pct, "dot_line": s.dot_line,
@@ -218,6 +240,8 @@ def make_pattern(s: PatternSettings, out_name: str = "pattern") -> PatternResult
             ss = stitch_info["set"]
             info["stitch"]["set"] = {"name": ss["name"], "count": ss["count"], "pages": ss["pdf"]["pages"],
                                      "paper": ss["pdf"]["paper"], "cover": ss["cover"]["size"]}
+    if texture_info is not None:
+        info["texture"] = texture_info
     if warnings:
         info["warnings"] = warnings
     files[".json"] = (json.dumps(info, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
