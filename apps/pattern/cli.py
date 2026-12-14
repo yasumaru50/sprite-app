@@ -106,6 +106,9 @@ def build_parser() -> argparse.ArgumentParser:
     t.add_argument("--stitched", nargs="?", const=STITCHED_DEFAULT, choices=list(STITCHED_CHOICES), default=None,
                    help="刺したように見える見本画像（売り場の商品画像用）も作る。hoop 刺しゅう枠に入れる（既定）・"
                         "plain 枠なし（拡大）・both 両方。<出力名>_stitched_hoop.png・_stitched_plain.png")
+    t.add_argument("--beads", default=None, metavar="KINDS",
+                   help="ビーズ織りの図案も作る。loom（織機）・brick（ブリック）・peyote（ペヨーテ）・all をコンマで。"
+                        "<出力名>_beads_<編み方>.png（粒の図）・.txt（英語の文字の図案）。--shape square が向く")
     t.add_argument("--stitched-size", type=int, default=None,
                    help=f"見本画像の一辺の画素（{STITCHED_SIZE_RANGE[0]}〜{STITCHED_SIZE_RANGE[1]}）。既定 {STITCHED_SIZE}")
     t.add_argument("--stitch-set", choices=set_names(), default=None,
@@ -163,7 +166,7 @@ def _stitch(args):
                               border_color=args.border_color, stitch_ground=args.stitch_ground, floss=args.floss,
                               fabric=args.fabric, pdf=args.pdf, pdf_paper=args.pdf_paper, stitched=args.stitched,
                               stitched_size=args.stitched_size, stitch_set=args.stitch_set, pdf_shop=args.pdf_shop,
-                              pdf_finished=args.pdf_finished, pdf_contact=args.pdf_contact)
+                              pdf_finished=args.pdf_finished, pdf_contact=args.pdf_contact, beads=args.beads)
 
 
 def pick_colorways(args):
@@ -245,6 +248,8 @@ def run_one(key: str, args, out: Path) -> int:
             sd = st["stitched"]
             for f in sd["frames"]:
                 print(f"  見本画像: {out}_stitched_{f}.png（{sd['size'][0]} × {sd['size'][1]} 画素・1 目 {sd['cell_px'][f]} 画素）")
+        for k, (bw, bh) in st.get("beads", {}).items():
+            print(f"  ビーズの図案（{k}）: {out}_beads_{k}.png・{out}_beads_{k}.txt（{bw} × {bh} 粒）")
         if "set" in st:
             ss = st["set"]
             print(f"  配色の組 {ss['name']}（{ss['count']} 通り）: {out}_set.pdf（{ss['pages']} ページ・{ss['paper']}）・"

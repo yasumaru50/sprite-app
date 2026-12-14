@@ -212,6 +212,8 @@ def make_pattern(s: PatternSettings, out_name: str = "pattern") -> PatternResult
             info["stitch"]["pdf"] = {"pages": stitch_info["pdf"]["pages"], "paper": stitch_info["pdf"]["paper"]}
         if "stitched" in stitch_info:
             info["stitch"]["stitched"] = {k: stitch_info["stitched"][k] for k in ("frames", "size", "cell_px")}
+        if "beads" in stitch_info:
+            info["stitch"]["beads"] = {k: stitch_info["beads"][k]["beads"] for k in stitch_info["beads"]["kinds"]}
         if "set" in stitch_info:
             ss = stitch_info["set"]
             info["stitch"]["set"] = {"name": ss["name"], "count": ss["count"], "pages": ss["pdf"]["pages"],
