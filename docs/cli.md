@@ -965,7 +965,7 @@ python -m apps.pattern shippo --stitch 60x40 --shape square --border 0 --preset 
 | `--stitch` | マス目の目の数（`64` か `64x48`。1〜400）。ドット絵のタイル（1 ドット ＝ 1 目）を並べて作る |
 | `--shape` | `circle`（既定。幅と高さが違うときは楕円）か `square`。中心は図の中心。外は刺さない（透明） |
 | `--border` | 形の外側の縁の目の数（0〜20。既定 2。0 で無し）。全体は 幅 + 縁 × 2 |
-| `--floss 柄,縁,地` | DMC の糸の番号（`retrocore/pattern/floss.json` の 25 色。`list` で一覧）。縁を省くと柄と同じ。地は `--stitch-ground` のときだけ。書かないときは `--preset`・`--colors`・`--palette` の柄の色 |
+| `--floss 柄,縁,地` | DMC の糸の番号（`retrocore/pattern/floss.json` の 48 色。`list` で一覧）。縁を省くと柄と同じ。地は `--stitch-ground` のときだけ。書かないときは `--preset`・`--colors`・`--palette` の柄の色 |
 | `--border-color` | 縁の色（`#RRGGBB`。`--floss` を使わないとき）。既定は柄と同じ |
 | `--fabric` | 布の色（`#RRGGBB`。見るための PNG の地と、`_stitch.png` の透明の番号の色）。既定は地の色 |
 | `--stitch-ground` | 地も刺す（既定は刺さない ＝ 布の色のまま） |
@@ -1027,16 +1027,17 @@ python -m apps.pattern seigaiha --stitch 64 --border 2 --floss blanc,3820 --fabr
 
 ```bash
 python -m apps.pattern seigaiha --stitch 64 --border 2 --stitch-set wa12 --out out/pattern/青海波_12配色
+python -m apps.pattern shippo --stitch 64 --border 2 --stitch-set shippo12 --out out/pattern/七宝_12配色
 ```
 
 | オプション | 中身 |
 | --- | --- |
-| `--stitch-set 名前` | 配色の組（`retrocore/pattern/stitch_sets.json`。今は `wa12`（和の 12 配色）だけ）の全部の配色で、図案の PDF `_set.pdf`（英語）と表紙 `_set_cover.png`（2000 × 2000 画素）も作る。布と糸は組で決まるので `--floss`・`--fabric`・`--border-color`・`--stitch-ground` とは一緒に使えない。ほかの出力（`_stitch.png` など。`--pdf`・`--stitched` も）は組の 1 番の配色で作る。紙は `--pdf-paper` |
+| `--stitch-set 名前` | 配色の組（`retrocore/pattern/stitch_sets.json`。`wa12`（和の 12 配色）と、文様ごとの `asanoha12`・`shippo12`・`uroko12`・`yagasuri12`）の全部の配色で、図案の PDF `_set.pdf`（英語）と表紙 `_set_cover.png`（2000 × 2000 画素）も作る。布と糸は組で決まるので `--floss`・`--fabric`・`--border-color`・`--stitch-ground` とは一緒に使えない。ほかの出力（`_stitch.png` など。`--pdf`・`--stitched` も）は組の 1 番の配色で作る。紙は `--pdf-paper`。組に `motif` があればその文様のために選んだ組（ほかの文様に使うと警告）、`tile` があれば `--stitch-tile` を書かないときのタイルの大きさ（七宝・鱗は 16 目） |
 
 表紙: 上に文様の名前（漢字と英字）・「CROSS STITCH PATTERN - 12 COLORWAYS」、その下に 4 列 × 3 行の四角に配色ごとの見本（図案と同じタイル・同じ縁の目の数を 50 × 50 目の四角に切り、
 `stitched.py` と同じ 1 目の絵で 1 目 9 画素に描く）を隙間なく並べる（配色の名前と番号は書かない。番号は左上から右へ、上の行から順）。いちばん下に「PDF pattern / digital preview, not a photo / no generative AI」。
 文字はフォントのファイルを読まずに `cover_glyphs.json`（`tools/make_cover_glyphs.py` で作った文字の形。しっぽり明朝・SIL OFL 1.1）を並べて書くので、CLI と画面で同じバイト。
-漢字の形が無い文様は、漢字の行を書かずに警告する。
+漢字の形が無い文様は、漢字の行を書かずに警告する（今ある漢字は `stitch_sets.json` の `motifs` の文様: 青海波・麻の葉・七宝・鱗・矢絣）。
 
 | ページ | 中身 |
 | --- | --- |
@@ -1049,7 +1050,7 @@ python -m apps.pattern seigaiha --stitch 64 --border 2 --stitch-set wa12 --out o
 | 次 | 大きさ（14／16／18 カウントと布を切る大きさ）・用意する物（布・糸・針の番手・刺しゅう枠）・刺し方（糸の始末・仕上げの洗いとアイロンも） |
 | 最後 | 利用の決まり（`--pdf-shop` が無ければ**仮の英文**で、`--pdf` と同じ文に「問い合わせ先」の行を足す。有れば `--pdf` と同じ本番の英文） |
 
-青海波 64 目・縁 2 目（68 × 68 目）・12 配色は A4 で 20 ページ・約 0.96 MB。`_stitch.json` に `set`（組の名前・配色ごとの布と糸・表紙の大きさ・PDF の記録・`note`）が、
+青海波 64 目・縁 2 目（68 × 68 目）・12 配色は A4 で 20 ページ・約 0.96 MB。`_stitch.json` に `set`（組の名前・配色ごとの布と糸・表紙の大きさ・PDF の記録・`note`。文様ごとの組は `motif` も）が、
 `.json` の `stitch` に `set`（`name`・`count`・`pages`・`paper`・`cover`）が足される（`--stitch-set` のときだけ）。
 
 ### 色違いのまとめ（`--colorways`）

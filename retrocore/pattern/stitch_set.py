@@ -1,6 +1,8 @@
 """配色の組の図案（`--stitch-set`）: 1 つの図案を、組の全部の配色で 1 つの PDF と表紙の画像にまとめる。
 
 配色の組は `stitch_sets.json`（布の色・柄の糸・縁の糸の DMC の番号。目安の色は自分で決めた値で、公式の値ではない）。
+文様ごとの組（`motif` がある組。例: `asanoha12`）は、その文様に合わせて選んだ配色で、`tile` があれば
+`--stitch-tile` を書かないときにそのタイルの大きさで作る（ほかの文様に使うと警告）。
 記号の図は配色が違っても同じなので 1 つだけ入れ、配色ごとの糸の番号を表にする。
 
 出すファイル（`<出力名>` の後ろ）:
@@ -79,6 +81,12 @@ def set_entry(name: str) -> dict:
             raise PatternError(f"配色の組 {name} の {i} 番は、柄と縁に違う糸の番号を 1 つずつ書いてください")
     if not 1 <= len(entry["colorways"]) <= COLS * ROWS:
         raise PatternError(f"配色の組は 1〜{COLS * ROWS} 通りにしてください（{name} は {len(entry['colorways'])} 通り）")
+    if "motif" in entry:
+        from . import catalog
+        if entry["motif"] not in catalog.load_catalog():
+            raise PatternError(f"配色の組 {name} の文様 {entry['motif']} が文様の一覧にありません")
+    if "tile" in entry and not (isinstance(entry["tile"], int) and entry["tile"] > 0):
+        raise PatternError(f"配色の組 {name} の tile（タイルの大きさ）は正の整数にしてください")
     return entry
 
 
@@ -100,10 +108,12 @@ def colorways(name: str) -> list[dict]:
 
 
 def first_colorway_settings(st):
-    """組の 1 番の配色で、ふつうの出力（_stitch.png など）を作るための設定。"""
+    """組の 1 番の配色で、ふつうの出力（_stitch.png など）を作るための設定。組に tile（その文様に合うタイルの大きさ）が
+    あって --stitch-tile を書いていなければ、そのタイルの大きさにする。"""
     cw = colorways(st.stitch_set)[0]
+    tile = st.tile if st.tile is not None else set_entry(st.stitch_set).get("tile")
     return replace(st, stitch_set=None, floss=(cw["figure"]["floss"], cw["border"]["floss"]), fabric=cw["fabric"]["hex"],
-                   border_color=None)
+                   border_color=None, tile=tile)
 
 
 def palette_of(cw: dict) -> list[tuple[int, int, int]]:
@@ -239,6 +249,10 @@ def make_set(key: str, set_name: str, index: np.ndarray, role_index: dict, tile:
         idx[index == role_index["border"]] = 2
     cell_idx = cover_index(tile, st.border)
     cover, warnings = cover_rgb(key, meta, cws, cell_idx, entry["title_en"])
+    if entry.get("motif") not in (None, key):
+        other = catalog.load_catalog()[entry["motif"]]["name"]
+        warnings.append(f"配色の組 {set_name} は「{other}」のために選んだ配色です（{meta['name']} にも使えますが、"
+                        "布と糸の見え方は表紙で確かめてください）")
     counts = {"figure": int(np.count_nonzero(idx == 1)), "border": int(np.count_nonzero(idx == 2))}
     about = load_sets()["about_en"].get(key) or meta.get("meaning_en", "")
     pdf_bytes, pdf_record = set_pdf(idx, cws, counts, info, meta, about, half(cover, COVER_PDF_SCALE),
@@ -251,5 +265,7 @@ def make_set(key: str, set_name: str, index: np.ndarray, role_index: dict, tile:
         "pdf": pdf_record,
         "note": NOTE,
     }
+    if "motif" in entry:
+        record["motif"] = entry["motif"]
     files = {"_set_cover.png": encode_png(cover), "_set.pdf": pdf_bytes}
     return files, record, warnings

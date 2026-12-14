@@ -111,7 +111,9 @@ def build_parser() -> argparse.ArgumentParser:
     t.add_argument("--stitch-set", choices=set_names(), default=None,
                    help="配色の組（retrocore/pattern/stitch_sets.json）の全部の配色で、1 つの図案の PDF（<出力名>_set.pdf。英語。"
                         "表紙・由来・配色ごとの糸の番号の表・記号の図・大きさと刺し方・利用の決まり（仮の英文））と、配色を四角に並べた表紙の画像"
-                        "（<出力名>_set_cover.png。2000 × 2000 画素）も作る。ほかの出力は組の 1 番の配色で作る。--floss・--fabric とは一緒に使えない")
+                        "（<出力名>_set_cover.png。2000 × 2000 画素）も作る。ほかの出力は組の 1 番の配色で作る。--floss・--fabric とは一緒に使えない。"
+                        "wa12 は和の 12 配色（青海波で作った組）、asanoha12・shippo12・uroko12・yagasuri12 はその文様のために選んだ組"
+                        "（七宝・鱗は --stitch-tile を書かなければタイル 16 目）")
     t.add_argument("--pdf-shop", default=None, metavar="名前",
                    help="PDF の利用の決まりに入れるショップの名前（英数字。--pdf か --stitch-set と一緒に）。"
                         "書くと仮の英文をやめて、この名前を入れた本番の英文にする")
