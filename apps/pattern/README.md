@@ -181,7 +181,7 @@ python -m apps.pattern seigaiha --stitch 64 --border 2 --floss blanc,3820 --fabr
 ブラウザ版では「クロスステッチのマス目も作る」の中の「刺したように見える見本画像も作る」（大きさは「詳しく」）。2000 画素の絵は作るのに数秒かかります。
 
 **配色の組の図案（12 配色の PDF と表紙）**: `--stitch-set wa12` を付けると、組の 12 通りの配色（布・柄の糸・縁の糸。`retrocore/pattern/stitch_sets.json`）で、
-1 つの図案の PDF `<出力名>_set.pdf`（英語・12 配色で A4 19 ページほど）と、12 通りを四角に並べた表紙 `<出力名>_set_cover.png`（2000 × 2000 画素。売り場の 1 枚目の画像に使える）も作ります。
+1 つの図案の PDF `<出力名>_set.pdf`（英語・12 配色で A4 20 ページほど）と、12 通りを四角に並べた表紙 `<出力名>_set_cover.png`（2000 × 2000 画素。売り場の 1 枚目の画像に使える）も作ります。
 
 ```bash
 python -m apps.pattern seigaiha --stitch 64 --border 2 --stitch-set wa12 --out out/pattern/青海波_12配色

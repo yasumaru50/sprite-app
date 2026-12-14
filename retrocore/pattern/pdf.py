@@ -669,12 +669,14 @@ def set_pdf(index: np.ndarray, colorways: list[dict], counts: dict, info: dict, 
     y += 22
     p.text(MARGIN, y, "What is in this pattern", size=12, bold=True)
     y += 18
-    first_cw = 3
+    overview_page = 3
+    first_cw = 4
     cell, parts = chart_layout(tw, th, pw, ph)
     chart_page = first_cw + (n_cw + SET_PER_PAGE - 1) // SET_PER_PAGE
     color_page = chart_page + len(parts)
     sizes_page = color_page + n_cw
     items = [
+        f"All {n_cw} colorways side by side, as the finished pieces will look (page {overview_page}).",
         (f"{n_cw} colorways: the fabric, the DMC floss numbers and how many skeins you need for each one "
          f"(from page {first_cw}). They are numbered from left to right and top to bottom, as on the cover."),
         f"One symbol chart for all colorways (page {chart_page}). Stitch X with the pattern floss"
@@ -692,7 +694,26 @@ def set_pdf(index: np.ndarray, colorways: list[dict], counts: dict, info: dict, 
         y += 3
     pages.append(p)
 
-    # 3. 配色の表（6 通りずつ）
+    # 3. 全部の配色を並べた見本（刺し上がりの見た目。図そのものを配色の色で描く）
+    p = Page(pw, ph)
+    _header(p, f"All {n_cw} colorways", f"{tw} x {th} stitches.  Each design is drawn from the chart with the colors of its colorway.")
+    ov_cols = 3
+    ov_rows = (n_cw + ov_cols - 1) // ov_cols
+    gap = 14.0
+    col_w = (width - gap * (ov_cols - 1)) / ov_cols
+    row_h = (ph - (MARGIN + 50) - MARGIN - 10) / ov_rows
+    side = min(col_w, row_h - 20)
+    ocell = side / max(tw, th)
+    for i, cw in enumerate(colorways):
+        r, c = divmod(i, ov_cols)
+        cx = MARGIN + c * (col_w + gap) + col_w / 2
+        top = MARGIN + 50 + r * row_h
+        pal = [parse_color(cw["fabric"]["hex"]), parse_color(cw["figure"]["hex"]), parse_color(cw["border"]["hex"])]
+        draw_cells(p, index, pal, cx - tw * ocell / 2, top, ocell)
+        p.text(cx, top + th * ocell + 12, f"{cw['no']:02d}  {ascii_text(cw['name_en'])}", size=9, align="center")
+    pages.append(p)
+
+    # 4. 配色の表（6 通りずつ）
     n_pages = (n_cw + SET_PER_PAGE - 1) // SET_PER_PAGE
     thumb = 92.0
     row_h = (ph - MARGIN - 70 - MARGIN - 20) / SET_PER_PAGE
