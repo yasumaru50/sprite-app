@@ -1,6 +1,6 @@
 {
   "note": "クロスステッチの配色の組（--stitch-set）。1 つの図案を、組の全部の配色（布・柄の糸・縁の糸）で 1 つの PDF と表紙にまとめる。布と糸の目安の色は、このリポジトリで決めた値です（公式の値ではありません）。並べ順は表紙の 4 列 × 3 行の順（上の行ほど明るい布。列ごとに暖かい色と寒い色を交互に）。motif がある組はその文様のために選んだ配色（ほかの文様に使うと警告）。tile がある組は、--stitch-tile を書かないときのタイルの大きさ（目）。motifs は表紙の漢字の形を作る文様（tools/make_cover_glyphs.py の既定）。",
-  "motifs": ["seigaiha", "asanoha", "shippo", "uroko", "yagasuri"],
+  "motifs": ["seigaiha", "asanoha", "shippo", "uroko", "yagasuri", "ichimatsu", "kikko", "kagome", "tatewaku", "ajiro", "higaki", "hishi", "wachigai", "komochi", "amime", "mimasu", "sankuzushi", "matsukawabishi", "fundo", "gyogi", "kanoko", "kakudoshi", "bishamon", "tasuki", "takijima", "yoroke", "yamamichi", "same", "igeta", "juji", "hanabishi", "irekobishi", "yukiwa", "arare", "okina"],
   "fabrics": {
     "white": {"name_en": "White", "name_ja": "白", "hex": "#f8f7f3"},
     "ecru": {"name_en": "Antique White", "name_ja": "生成り", "hex": "#f4efe4"},
@@ -101,6 +101,578 @@
         {"name": "黒と紅梅", "name_en": "Black & Plum Pink", "fabric": "black", "floss": ["3731", "3865"]},
         {"name": "紺と白", "name_en": "Navy & White", "fabric": "navy", "floss": ["blanc", "321"]},
         {"name": "紺と金", "name_en": "Navy & Gold", "fabric": "navy", "floss": ["729", "3865"]},
+        {"name": "墨と藤", "name_en": "Ink & Lavender", "fabric": "black", "floss": ["210", "blanc"]}
+      ]
+    },
+    "ichimatsu12": {
+      "name": "市松の 12 配色",
+      "title_en": "12 Colorways",
+      "motif": "ichimatsu",
+      "colorways": [
+        {"name": "白と弁柄", "name_en": "White & Rust", "fabric": "white", "floss": ["3777", "3371"]},
+        {"name": "白と江戸紫", "name_en": "White & Purple", "fabric": "white", "floss": ["550", "729"]},
+        {"name": "白と紅梅", "name_en": "White & Plum Pink", "fabric": "white", "floss": ["3731", "3350"]},
+        {"name": "白と金茶", "name_en": "White & Ochre", "fabric": "white", "floss": ["3826", "3371"]},
+        {"name": "生成りと臙脂", "name_en": "Ecru & Garnet", "fabric": "ecru", "floss": ["902", "729"]},
+        {"name": "生成りと藍鼠", "name_en": "Ecru & Slate Blue", "fabric": "ecru", "floss": ["930", "3750"]},
+        {"name": "生成りと苔色", "name_en": "Ecru & Moss", "fabric": "ecru", "floss": ["3051", "3371"]},
+        {"name": "生成りと濃紺", "name_en": "Ecru & Deep Navy", "fabric": "ecru", "floss": ["939", "729"]},
+        {"name": "紺と麦わら", "name_en": "Navy & Straw", "fabric": "navy", "floss": ["3820", "3865"]},
+        {"name": "墨と生成り", "name_en": "Ink & Ecru", "fabric": "black", "floss": ["ecru", "3810"]},
+        {"name": "紺と山吹", "name_en": "Navy & Topaz", "fabric": "navy", "floss": ["783", "3865"]},
+        {"name": "黒と紅", "name_en": "Black & Red", "fabric": "black", "floss": ["321", "729"]}
+      ]
+    },
+    "kikko12": {
+      "name": "亀甲の 12 配色",
+      "title_en": "12 Colorways",
+      "motif": "kikko",
+      "colorways": [
+        {"name": "白と柿", "name_en": "White & Persimmon", "fabric": "white", "floss": ["3830", "3777"]},
+        {"name": "白と江戸紫", "name_en": "White & Purple", "fabric": "white", "floss": ["550", "729"]},
+        {"name": "白と金茶", "name_en": "White & Ochre", "fabric": "white", "floss": ["3826", "3371"]},
+        {"name": "白と海老茶", "name_en": "White & Maroon", "fabric": "white", "floss": ["902", "729"]},
+        {"name": "生成りと金茶", "name_en": "Ecru & Amber", "fabric": "ecru", "floss": ["976", "3371"]},
+        {"name": "生成りと松葉色", "name_en": "Ecru & Pine", "fabric": "ecru", "floss": ["3345", "729"]},
+        {"name": "生成りと濃紺", "name_en": "Ecru & Deep Navy", "fabric": "ecru", "floss": ["939", "729"]},
+        {"name": "生成りと藍鼠", "name_en": "Ecru & Slate Blue", "fabric": "ecru", "floss": ["930", "3750"]},
+        {"name": "黒と金", "name_en": "Black & Gold", "fabric": "black", "floss": ["729", "3865"]},
+        {"name": "紺と白藍", "name_en": "Navy & Aqua", "fabric": "navy", "floss": ["3814", "3865"]},
+        {"name": "黒と紅梅", "name_en": "Black & Plum Pink", "fabric": "black", "floss": ["3731", "3865"]},
+        {"name": "墨と白", "name_en": "Ink & White", "fabric": "black", "floss": ["blanc", "321"]}
+      ]
+    },
+    "kagome12": {
+      "name": "籠目の 12 配色",
+      "title_en": "12 Colorways",
+      "motif": "kagome",
+      "colorways": [
+        {"name": "白と弁柄", "name_en": "White & Rust", "fabric": "white", "floss": ["3777", "3371"]},
+        {"name": "白と藍", "name_en": "White & Indigo", "fabric": "white", "floss": ["3750", "931"]},
+        {"name": "白と青緑", "name_en": "White & Teal", "fabric": "white", "floss": ["3814", "500"]},
+        {"name": "白と藤紫", "name_en": "White & Wisteria", "fabric": "white", "floss": ["3746", "333"]},
+        {"name": "生成りと金茶", "name_en": "Ecru & Amber", "fabric": "ecru", "floss": ["976", "3371"]},
+        {"name": "生成りと藍", "name_en": "Ecru & Indigo", "fabric": "ecru", "floss": ["336", "321"]},
+        {"name": "生成りと薄紅", "name_en": "Ecru & Rose", "fabric": "ecru", "floss": ["3721", "3685"]},
+        {"name": "生成りと葡萄", "name_en": "Ecru & Plum", "fabric": "ecru", "floss": ["3685", "729"]},
+        {"name": "黒と紅梅", "name_en": "Black & Plum Pink", "fabric": "black", "floss": ["3731", "3865"]},
+        {"name": "墨と象牙", "name_en": "Ink & Ivory", "fabric": "black", "floss": ["712", "3768"]},
+        {"name": "黒と金", "name_en": "Black & Gold", "fabric": "black", "floss": ["729", "3865"]},
+        {"name": "紺と山吹", "name_en": "Navy & Topaz", "fabric": "navy", "floss": ["783", "3865"]}
+      ]
+    },
+    "tatewaku12": {
+      "name": "立涌の 12 配色",
+      "title_en": "12 Colorways",
+      "motif": "tatewaku",
+      "colorways": [
+        {"name": "白と朱", "name_en": "White & Vermilion", "fabric": "white", "floss": ["321", "3371"]},
+        {"name": "白と藍", "name_en": "White & Indigo", "fabric": "white", "floss": ["3750", "931"]},
+        {"name": "白と柿", "name_en": "White & Persimmon", "fabric": "white", "floss": ["3830", "3777"]},
+        {"name": "白と鈍色", "name_en": "White & Slate", "fabric": "white", "floss": ["413", "310"]},
+        {"name": "生成りと赤茶", "name_en": "Ecru & Terra Cotta", "fabric": "ecru", "floss": ["3830", "3371"]},
+        {"name": "生成りと黒", "name_en": "Ecru & Black", "fabric": "ecru", "floss": ["310", "729"]},
+        {"name": "生成りと鉄色", "name_en": "Ecru & Teal", "fabric": "ecru", "floss": ["3808", "3371"]},
+        {"name": "生成りと濃紺", "name_en": "Ecru & Deep Navy", "fabric": "ecru", "floss": ["939", "729"]},
+        {"name": "黒と金", "name_en": "Black & Golden Olive", "fabric": "black", "floss": ["832", "3865"]},
+        {"name": "墨と白", "name_en": "Ink & White", "fabric": "black", "floss": ["blanc", "321"]},
+        {"name": "紺と白", "name_en": "Navy & White", "fabric": "navy", "floss": ["blanc", "931"]},
+        {"name": "墨と生成り", "name_en": "Ink & Ecru", "fabric": "black", "floss": ["ecru", "3810"]}
+      ]
+    },
+    "ajiro12": {
+      "name": "網代の 12 配色",
+      "title_en": "12 Colorways",
+      "motif": "ajiro",
+      "colorways": [
+        {"name": "白と紅梅", "name_en": "White & Plum Pink", "fabric": "white", "floss": ["3731", "3350"]},
+        {"name": "白と青碧", "name_en": "White & Jade", "fabric": "white", "floss": ["3810", "3808"]},
+        {"name": "白と金茶", "name_en": "White & Ochre", "fabric": "white", "floss": ["3826", "3371"]},
+        {"name": "白と藍", "name_en": "White & Indigo", "fabric": "white", "floss": ["336", "729"]},
+        {"name": "生成りと朱", "name_en": "Ecru & Vermilion", "fabric": "ecru", "floss": ["321", "3371"]},
+        {"name": "生成りと鈍色", "name_en": "Ecru & Pewter", "fabric": "ecru", "floss": ["413", "310"]},
+        {"name": "生成りと松葉色", "name_en": "Ecru & Pine", "fabric": "ecru", "floss": ["3345", "729"]},
+        {"name": "生成りと黒", "name_en": "Ecru & Black", "fabric": "ecru", "floss": ["310", "729"]},
+        {"name": "黒と紅梅", "name_en": "Black & Plum Pink", "fabric": "black", "floss": ["3731", "3865"]},
+        {"name": "墨と藤", "name_en": "Ink & Lavender", "fabric": "black", "floss": ["210", "blanc"]},
+        {"name": "黒と紅", "name_en": "Black & Red", "fabric": "black", "floss": ["321", "729"]},
+        {"name": "紺と麦わら", "name_en": "Navy & Straw", "fabric": "navy", "floss": ["3820", "3865"]}
+      ]
+    },
+    "higaki12": {
+      "name": "檜垣の 12 配色",
+      "title_en": "12 Colorways",
+      "motif": "higaki",
+      "colorways": [
+        {"name": "白と古代紫", "name_en": "White & Antique Violet", "fabric": "white", "floss": ["3740", "3371"]},
+        {"name": "白と青碧", "name_en": "White & Jade", "fabric": "white", "floss": ["3810", "3808"]},
+        {"name": "白とからし", "name_en": "White & Mustard", "fabric": "white", "floss": ["783", "3371"]},
+        {"name": "白と江戸紫", "name_en": "White & Purple", "fabric": "white", "floss": ["550", "729"]},
+        {"name": "生成りと苔色", "name_en": "Ecru & Moss", "fabric": "ecru", "floss": ["3051", "3371"]},
+        {"name": "生成りと常磐", "name_en": "Ecru & Evergreen", "fabric": "ecru", "floss": ["3362", "3371"]},
+        {"name": "生成りと臙脂", "name_en": "Ecru & Garnet", "fabric": "ecru", "floss": ["902", "729"]},
+        {"name": "生成りと藍鼠", "name_en": "Ecru & Slate Blue", "fabric": "ecru", "floss": ["930", "3750"]},
+        {"name": "紺とコーラル", "name_en": "Navy & Coral", "fabric": "navy", "floss": ["351", "3865"]},
+        {"name": "紺と白藍", "name_en": "Navy & Aqua", "fabric": "navy", "floss": ["3814", "3865"]},
+        {"name": "紺と麦わら", "name_en": "Navy & Straw", "fabric": "navy", "floss": ["3820", "3865"]},
+        {"name": "墨と銀鼠", "name_en": "Ink & Silver Gray", "fabric": "black", "floss": ["415", "3777"]}
+      ]
+    },
+    "hishi12": {
+      "name": "菱の 12 配色",
+      "title_en": "12 Colorways",
+      "motif": "hishi",
+      "colorways": [
+        {"name": "白と紅梅", "name_en": "White & Plum Pink", "fabric": "white", "floss": ["3731", "3350"]},
+        {"name": "白と藍", "name_en": "White & Indigo", "fabric": "white", "floss": ["3750", "931"]},
+        {"name": "白と柿", "name_en": "White & Persimmon", "fabric": "white", "floss": ["3830", "3777"]},
+        {"name": "白と鈍色", "name_en": "White & Slate", "fabric": "white", "floss": ["413", "310"]},
+        {"name": "生成りと臙脂", "name_en": "Ecru & Garnet", "fabric": "ecru", "floss": ["902", "729"]},
+        {"name": "生成りと鉄色", "name_en": "Ecru & Teal", "fabric": "ecru", "floss": ["3808", "3371"]},
+        {"name": "生成りと薄紅", "name_en": "Ecru & Rose", "fabric": "ecru", "floss": ["3721", "3685"]},
+        {"name": "生成りと松葉色", "name_en": "Ecru & Pine", "fabric": "ecru", "floss": ["3345", "729"]},
+        {"name": "黒と金", "name_en": "Black & Golden Olive", "fabric": "black", "floss": ["832", "3865"]},
+        {"name": "藍と生成り", "name_en": "Indigo & Ecru", "fabric": "navy", "floss": ["3865", "3820"]},
+        {"name": "紺と山吹", "name_en": "Navy & Topaz", "fabric": "navy", "floss": ["783", "3865"]},
+        {"name": "紺と金", "name_en": "Navy & Gold", "fabric": "navy", "floss": ["729", "3865"]}
+      ]
+    },
+    "wachigai12": {
+      "name": "輪違いの 12 配色",
+      "title_en": "12 Colorways",
+      "motif": "wachigai",
+      "colorways": [
+        {"name": "白と古代紫", "name_en": "White & Antique Violet", "fabric": "white", "floss": ["3740", "3371"]},
+        {"name": "白と灰緑", "name_en": "White & Sage", "fabric": "white", "floss": ["924", "3768"]},
+        {"name": "白と柿", "name_en": "White & Persimmon", "fabric": "white", "floss": ["3830", "3777"]},
+        {"name": "白と紅梅", "name_en": "White & Plum Pink", "fabric": "white", "floss": ["3731", "3350"]},
+        {"name": "生成りと朱", "name_en": "Ecru & Vermilion", "fabric": "ecru", "floss": ["321", "3371"]},
+        {"name": "生成りと濃紺", "name_en": "Ecru & Deep Navy", "fabric": "ecru", "floss": ["939", "729"]},
+        {"name": "生成りと臙脂", "name_en": "Ecru & Garnet", "fabric": "ecru", "floss": ["902", "729"]},
+        {"name": "生成りと藍鼠", "name_en": "Ecru & Slate Blue", "fabric": "ecru", "floss": ["930", "3750"]},
+        {"name": "黒と紅", "name_en": "Black & Red", "fabric": "black", "floss": ["321", "729"]},
+        {"name": "藍と生成り", "name_en": "Indigo & Ecru", "fabric": "navy", "floss": ["3865", "3820"]},
+        {"name": "紺と金", "name_en": "Navy & Gold", "fabric": "navy", "floss": ["729", "3865"]},
+        {"name": "墨と白", "name_en": "Ink & White", "fabric": "black", "floss": ["blanc", "321"]}
+      ]
+    },
+    "komochi12": {
+      "name": "子持ち格子の 12 配色",
+      "title_en": "12 Colorways",
+      "motif": "komochi",
+      "colorways": [
+        {"name": "白と紅梅", "name_en": "White & Plum Pink", "fabric": "white", "floss": ["3731", "3350"]},
+        {"name": "白と藤紫", "name_en": "White & Wisteria", "fabric": "white", "floss": ["3746", "333"]},
+        {"name": "白と茜", "name_en": "White & Madder", "fabric": "white", "floss": ["815", "3371"]},
+        {"name": "白と青緑", "name_en": "White & Teal", "fabric": "white", "floss": ["3814", "500"]},
+        {"name": "生成りと金茶", "name_en": "Ecru & Amber", "fabric": "ecru", "floss": ["976", "3371"]},
+        {"name": "生成りと濃紺", "name_en": "Ecru & Deep Navy", "fabric": "ecru", "floss": ["939", "729"]},
+        {"name": "生成りと臙脂", "name_en": "Ecru & Garnet", "fabric": "ecru", "floss": ["902", "729"]},
+        {"name": "生成りと弁柄", "name_en": "Ecru & Rust", "fabric": "ecru", "floss": ["3777", "3371"]},
+        {"name": "黒と銅", "name_en": "Black & Copper", "fabric": "black", "floss": ["920", "3865"]},
+        {"name": "墨と象牙", "name_en": "Ink & Ivory", "fabric": "black", "floss": ["712", "3768"]},
+        {"name": "紺と麦わら", "name_en": "Navy & Straw", "fabric": "navy", "floss": ["3820", "3865"]},
+        {"name": "墨と藤", "name_en": "Ink & Lavender", "fabric": "black", "floss": ["210", "blanc"]}
+      ]
+    },
+    "amime12": {
+      "name": "網目の 12 配色",
+      "title_en": "12 Colorways",
+      "motif": "amime",
+      "colorways": [
+        {"name": "白と朱", "name_en": "White & Vermilion", "fabric": "white", "floss": ["321", "3371"]},
+        {"name": "白と藍", "name_en": "White & Indigo", "fabric": "white", "floss": ["3750", "931"]},
+        {"name": "白と弁柄", "name_en": "White & Rust", "fabric": "white", "floss": ["3777", "3371"]},
+        {"name": "白と藤紫", "name_en": "White & Wisteria", "fabric": "white", "floss": ["3746", "333"]},
+        {"name": "生成りと弁柄", "name_en": "Ecru & Rust", "fabric": "ecru", "floss": ["3777", "3371"]},
+        {"name": "生成りと常磐", "name_en": "Ecru & Evergreen", "fabric": "ecru", "floss": ["3362", "3371"]},
+        {"name": "生成りと薄紅", "name_en": "Ecru & Rose", "fabric": "ecru", "floss": ["3721", "3685"]},
+        {"name": "生成りと黒", "name_en": "Ecru & Black", "fabric": "ecru", "floss": ["310", "729"]},
+        {"name": "紺と金", "name_en": "Navy & Gold", "fabric": "navy", "floss": ["729", "3865"]},
+        {"name": "墨と白", "name_en": "Ink & White", "fabric": "black", "floss": ["blanc", "321"]},
+        {"name": "黒と金", "name_en": "Black & Gold", "fabric": "black", "floss": ["729", "3865"]},
+        {"name": "墨と生成り", "name_en": "Ink & Ecru", "fabric": "black", "floss": ["ecru", "3810"]}
+      ]
+    },
+    "mimasu12": {
+      "name": "三枡の 12 配色",
+      "title_en": "12 Colorways",
+      "motif": "mimasu",
+      "colorways": [
+        {"name": "白と柿", "name_en": "White & Persimmon", "fabric": "white", "floss": ["3830", "3777"]},
+        {"name": "白と灰緑", "name_en": "White & Sage", "fabric": "white", "floss": ["924", "3768"]},
+        {"name": "白とからし", "name_en": "White & Mustard", "fabric": "white", "floss": ["783", "3371"]},
+        {"name": "白と鉄紺", "name_en": "White & Steel Blue", "fabric": "white", "floss": ["930", "3750"]},
+        {"name": "生成りと葡萄", "name_en": "Ecru & Plum", "fabric": "ecru", "floss": ["3685", "729"]},
+        {"name": "生成りと黒", "name_en": "Ecru & Black", "fabric": "ecru", "floss": ["310", "729"]},
+        {"name": "生成りと弁柄", "name_en": "Ecru & Rust", "fabric": "ecru", "floss": ["3777", "3371"]},
+        {"name": "生成りと赤茶", "name_en": "Ecru & Terra Cotta", "fabric": "ecru", "floss": ["3830", "3371"]},
+        {"name": "黒と金", "name_en": "Black & Golden Olive", "fabric": "black", "floss": ["832", "3865"]},
+        {"name": "墨と藤", "name_en": "Ink & Lavender", "fabric": "black", "floss": ["210", "blanc"]},
+        {"name": "紺と山吹", "name_en": "Navy & Topaz", "fabric": "navy", "floss": ["783", "3865"]},
+        {"name": "黒と銅", "name_en": "Black & Copper", "fabric": "black", "floss": ["920", "3865"]}
+      ]
+    },
+    "sankuzushi12": {
+      "name": "算崩しの 12 配色",
+      "title_en": "12 Colorways",
+      "motif": "sankuzushi",
+      "colorways": [
+        {"name": "白と柿", "name_en": "White & Persimmon", "fabric": "white", "floss": ["3830", "3777"]},
+        {"name": "白と藍", "name_en": "White & Indigo", "fabric": "white", "floss": ["336", "729"]},
+        {"name": "白と鉄紺", "name_en": "White & Steel Blue", "fabric": "white", "floss": ["930", "3750"]},
+        {"name": "白と青緑", "name_en": "White & Teal", "fabric": "white", "floss": ["3814", "500"]},
+        {"name": "生成りと弁柄", "name_en": "Ecru & Rust", "fabric": "ecru", "floss": ["3777", "3371"]},
+        {"name": "生成りと黒", "name_en": "Ecru & Black", "fabric": "ecru", "floss": ["310", "729"]},
+        {"name": "生成りと苔色", "name_en": "Ecru & Moss", "fabric": "ecru", "floss": ["3051", "3371"]},
+        {"name": "生成りと鉄色", "name_en": "Ecru & Teal", "fabric": "ecru", "floss": ["3808", "3371"]},
+        {"name": "紺と山吹", "name_en": "Navy & Topaz", "fabric": "navy", "floss": ["783", "3865"]},
+        {"name": "黒と金", "name_en": "Black & Gold", "fabric": "black", "floss": ["729", "3865"]},
+        {"name": "黒と紅", "name_en": "Black & Red", "fabric": "black", "floss": ["321", "729"]},
+        {"name": "紺と金", "name_en": "Navy & Gold", "fabric": "navy", "floss": ["729", "3865"]}
+      ]
+    },
+    "matsukawabishi12": {
+      "name": "松皮菱の 12 配色",
+      "title_en": "12 Colorways",
+      "motif": "matsukawabishi",
+      "colorways": [
+        {"name": "白と金茶", "name_en": "White & Ochre", "fabric": "white", "floss": ["3826", "3371"]},
+        {"name": "白と青碧", "name_en": "White & Jade", "fabric": "white", "floss": ["3810", "3808"]},
+        {"name": "白と金茶", "name_en": "White & Amber", "fabric": "white", "floss": ["976", "3371"]},
+        {"name": "白と鈍色", "name_en": "White & Slate", "fabric": "white", "floss": ["413", "310"]},
+        {"name": "生成りと赤茶", "name_en": "Ecru & Terra Cotta", "fabric": "ecru", "floss": ["3830", "3371"]},
+        {"name": "生成りと松葉色", "name_en": "Ecru & Pine", "fabric": "ecru", "floss": ["3345", "729"]},
+        {"name": "生成りと鉄色", "name_en": "Ecru & Teal", "fabric": "ecru", "floss": ["3808", "3371"]},
+        {"name": "生成りと黒", "name_en": "Ecru & Black", "fabric": "ecru", "floss": ["310", "729"]},
+        {"name": "紺と麦わら", "name_en": "Navy & Straw", "fabric": "navy", "floss": ["3820", "3865"]},
+        {"name": "墨と象牙", "name_en": "Ink & Ivory", "fabric": "black", "floss": ["712", "3768"]},
+        {"name": "黒と銅", "name_en": "Black & Copper", "fabric": "black", "floss": ["920", "3865"]},
+        {"name": "墨と生成り", "name_en": "Ink & Ecru", "fabric": "black", "floss": ["ecru", "3810"]}
+      ]
+    },
+    "fundo12": {
+      "name": "分銅つなぎの 12 配色",
+      "title_en": "12 Colorways",
+      "motif": "fundo",
+      "colorways": [
+        {"name": "白と金茶", "name_en": "White & Ochre", "fabric": "white", "floss": ["3826", "3371"]},
+        {"name": "白と藍", "name_en": "White & Indigo", "fabric": "white", "floss": ["3750", "931"]},
+        {"name": "白と青緑", "name_en": "White & Teal", "fabric": "white", "floss": ["3814", "500"]},
+        {"name": "白と鈍色", "name_en": "White & Slate", "fabric": "white", "floss": ["413", "310"]},
+        {"name": "生成りと薄紅", "name_en": "Ecru & Rose", "fabric": "ecru", "floss": ["3721", "3685"]},
+        {"name": "生成りと鉄色", "name_en": "Ecru & Teal", "fabric": "ecru", "floss": ["3808", "3371"]},
+        {"name": "生成りと苔色", "name_en": "Ecru & Moss", "fabric": "ecru", "floss": ["3051", "3371"]},
+        {"name": "生成りと常磐", "name_en": "Ecru & Evergreen", "fabric": "ecru", "floss": ["3362", "3371"]},
+        {"name": "黒と紅梅", "name_en": "Black & Plum Pink", "fabric": "black", "floss": ["3731", "3865"]},
+        {"name": "墨と生成り", "name_en": "Ink & Ecru", "fabric": "black", "floss": ["ecru", "3810"]},
+        {"name": "紺と麦わら", "name_en": "Navy & Straw", "fabric": "navy", "floss": ["3820", "3865"]},
+        {"name": "墨と銀鼠", "name_en": "Ink & Silver Gray", "fabric": "black", "floss": ["415", "3777"]}
+      ]
+    },
+    "gyogi12": {
+      "name": "行儀の 12 配色",
+      "title_en": "12 Colorways",
+      "motif": "gyogi",
+      "colorways": [
+        {"name": "白と金茶", "name_en": "White & Ochre", "fabric": "white", "floss": ["3826", "3371"]},
+        {"name": "白と江戸紫", "name_en": "White & Purple", "fabric": "white", "floss": ["550", "729"]},
+        {"name": "白と柿", "name_en": "White & Persimmon", "fabric": "white", "floss": ["3830", "3777"]},
+        {"name": "白と弁柄", "name_en": "White & Rust", "fabric": "white", "floss": ["3777", "3371"]},
+        {"name": "生成りと葡萄", "name_en": "Ecru & Plum", "fabric": "ecru", "floss": ["3685", "729"]},
+        {"name": "生成りと鈍色", "name_en": "Ecru & Pewter", "fabric": "ecru", "floss": ["413", "310"]},
+        {"name": "生成りと常磐", "name_en": "Ecru & Evergreen", "fabric": "ecru", "floss": ["3362", "3371"]},
+        {"name": "生成りと鉄色", "name_en": "Ecru & Teal", "fabric": "ecru", "floss": ["3808", "3371"]},
+        {"name": "黒と金", "name_en": "Black & Gold", "fabric": "black", "floss": ["729", "3865"]},
+        {"name": "墨と生成り", "name_en": "Ink & Ecru", "fabric": "black", "floss": ["ecru", "3810"]},
+        {"name": "黒と銅", "name_en": "Black & Copper", "fabric": "black", "floss": ["920", "3865"]},
+        {"name": "墨と銀鼠", "name_en": "Ink & Silver Gray", "fabric": "black", "floss": ["415", "3777"]}
+      ]
+    },
+    "kanoko12": {
+      "name": "鹿の子の 12 配色",
+      "title_en": "12 Colorways",
+      "motif": "kanoko",
+      "colorways": [
+        {"name": "白と柿", "name_en": "White & Persimmon", "fabric": "white", "floss": ["3830", "3777"]},
+        {"name": "白と藍", "name_en": "White & Indigo", "fabric": "white", "floss": ["3750", "931"]},
+        {"name": "白と紅", "name_en": "White & Crimson", "fabric": "white", "floss": ["817", "729"]},
+        {"name": "白と江戸紫", "name_en": "White & Purple", "fabric": "white", "floss": ["550", "729"]},
+        {"name": "生成りと朱", "name_en": "Ecru & Vermilion", "fabric": "ecru", "floss": ["321", "3371"]},
+        {"name": "生成りと藍鼠", "name_en": "Ecru & Slate Blue", "fabric": "ecru", "floss": ["930", "3750"]},
+        {"name": "生成りと赤茶", "name_en": "Ecru & Terra Cotta", "fabric": "ecru", "floss": ["3830", "3371"]},
+        {"name": "生成りと鉄色", "name_en": "Ecru & Teal", "fabric": "ecru", "floss": ["3808", "3371"]},
+        {"name": "黒と金", "name_en": "Black & Gold", "fabric": "black", "floss": ["729", "3865"]},
+        {"name": "墨と銀鼠", "name_en": "Ink & Silver Gray", "fabric": "black", "floss": ["415", "3777"]},
+        {"name": "黒と紅", "name_en": "Black & Red", "fabric": "black", "floss": ["321", "729"]},
+        {"name": "墨と藤", "name_en": "Ink & Lavender", "fabric": "black", "floss": ["210", "blanc"]}
+      ]
+    },
+    "kakudoshi12": {
+      "name": "角通しの 12 配色",
+      "title_en": "12 Colorways",
+      "motif": "kakudoshi",
+      "colorways": [
+        {"name": "白と朱", "name_en": "White & Vermilion", "fabric": "white", "floss": ["321", "3371"]},
+        {"name": "白と藍", "name_en": "White & Indigo", "fabric": "white", "floss": ["3750", "931"]},
+        {"name": "白と金茶", "name_en": "White & Amber", "fabric": "white", "floss": ["976", "3371"]},
+        {"name": "白と藤紫", "name_en": "White & Wisteria", "fabric": "white", "floss": ["3746", "333"]},
+        {"name": "生成りと葡萄", "name_en": "Ecru & Plum", "fabric": "ecru", "floss": ["3685", "729"]},
+        {"name": "生成りと常磐", "name_en": "Ecru & Evergreen", "fabric": "ecru", "floss": ["3362", "3371"]},
+        {"name": "生成りと薄紅", "name_en": "Ecru & Rose", "fabric": "ecru", "floss": ["3721", "3685"]},
+        {"name": "生成りと弁柄", "name_en": "Ecru & Rust", "fabric": "ecru", "floss": ["3777", "3371"]},
+        {"name": "黒と紅梅", "name_en": "Black & Plum Pink", "fabric": "black", "floss": ["3731", "3865"]},
+        {"name": "墨と藤", "name_en": "Ink & Lavender", "fabric": "black", "floss": ["210", "blanc"]},
+        {"name": "紺と麦わら", "name_en": "Navy & Straw", "fabric": "navy", "floss": ["3820", "3865"]},
+        {"name": "墨と銀鼠", "name_en": "Ink & Silver Gray", "fabric": "black", "floss": ["415", "3777"]}
+      ]
+    },
+    "bishamon12": {
+      "name": "毘沙門亀甲の 12 配色",
+      "title_en": "12 Colorways",
+      "motif": "bishamon",
+      "tile": 48,
+      "colorways": [
+        {"name": "白とからし", "name_en": "White & Mustard", "fabric": "white", "floss": ["783", "3371"]},
+        {"name": "白と藍", "name_en": "White & Indigo", "fabric": "white", "floss": ["336", "729"]},
+        {"name": "白と金茶", "name_en": "White & Amber", "fabric": "white", "floss": ["976", "3371"]},
+        {"name": "白と青緑", "name_en": "White & Teal", "fabric": "white", "floss": ["3814", "500"]},
+        {"name": "生成りと金茶", "name_en": "Ecru & Amber", "fabric": "ecru", "floss": ["976", "3371"]},
+        {"name": "生成りと藍鼠", "name_en": "Ecru & Slate Blue", "fabric": "ecru", "floss": ["930", "3750"]},
+        {"name": "生成りと苔色", "name_en": "Ecru & Moss", "fabric": "ecru", "floss": ["3051", "3371"]},
+        {"name": "生成りと松葉色", "name_en": "Ecru & Pine", "fabric": "ecru", "floss": ["3345", "729"]},
+        {"name": "紺と麦わら", "name_en": "Navy & Straw", "fabric": "navy", "floss": ["3820", "3865"]},
+        {"name": "紺と山吹", "name_en": "Navy & Topaz", "fabric": "navy", "floss": ["783", "3865"]},
+        {"name": "黒と紅", "name_en": "Black & Red", "fabric": "black", "floss": ["321", "729"]},
+        {"name": "黒と紅梅", "name_en": "Black & Plum Pink", "fabric": "black", "floss": ["3731", "3865"]}
+      ]
+    },
+    "tasuki12": {
+      "name": "襷の 12 配色",
+      "title_en": "12 Colorways",
+      "motif": "tasuki",
+      "colorways": [
+        {"name": "白と金茶", "name_en": "White & Amber", "fabric": "white", "floss": ["976", "3371"]},
+        {"name": "白と灰緑", "name_en": "White & Sage", "fabric": "white", "floss": ["924", "3768"]},
+        {"name": "白と紅梅", "name_en": "White & Plum Pink", "fabric": "white", "floss": ["3731", "3350"]},
+        {"name": "白と朱", "name_en": "White & Vermilion", "fabric": "white", "floss": ["321", "3371"]},
+        {"name": "生成りと薄紅", "name_en": "Ecru & Rose", "fabric": "ecru", "floss": ["3721", "3685"]},
+        {"name": "生成りと濃紺", "name_en": "Ecru & Deep Navy", "fabric": "ecru", "floss": ["939", "729"]},
+        {"name": "生成りと赤茶", "name_en": "Ecru & Terra Cotta", "fabric": "ecru", "floss": ["3830", "3371"]},
+        {"name": "生成りと藍", "name_en": "Ecru & Indigo", "fabric": "ecru", "floss": ["336", "321"]},
+        {"name": "紺と山吹", "name_en": "Navy & Topaz", "fabric": "navy", "floss": ["783", "3865"]},
+        {"name": "墨と銀鼠", "name_en": "Ink & Silver Gray", "fabric": "black", "floss": ["415", "3777"]},
+        {"name": "黒と金", "name_en": "Black & Gold", "fabric": "black", "floss": ["729", "3865"]},
+        {"name": "黒と紅梅", "name_en": "Black & Plum Pink", "fabric": "black", "floss": ["3731", "3865"]}
+      ]
+    },
+    "takijima12": {
+      "name": "滝縞の 12 配色",
+      "title_en": "12 Colorways",
+      "motif": "takijima",
+      "colorways": [
+        {"name": "白とからし", "name_en": "White & Mustard", "fabric": "white", "floss": ["783", "3371"]},
+        {"name": "白と藤紫", "name_en": "White & Wisteria", "fabric": "white", "floss": ["3746", "333"]},
+        {"name": "白と弁柄", "name_en": "White & Rust", "fabric": "white", "floss": ["3777", "3371"]},
+        {"name": "白と金茶", "name_en": "White & Ochre", "fabric": "white", "floss": ["3826", "3371"]},
+        {"name": "生成りと薄紅", "name_en": "Ecru & Rose", "fabric": "ecru", "floss": ["3721", "3685"]},
+        {"name": "生成りと鈍色", "name_en": "Ecru & Pewter", "fabric": "ecru", "floss": ["413", "310"]},
+        {"name": "生成りと濃紺", "name_en": "Ecru & Deep Navy", "fabric": "ecru", "floss": ["939", "729"]},
+        {"name": "生成りと常磐", "name_en": "Ecru & Evergreen", "fabric": "ecru", "floss": ["3362", "3371"]},
+        {"name": "黒と紅梅", "name_en": "Black & Plum Pink", "fabric": "black", "floss": ["3731", "3865"]},
+        {"name": "墨と白", "name_en": "Ink & White", "fabric": "black", "floss": ["blanc", "321"]},
+        {"name": "墨と生成り", "name_en": "Ink & Ecru", "fabric": "black", "floss": ["ecru", "3810"]},
+        {"name": "墨と象牙", "name_en": "Ink & Ivory", "fabric": "black", "floss": ["712", "3768"]}
+      ]
+    },
+    "yoroke12": {
+      "name": "よろけ縞の 12 配色",
+      "title_en": "12 Colorways",
+      "motif": "yoroke",
+      "colorways": [
+        {"name": "白と金茶", "name_en": "White & Ochre", "fabric": "white", "floss": ["3826", "3371"]},
+        {"name": "白と藍", "name_en": "White & Indigo", "fabric": "white", "floss": ["3750", "931"]},
+        {"name": "白と金茶", "name_en": "White & Amber", "fabric": "white", "floss": ["976", "3371"]},
+        {"name": "白とからし", "name_en": "White & Mustard", "fabric": "white", "floss": ["783", "3371"]},
+        {"name": "生成りと朱", "name_en": "Ecru & Vermilion", "fabric": "ecru", "floss": ["321", "3371"]},
+        {"name": "生成りと藍鼠", "name_en": "Ecru & Slate Blue", "fabric": "ecru", "floss": ["930", "3750"]},
+        {"name": "生成りと金茶", "name_en": "Ecru & Amber", "fabric": "ecru", "floss": ["976", "3371"]},
+        {"name": "生成りと濃紺", "name_en": "Ecru & Deep Navy", "fabric": "ecru", "floss": ["939", "729"]},
+        {"name": "黒と紅", "name_en": "Black & Red", "fabric": "black", "floss": ["321", "729"]},
+        {"name": "墨と白", "name_en": "Ink & White", "fabric": "black", "floss": ["blanc", "321"]},
+        {"name": "紺と山吹", "name_en": "Navy & Topaz", "fabric": "navy", "floss": ["783", "3865"]},
+        {"name": "紺と白", "name_en": "Navy & White", "fabric": "navy", "floss": ["blanc", "931"]}
+      ]
+    },
+    "yamamichi12": {
+      "name": "山道の 12 配色",
+      "title_en": "12 Colorways",
+      "motif": "yamamichi",
+      "colorways": [
+        {"name": "白と朱", "name_en": "White & Vermilion", "fabric": "white", "floss": ["321", "3371"]},
+        {"name": "白と青緑", "name_en": "White & Teal", "fabric": "white", "floss": ["3814", "500"]},
+        {"name": "白と海老茶", "name_en": "White & Maroon", "fabric": "white", "floss": ["902", "729"]},
+        {"name": "白と藤紫", "name_en": "White & Wisteria", "fabric": "white", "floss": ["3746", "333"]},
+        {"name": "生成りと苔色", "name_en": "Ecru & Moss", "fabric": "ecru", "floss": ["3051", "3371"]},
+        {"name": "生成りと松葉色", "name_en": "Ecru & Pine", "fabric": "ecru", "floss": ["3345", "729"]},
+        {"name": "生成りと金茶", "name_en": "Ecru & Amber", "fabric": "ecru", "floss": ["976", "3371"]},
+        {"name": "生成りと濃紺", "name_en": "Ecru & Deep Navy", "fabric": "ecru", "floss": ["939", "729"]},
+        {"name": "黒と紅", "name_en": "Black & Red", "fabric": "black", "floss": ["321", "729"]},
+        {"name": "墨と象牙", "name_en": "Ink & Ivory", "fabric": "black", "floss": ["712", "3768"]},
+        {"name": "黒と金", "name_en": "Black & Golden Olive", "fabric": "black", "floss": ["832", "3865"]},
+        {"name": "墨と生成り", "name_en": "Ink & Ecru", "fabric": "black", "floss": ["ecru", "3810"]}
+      ]
+    },
+    "same12": {
+      "name": "鮫の 12 配色",
+      "title_en": "12 Colorways",
+      "motif": "same",
+      "tile": 48,
+      "colorways": [
+        {"name": "白と弁柄", "name_en": "White & Rust", "fabric": "white", "floss": ["3777", "3371"]},
+        {"name": "白と青碧", "name_en": "White & Jade", "fabric": "white", "floss": ["3810", "3808"]},
+        {"name": "白と藍", "name_en": "White & Indigo", "fabric": "white", "floss": ["336", "729"]},
+        {"name": "白と鈍色", "name_en": "White & Slate", "fabric": "white", "floss": ["413", "310"]},
+        {"name": "生成りと弁柄", "name_en": "Ecru & Rust", "fabric": "ecru", "floss": ["3777", "3371"]},
+        {"name": "生成りと鉄色", "name_en": "Ecru & Teal", "fabric": "ecru", "floss": ["3808", "3371"]},
+        {"name": "生成りと朱", "name_en": "Ecru & Vermilion", "fabric": "ecru", "floss": ["321", "3371"]},
+        {"name": "生成りと黒", "name_en": "Ecru & Black", "fabric": "ecru", "floss": ["310", "729"]},
+        {"name": "紺と山吹", "name_en": "Navy & Topaz", "fabric": "navy", "floss": ["783", "3865"]},
+        {"name": "紺と白藍", "name_en": "Navy & Aqua", "fabric": "navy", "floss": ["3814", "3865"]},
+        {"name": "黒と紅梅", "name_en": "Black & Plum Pink", "fabric": "black", "floss": ["3731", "3865"]},
+        {"name": "紺とコーラル", "name_en": "Navy & Coral", "fabric": "navy", "floss": ["351", "3865"]}
+      ]
+    },
+    "igeta12": {
+      "name": "井桁の 12 配色",
+      "title_en": "12 Colorways",
+      "motif": "igeta",
+      "colorways": [
+        {"name": "白とからし", "name_en": "White & Mustard", "fabric": "white", "floss": ["783", "3371"]},
+        {"name": "白と青緑", "name_en": "White & Teal", "fabric": "white", "floss": ["3814", "500"]},
+        {"name": "白と藍", "name_en": "White & Indigo", "fabric": "white", "floss": ["3750", "931"]},
+        {"name": "白と鈍色", "name_en": "White & Slate", "fabric": "white", "floss": ["413", "310"]},
+        {"name": "生成りと臙脂", "name_en": "Ecru & Garnet", "fabric": "ecru", "floss": ["902", "729"]},
+        {"name": "生成りと黒", "name_en": "Ecru & Black", "fabric": "ecru", "floss": ["310", "729"]},
+        {"name": "生成りと赤茶", "name_en": "Ecru & Terra Cotta", "fabric": "ecru", "floss": ["3830", "3371"]},
+        {"name": "生成りと苔色", "name_en": "Ecru & Moss", "fabric": "ecru", "floss": ["3051", "3371"]},
+        {"name": "黒と金", "name_en": "Black & Golden Olive", "fabric": "black", "floss": ["832", "3865"]},
+        {"name": "墨と白", "name_en": "Ink & White", "fabric": "black", "floss": ["blanc", "321"]},
+        {"name": "黒と紅", "name_en": "Black & Red", "fabric": "black", "floss": ["321", "729"]},
+        {"name": "紺とコーラル", "name_en": "Navy & Coral", "fabric": "navy", "floss": ["351", "3865"]}
+      ]
+    },
+    "juji12": {
+      "name": "十字絣の 12 配色",
+      "title_en": "12 Colorways",
+      "motif": "juji",
+      "colorways": [
+        {"name": "白と紅梅", "name_en": "White & Plum Pink", "fabric": "white", "floss": ["3731", "3350"]},
+        {"name": "白と青碧", "name_en": "White & Jade", "fabric": "white", "floss": ["3810", "3808"]},
+        {"name": "白と茜", "name_en": "White & Madder", "fabric": "white", "floss": ["815", "3371"]},
+        {"name": "白と藤紫", "name_en": "White & Wisteria", "fabric": "white", "floss": ["3746", "333"]},
+        {"name": "生成りと朱", "name_en": "Ecru & Vermilion", "fabric": "ecru", "floss": ["321", "3371"]},
+        {"name": "生成りと松葉色", "name_en": "Ecru & Pine", "fabric": "ecru", "floss": ["3345", "729"]},
+        {"name": "生成りと薄紅", "name_en": "Ecru & Rose", "fabric": "ecru", "floss": ["3721", "3685"]},
+        {"name": "生成りと濃紺", "name_en": "Ecru & Deep Navy", "fabric": "ecru", "floss": ["939", "729"]},
+        {"name": "黒と紅", "name_en": "Black & Red", "fabric": "black", "floss": ["321", "729"]},
+        {"name": "藍と生成り", "name_en": "Indigo & Ecru", "fabric": "navy", "floss": ["3865", "3820"]},
+        {"name": "黒と銅", "name_en": "Black & Copper", "fabric": "black", "floss": ["920", "3865"]},
+        {"name": "黒と紅梅", "name_en": "Black & Plum Pink", "fabric": "black", "floss": ["3731", "3865"]}
+      ]
+    },
+    "hanabishi12": {
+      "name": "花菱の 12 配色",
+      "title_en": "12 Colorways",
+      "motif": "hanabishi",
+      "colorways": [
+        {"name": "白と柿", "name_en": "White & Persimmon", "fabric": "white", "floss": ["3830", "3777"]},
+        {"name": "白と江戸紫", "name_en": "White & Purple", "fabric": "white", "floss": ["550", "729"]},
+        {"name": "白と海老茶", "name_en": "White & Maroon", "fabric": "white", "floss": ["902", "729"]},
+        {"name": "白と紅", "name_en": "White & Crimson", "fabric": "white", "floss": ["817", "729"]},
+        {"name": "生成りと苔色", "name_en": "Ecru & Moss", "fabric": "ecru", "floss": ["3051", "3371"]},
+        {"name": "生成りと鉄色", "name_en": "Ecru & Teal", "fabric": "ecru", "floss": ["3808", "3371"]},
+        {"name": "生成りと赤茶", "name_en": "Ecru & Terra Cotta", "fabric": "ecru", "floss": ["3830", "3371"]},
+        {"name": "生成りと弁柄", "name_en": "Ecru & Rust", "fabric": "ecru", "floss": ["3777", "3371"]},
+        {"name": "紺と麦わら", "name_en": "Navy & Straw", "fabric": "navy", "floss": ["3820", "3865"]},
+        {"name": "藍と生成り", "name_en": "Indigo & Ecru", "fabric": "navy", "floss": ["3865", "3820"]},
+        {"name": "墨と藤", "name_en": "Ink & Lavender", "fabric": "black", "floss": ["210", "blanc"]},
+        {"name": "紺と白藍", "name_en": "Navy & Aqua", "fabric": "navy", "floss": ["3814", "3865"]}
+      ]
+    },
+    "irekobishi12": {
+      "name": "入子菱の 12 配色",
+      "title_en": "12 Colorways",
+      "motif": "irekobishi",
+      "colorways": [
+        {"name": "白とからし", "name_en": "White & Mustard", "fabric": "white", "floss": ["783", "3371"]},
+        {"name": "白と青碧", "name_en": "White & Jade", "fabric": "white", "floss": ["3810", "3808"]},
+        {"name": "白と金茶", "name_en": "White & Amber", "fabric": "white", "floss": ["976", "3371"]},
+        {"name": "白と古代紫", "name_en": "White & Antique Violet", "fabric": "white", "floss": ["3740", "3371"]},
+        {"name": "生成りと葡萄", "name_en": "Ecru & Plum", "fabric": "ecru", "floss": ["3685", "729"]},
+        {"name": "生成りと鉄色", "name_en": "Ecru & Teal", "fabric": "ecru", "floss": ["3808", "3371"]},
+        {"name": "生成りと赤茶", "name_en": "Ecru & Terra Cotta", "fabric": "ecru", "floss": ["3830", "3371"]},
+        {"name": "生成りと松葉色", "name_en": "Ecru & Pine", "fabric": "ecru", "floss": ["3345", "729"]},
+        {"name": "黒と紅梅", "name_en": "Black & Plum Pink", "fabric": "black", "floss": ["3731", "3865"]},
+        {"name": "墨と藤", "name_en": "Ink & Lavender", "fabric": "black", "floss": ["210", "blanc"]},
+        {"name": "紺と金", "name_en": "Navy & Gold", "fabric": "navy", "floss": ["729", "3865"]},
+        {"name": "黒と銅", "name_en": "Black & Copper", "fabric": "black", "floss": ["920", "3865"]}
+      ]
+    },
+    "yukiwa12": {
+      "name": "雪輪の 12 配色",
+      "title_en": "12 Colorways",
+      "motif": "yukiwa",
+      "colorways": [
+        {"name": "白と青碧", "name_en": "White & Jade", "fabric": "white", "floss": ["3810", "3808"]},
+        {"name": "白と藍", "name_en": "White & Indigo", "fabric": "white", "floss": ["336", "729"]},
+        {"name": "白と藍", "name_en": "White & Indigo", "fabric": "white", "floss": ["3750", "931"]},
+        {"name": "白と藤紫", "name_en": "White & Wisteria", "fabric": "white", "floss": ["3746", "333"]},
+        {"name": "生成りと苔色", "name_en": "Ecru & Moss", "fabric": "ecru", "floss": ["3051", "3371"]},
+        {"name": "生成りと常磐", "name_en": "Ecru & Evergreen", "fabric": "ecru", "floss": ["3362", "3371"]},
+        {"name": "生成りと濃紺", "name_en": "Ecru & Deep Navy", "fabric": "ecru", "floss": ["939", "729"]},
+        {"name": "生成りと藍鼠", "name_en": "Ecru & Slate Blue", "fabric": "ecru", "floss": ["930", "3750"]},
+        {"name": "紺とコーラル", "name_en": "Navy & Coral", "fabric": "navy", "floss": ["351", "3865"]},
+        {"name": "紺と白", "name_en": "Navy & White", "fabric": "navy", "floss": ["blanc", "931"]},
+        {"name": "紺と山吹", "name_en": "Navy & Topaz", "fabric": "navy", "floss": ["783", "3865"]},
+        {"name": "墨と銀鼠", "name_en": "Ink & Silver Gray", "fabric": "black", "floss": ["415", "3777"]}
+      ]
+    },
+    "arare12": {
+      "name": "霰の 12 配色",
+      "title_en": "12 Colorways",
+      "motif": "arare",
+      "colorways": [
+        {"name": "白と海老茶", "name_en": "White & Maroon", "fabric": "white", "floss": ["902", "729"]},
+        {"name": "白と鈍色", "name_en": "White & Slate", "fabric": "white", "floss": ["413", "310"]},
+        {"name": "白とからし", "name_en": "White & Mustard", "fabric": "white", "floss": ["783", "3371"]},
+        {"name": "白と藤紫", "name_en": "White & Wisteria", "fabric": "white", "floss": ["3746", "333"]},
+        {"name": "生成りと葡萄", "name_en": "Ecru & Plum", "fabric": "ecru", "floss": ["3685", "729"]},
+        {"name": "生成りと常磐", "name_en": "Ecru & Evergreen", "fabric": "ecru", "floss": ["3362", "3371"]},
+        {"name": "生成りと朱", "name_en": "Ecru & Vermilion", "fabric": "ecru", "floss": ["321", "3371"]},
+        {"name": "生成りと松葉色", "name_en": "Ecru & Pine", "fabric": "ecru", "floss": ["3345", "729"]},
+        {"name": "紺とコーラル", "name_en": "Navy & Coral", "fabric": "navy", "floss": ["351", "3865"]},
+        {"name": "墨と生成り", "name_en": "Ink & Ecru", "fabric": "black", "floss": ["ecru", "3810"]},
+        {"name": "黒と金", "name_en": "Black & Golden Olive", "fabric": "black", "floss": ["832", "3865"]},
+        {"name": "紺と白藍", "name_en": "Navy & Aqua", "fabric": "navy", "floss": ["3814", "3865"]}
+      ]
+    },
+    "okina12": {
+      "name": "翁格子の 12 配色",
+      "title_en": "12 Colorways",
+      "motif": "okina",
+      "colorways": [
+        {"name": "白と紅梅", "name_en": "White & Plum Pink", "fabric": "white", "floss": ["3731", "3350"]},
+        {"name": "白と鈍色", "name_en": "White & Slate", "fabric": "white", "floss": ["413", "310"]},
+        {"name": "白と青緑", "name_en": "White & Teal", "fabric": "white", "floss": ["3814", "500"]},
+        {"name": "白と藍", "name_en": "White & Indigo", "fabric": "white", "floss": ["3750", "931"]},
+        {"name": "生成りと臙脂", "name_en": "Ecru & Garnet", "fabric": "ecru", "floss": ["902", "729"]},
+        {"name": "生成りと鈍色", "name_en": "Ecru & Pewter", "fabric": "ecru", "floss": ["413", "310"]},
+        {"name": "生成りと苔色", "name_en": "Ecru & Moss", "fabric": "ecru", "floss": ["3051", "3371"]},
+        {"name": "生成りと弁柄", "name_en": "Ecru & Rust", "fabric": "ecru", "floss": ["3777", "3371"]},
+        {"name": "紺と麦わら", "name_en": "Navy & Straw", "fabric": "navy", "floss": ["3820", "3865"]},
+        {"name": "墨と象牙", "name_en": "Ink & Ivory", "fabric": "black", "floss": ["712", "3768"]},
+        {"name": "黒と紅梅", "name_en": "Black & Plum Pink", "fabric": "black", "floss": ["3731", "3865"]},
         {"name": "墨と藤", "name_en": "Ink & Lavender", "fabric": "black", "floss": ["210", "blanc"]}
       ]
     }

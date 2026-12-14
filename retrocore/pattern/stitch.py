@@ -82,6 +82,7 @@ class StitchSettings:
     pdf_shop: str | None = None           # PDF の利用の決まりに入れる売る人（ショップ）の名前。None は仮の英文
     pdf_finished: str = "sell-small"      # 刺した完成品の扱い（sell-small: 少量なら売ってよい・personal: 個人で楽しむだけ）
     pdf_contact: str | None = None        # 問い合わせ先の 1 行（英語）。None は「買った店から連絡を」
+    beads: tuple[str, ...] = ()           # ビーズ織りの図案の編み方（loom・brick・peyote。beads.py）。空は作らない
 
     def seller(self) -> dict | None:
         """PDF の利用の決まりに入れる売る人（pdf.seller_terms() の形）。名前が無ければ None（仮の英文）。"""
@@ -139,6 +140,10 @@ class StitchSettings:
                 used.append("--stitch-ground")
             if used:
                 raise PatternError(f"配色の組（--stitch-set）は布と糸の色を組から決めるので、{'・'.join(used)} とは一緒に使えません")
+        from .beads import KINDS as BEAD_KINDS
+        for k in self.beads:
+            if k not in BEAD_KINDS:
+                raise PatternError(f"知らないビーズの編み方です: {k}（{', '.join(BEAD_KINDS)} から選ぶ）")
 
 
 def parse_size(text) -> tuple[int, int]:
@@ -165,14 +170,15 @@ def parse_floss(text) -> tuple[str | None, ...] | None:
 def stitch_from_values(stitch, tile=None, shape=None, border=None, border_color=None, stitch_ground=False,
                        floss=None, fabric=None, pdf=False, pdf_paper=None, stitched=None,
                        stitched_size=None, stitch_set=None, pdf_shop=None, pdf_finished=None,
-                       pdf_contact=None) -> StitchSettings | None:
+                       pdf_contact=None, beads=None) -> StitchSettings | None:
     """CLI と画面に共通の組み立て（文字か数から）。stitch が空なら None（ほかの設定が書いてあればエラー）。"""
     if stitch is None or str(stitch).strip() == "":
         used = [n for n, v in (("--stitch-tile", tile), ("--shape", shape), ("--border", border),
                                ("--border-color", border_color), ("--floss", floss), ("--fabric", fabric),
                                ("--pdf-paper", pdf_paper), ("--stitched", stitched),
                                ("--stitched-size", stitched_size), ("--stitch-set", stitch_set),
-                               ("--pdf-shop", pdf_shop), ("--pdf-finished", pdf_finished), ("--pdf-contact", pdf_contact))
+                               ("--pdf-shop", pdf_shop), ("--pdf-finished", pdf_finished), ("--pdf-contact", pdf_contact),
+                               ("--beads", beads))
                 if v not in (None, "")]
         if stitch_ground:
             used.append("--stitch-ground")
@@ -197,6 +203,8 @@ def stitch_from_values(stitch, tile=None, shape=None, border=None, border_color=
     b = _int(border, "縁の目の数")
     from .stitched import DEFAULT_SIZE as STITCHED_SIZE, parse_choice
     frames = parse_choice(stitched) if stitched not in (None, "") else ()
+    from .beads import parse_choice as parse_beads
+    bead_kinds = parse_beads(beads) if beads not in (None, "") else ()
     size_px = _int(stitched_size, "見本画像の大きさ")
     st = StitchSettings(width=w, height=h, tile=_int(tile, "タイルの大きさ"), shape=(shape or DEFAULT_SHAPE),
                         border=DEFAULT_BORDER if b is None else b, stitch_ground=bool(stitch_ground),
@@ -204,7 +212,8 @@ def stitch_from_values(stitch, tile=None, shape=None, border=None, border_color=
                         pdf=bool(pdf), pdf_paper=(pdf_paper or "a4"), stitched=frames,
                         stitched_size=STITCHED_SIZE if size_px is None else size_px,
                         stitch_set=(stitch_set or None), pdf_shop=(pdf_shop or None),
-                        pdf_finished=(pdf_finished or "sell-small"), pdf_contact=(pdf_contact or None))
+                        pdf_finished=(pdf_finished or "sell-small"), pdf_contact=(pdf_contact or None),
+                        beads=bead_kinds)
     if pdf_paper and not (st.pdf or st.stitch_set):
         raise PatternError("--pdf-paper は --pdf（図案の PDF）か --stitch-set（配色の組の図案）と一緒に使います")
     if pdf_shop and not (st.pdf or st.stitch_set):
@@ -430,6 +439,8 @@ def make_stitch(key: str, name: str, st: StitchSettings, colors, dot_line: int, 
         names += [out_name + file_suffix(f) for f in st.stitched]
     if set_name:
         names += [out_name + "_set.pdf", out_name + "_set_cover.png"]
+    for k in st.beads:
+        names += [out_name + f"_beads_{k}.png", out_name + f"_beads_{k}.txt"]
     info = {
         "app": "pattern", "kind": "stitch", "version": 1, "motif": key, "name": name,
         "stitch": {"width": st.width, "height": st.height, "total": [tw, th], "shape": st.shape, "border": st.border,
@@ -464,6 +475,14 @@ def make_stitch(key: str, name: str, st: StitchSettings, colors, dot_line: int, 
         from .stitch_set import make_set
         set_files, info["set"], set_warnings = make_set(key, set_name, index, role_index, tile, st, info)
         warnings += set_warnings
+    bead_files = {}
+    if st.beads:
+        from . import catalog
+        from .beads import make_beads
+        bead_names = [f"Background {fabric_hex}"] + [
+            f"DMC {t['floss']} {t['floss_name']}" if "floss" in t else t["hex"] for t in threads]
+        bead_files, info["beads"] = make_beads(index, palette, bead_names, st.beads,
+                                               catalog.load_catalog()[key].get("name_en", key))
     if warnings:
         info["warnings"] = warnings
     files = {
@@ -475,6 +494,7 @@ def make_stitch(key: str, name: str, st: StitchSettings, colors, dot_line: int, 
         files["_stitch.pdf"] = pdf_bytes
     files.update(stitched_files)
     files.update(set_files)
+    files.update(bead_files)
     return files, info, warnings
 
 

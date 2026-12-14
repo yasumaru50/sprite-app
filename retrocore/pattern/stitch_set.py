@@ -213,7 +213,7 @@ def cover_rgb(key: str, meta: dict, cws: list[dict], cell_idx: np.ndarray, title
     img[:] = np.asarray(PAPER, dtype=np.float64)
     margin = (s - (COLS * CELL_PX + (COLS - 1) * GAP_X)) // 2
     _hline(img, margin, s - margin, 70, 3, ACCENT)
-    kanji = meta.get("name", "")
+    kanji = meta.get("name", "").split("（")[0]   # 「襷（二重の菱格子）」は「襷」だけ書く
     if kanji and has_glyphs("kanji", kanji):
         draw_text(img, s / 2, 262, kanji, "kanji", INK, tracking=0.16, align="center")
     else:
