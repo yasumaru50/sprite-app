@@ -182,7 +182,7 @@ def test_same_bytes_and_plain_unchanged(made):
 
 
 def test_missing_kanji_warns():
-    res = _make(motif="kikko", width=64, height=64)
+    res = _make(motif="star", width=64, height=64)
     assert any("漢字" in w for w in res.warnings)
     assert "_set_cover.png" in res.files
 
@@ -265,8 +265,7 @@ WAGARA_LONE = {"kikko", "same", "yukiwa"}
 
 
 def test_wagara_sets_make():
-    """新しい組で作れる。孤立した目は、決まった文様のほかは無い。警告は孤立した目と、表紙の漢字の形が無いこと
-    （tools/make_cover_glyphs.py で cover_glyphs.json を作り直すまで）だけ。"""
+    """新しい組で作れる。孤立した目は、決まった文様のほかは無い。警告は孤立した目だけ（表紙の漢字の形はある）。"""
     cat, by_motif = _wagara_sets()
     for key, meta in cat.items():
         if meta["region"] != "日本" or key == "seigaiha":
@@ -277,4 +276,4 @@ def test_wagara_sets_make():
         info = json.loads(res.files["_stitch.json"])
         assert info["set"]["motif"] == key and info["set"]["count"] == 12 and info["set"]["pdf"]["pages"] >= 20
         assert (info["isolated"]["count"] > 0) == (key in WAGARA_LONE), key
-        assert all("漢字" in w or "孤立" in w for w in info.get("warnings", [])), (key, info.get("warnings"))
+        assert all("孤立" in w for w in info.get("warnings", [])), (key, info.get("warnings"))

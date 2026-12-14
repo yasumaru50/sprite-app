@@ -1,6 +1,6 @@
 {
   "note": "クロスステッチの配色の組（--stitch-set）。1 つの図案を、組の全部の配色（布・柄の糸・縁の糸）で 1 つの PDF と表紙にまとめる。布と糸の目安の色は、このリポジトリで決めた値です（公式の値ではありません）。並べ順は表紙の 4 列 × 3 行の順（上の行ほど明るい布。列ごとに暖かい色と寒い色を交互に）。motif がある組はその文様のために選んだ配色（ほかの文様に使うと警告）。tile がある組は、--stitch-tile を書かないときのタイルの大きさ（目）。motifs は表紙の漢字の形を作る文様（tools/make_cover_glyphs.py の既定）。",
-  "motifs": ["seigaiha", "asanoha", "shippo", "uroko", "yagasuri"],
+  "motifs": ["seigaiha", "asanoha", "shippo", "uroko", "yagasuri", "ichimatsu", "kikko", "kagome", "tatewaku", "ajiro", "higaki", "hishi", "wachigai", "komochi", "amime", "mimasu", "sankuzushi", "matsukawabishi", "fundo", "gyogi", "kanoko", "kakudoshi", "bishamon", "tasuki", "takijima", "yoroke", "yamamichi", "same", "igeta", "juji", "hanabishi", "irekobishi", "yukiwa", "arare", "okina"],
   "fabrics": {
     "white": {"name_en": "White", "name_ja": "白", "hex": "#f8f7f3"},
     "ecru": {"name_en": "Antique White", "name_ja": "生成り", "hex": "#f4efe4"},
