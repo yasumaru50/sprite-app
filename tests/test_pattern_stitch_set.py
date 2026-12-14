@@ -199,7 +199,8 @@ def test_cli_and_web_match(tmp_path):
     assert sorted(files) == sorted(p.name for p in tmp_path.iterdir())
     for name, data in files.items():
         assert (tmp_path / name).read_bytes() == data, name
-    assert [s["key"] for s in web.spec()["stitch"]["sets"]] == ["wa12", "asanoha12", "shippo12", "uroko12", "yagasuri12"]
+    keys = [s["key"] for s in web.spec()["stitch"]["sets"]]
+    assert keys[:5] == ["wa12", "asanoha12", "shippo12", "uroko12", "yagasuri12"] and keys == ss.set_names()
 
 
 def test_errors(capsys):
@@ -230,3 +231,50 @@ def test_set_final_terms():
     assert b"Terms of use \\(DRAFT\\)" not in pdf and b"Pattern by WaveStitchShop" in pdf
     assert b"[shop name" not in pdf
     assert json.loads(files["_stitch.json"])["set"]["pdf"]["terms"] == "final"
+
+
+def _wagara_sets():
+    from retrocore.pattern import catalog
+    cat = catalog.load_catalog()
+    by_motif = {e["motif"]: n for n, e in ss.load_sets()["sets"].items() if "motif" in e}
+    return cat, by_motif
+
+
+def test_every_wagara_has_its_own_set():
+    """日本の文様は、どれも自分の 12 配色の組を持つ（seigaiha は wa12）。組の表の決まりは文様ごとの組と同じ。"""
+    cat, by_motif = _wagara_sets()
+    for key, meta in cat.items():
+        if meta["region"] != "日本" or key == "seigaiha":
+            continue
+        name = by_motif[key]
+        cws = ss.colorways(name)
+        assert len(cws) == 12 and len({(cw["fabric"]["key"], cw["figure"]["floss"]) for cw in cws}) == 12
+        assert [cw["fabric"]["key"] for cw in cws[:8]] == ["white"] * 4 + ["ecru"] * 4
+        assert {cw["fabric"]["key"] for cw in cws[8:]} <= {"black", "navy"}
+        for cw in cws:
+            assert _contrast(cw["fabric"]["hex"], cw["figure"]["hex"]) >= 2.4, (name, cw["name"])
+            assert _contrast(cw["fabric"]["hex"], cw["border"]["hex"]) >= 2.0, (name, cw["name"])
+            assert _contrast(cw["figure"]["hex"], cw["border"]["hex"]) >= 1.2, (name, cw["name"])
+    # 組ごとに配色の並びが違う（同じ 12 配色の組を 2 つ作らない）
+    seqs = [tuple((cw["fabric"]["key"], cw["figure"]["floss"]) for cw in ss.colorways(n)) for n in by_motif.values()]
+    assert len(set(seqs)) == len(seqs)
+
+
+# 64 目の円の図案で、柄と縁が触れる所に孤立した目が残る文様（wa12 でも同じ。大きさを変えると消えることが多い）
+WAGARA_LONE = {"kikko", "same", "yukiwa"}
+
+
+def test_wagara_sets_make():
+    """新しい組で作れる。孤立した目は、決まった文様のほかは無い。警告は孤立した目と、表紙の漢字の形が無いこと
+    （tools/make_cover_glyphs.py で cover_glyphs.json を作り直すまで）だけ。"""
+    cat, by_motif = _wagara_sets()
+    for key, meta in cat.items():
+        if meta["region"] != "日本" or key == "seigaiha":
+            continue
+        size = 96 if key in ("same", "bishamon") else 64
+        st = StitchSettings(width=size, height=size, stitch_set=by_motif[key])
+        res = make_pattern(PatternSettings(motif=key, stitch=st, **SMALL), "x")
+        info = json.loads(res.files["_stitch.json"])
+        assert info["set"]["motif"] == key and info["set"]["count"] == 12 and info["set"]["pdf"]["pages"] >= 20
+        assert (info["isolated"]["count"] > 0) == (key in WAGARA_LONE), key
+        assert all("漢字" in w or "孤立" in w for w in info.get("warnings", [])), (key, info.get("warnings"))
