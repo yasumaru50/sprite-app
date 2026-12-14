@@ -362,9 +362,44 @@ def _sizes_block(p: Page, y: float, sizes: list[dict], pw: float) -> float:
     return y
 
 
-def _terms_page(pw: float, ph: float, extra: tuple[str, ...] = ()) -> Page:
-    """利用の決まり（**仮の英文**。売る前に利用者が書き直す、とページに書く）。extra は後ろに足す行。"""
+FINISHED_CHOICES = ("sell-small", "personal")   # 刺した完成品: 少量なら売ってよい / 個人で楽しむだけ
+FINISHED_TEXT = {
+    "sell-small": "Finished pieces: you may sell pieces that you stitched by hand yourself, in small quantities. "
+                  "Please credit \"Pattern by {shop}\". Selling kits, charts or patterns made from this design "
+                  "is not allowed.",
+    "personal": "Finished pieces are for personal use and gifts only. Please do not sell them.",
+}
+
+
+def seller_terms(seller: dict) -> list[str]:
+    """売る人の名前（seller = {"shop", "finished", "contact"}）を入れた利用の決まりの行（英語。仮の文ではない）。"""
+    shop = seller["shop"]
+    contact = seller.get("contact")
+    return [
+        "This pattern is for personal use. You may print it as many times as you need for your own stitching.",
+        "Do not share, copy, resell or redistribute this PDF or the chart, in whole or in part, "
+        "in print or digital form.",
+        FINISHED_TEXT[seller.get("finished") or FINISHED_CHOICES[0]].format(shop=shop),
+        f"Copyright (c) {shop}. All rights reserved.",
+        f"Questions: {contact}" if contact else
+        f"Questions: please message {shop} through the shop where you bought this pattern.",
+    ]
+
+
+def _terms_page(pw: float, ph: float, extra: tuple[str, ...] = (), seller: dict | None = None) -> Page:
+    """利用の決まり。seller（売る人の名前・完成品の扱い・問い合わせ先）があれば、その名前を入れた本番の英文。
+    無ければ**仮の英文**（売る前に利用者が書き直す、とページに書く）。extra は仮の文の後ろに足す行。"""
     p = Page(pw, ph)
+    if seller:
+        _header(p, "Terms of use")
+        y = MARGIN + 60
+        for t in seller_terms(seller):
+            p.text(MARGIN + 2, y, "-", size=11)
+            for line in wrap(t, 11, pw - 2 * MARGIN - 14):
+                p.text(MARGIN + 14, y, line, size=11)
+                y += 15
+            y += 6
+        return p
     _header(p, "Terms of use (DRAFT)")
     y = MARGIN + 60
     p.fill((255, 240, 200))
@@ -390,10 +425,11 @@ def _terms_page(pw: float, ph: float, extra: tuple[str, ...] = ()) -> Page:
     return p
 
 
-def stitch_pdf(index: np.ndarray, palette: list, info: dict, meta: dict, paper: str = DEFAULT_PAPER) -> tuple[bytes, dict]:
+def stitch_pdf(index: np.ndarray, palette: list, info: dict, meta: dict, paper: str = DEFAULT_PAPER,
+               seller: dict | None = None) -> tuple[bytes, dict]:
     """(PDF のバイト列, 記録 {"paper", "pages", "chart_pages", "cell_pt", "symbols"})。
     index は 1 目 ＝ 1 つの番号（0 は刺さない）、palette は [布の色, 番号 1 の色, …]、info は _stitch.json と同じ中身、
-    meta は catalog.json の文様の項目。"""
+    meta は catalog.json の文様の項目。seller は利用の決まりに入れる売る人（`seller_terms()`。None は仮の英文）。"""
     if paper not in PAPERS:
         raise PatternError(f"知らない紙の大きさです: {paper}（{', '.join(PAPERS)} から選ぶ）")
     colors = info["colors"]
@@ -532,13 +568,14 @@ def stitch_pdf(index: np.ndarray, palette: list, info: dict, meta: dict, paper: 
         draw_chart(p, index, ax, ay, cell, c0, r0, cols, rows_, mode="symbol", palette=palette, symbols=SYMBOLS)
         pages.append(p)
 
-    # 5. 利用の決まり（仮の英文）
-    pages.append(_terms_page(pw, ph))
+    # 5. 利用の決まり（seller が無ければ仮の英文）
+    pages.append(_terms_page(pw, ph, seller=seller))
 
     for i, pg in enumerate(pages, start=1):
         _footer(pg, short, i, len(pages))
     record = {"paper": paper, "pages": len(pages), "chart_pages": len(parts), "cell_pt": round(cell, 2),
-              "level": level, "symbols": {str(k + 1): SYMBOLS[k] for k in range(len(colors))}}
+              "level": level, "symbols": {str(k + 1): SYMBOLS[k] for k in range(len(colors))},
+              "terms": "final" if seller else "draft"}
     return build_pdf(pages, f"{name} Cross Stitch Pattern"), record
 
 
@@ -578,7 +615,8 @@ def _swatch(p: Page, x, y, rgb, size=11.0):
 
 
 def set_pdf(index: np.ndarray, colorways: list[dict], counts: dict, info: dict, meta: dict, about: str,
-            cover: np.ndarray, cell_index: np.ndarray, title_en: str, paper: str = DEFAULT_PAPER) -> tuple[bytes, dict]:
+            cover: np.ndarray, cell_index: np.ndarray, title_en: str, paper: str = DEFAULT_PAPER,
+            seller: dict | None = None) -> tuple[bytes, dict]:
     """配色の組の図案の PDF（(バイト列, 記録)）。index は 1 が柄・2 が縁のマス目、cover は表紙の絵（RGB の uint8）、
     cell_index は表紙の見本の四角のマス目（配色の表の小さな見本に使う）。"""
     if paper not in PAPERS:
@@ -614,11 +652,6 @@ def set_pdf(index: np.ndarray, colorways: list[dict], counts: dict, info: dict, 
         p.text(MARGIN + 10, y, label, size=10, bold=True)
         p.text(MARGIN + 100, y, value, size=10)
         y += 15
-    y += 6
-    for line in wrap("The cover shows digital previews drawn from the chart, not photos of stitched pieces. "
-                     "No generative AI was used. Colors on screen and in print are approximate.", 9, width):
-        p.text(MARGIN + 10, y, line, size=9, rgb=(80, 80, 80))
-        y += 12
     pages.append(p)
 
     # 2. 文様の由来と、この PDF の中身
@@ -631,12 +664,14 @@ def set_pdf(index: np.ndarray, colorways: list[dict], counts: dict, info: dict, 
     y += 22
     p.text(MARGIN, y, "What is in this pattern", size=12, bold=True)
     y += 18
-    first_cw = 3
+    overview_page = 3
+    first_cw = 4
     cell, parts = chart_layout(tw, th, pw, ph)
     chart_page = first_cw + (n_cw + SET_PER_PAGE - 1) // SET_PER_PAGE
     color_page = chart_page + len(parts)
     sizes_page = color_page + n_cw
     items = [
+        f"All {n_cw} colorways side by side, as the finished pieces will look (page {overview_page}).",
         (f"{n_cw} colorways: the fabric, the DMC floss numbers and how many skeins you need for each one "
          f"(from page {first_cw}). They are numbered from left to right and top to bottom, as on the cover."),
         f"One symbol chart for all colorways (page {chart_page}). Stitch X with the pattern floss"
@@ -654,7 +689,26 @@ def set_pdf(index: np.ndarray, colorways: list[dict], counts: dict, info: dict, 
         y += 3
     pages.append(p)
 
-    # 3. 配色の表（6 通りずつ）
+    # 3. 全部の配色を並べた見本（刺し上がりの見た目。図そのものを配色の色で描く）
+    p = Page(pw, ph)
+    _header(p, f"All {n_cw} colorways", f"{tw} x {th} stitches.  Each design is drawn from the chart with the colors of its colorway.")
+    ov_cols = 3
+    ov_rows = (n_cw + ov_cols - 1) // ov_cols
+    gap = 14.0
+    col_w = (width - gap * (ov_cols - 1)) / ov_cols
+    row_h = (ph - (MARGIN + 50) - MARGIN - 10) / ov_rows
+    side = min(col_w, row_h - 20)
+    ocell = side / max(tw, th)
+    for i, cw in enumerate(colorways):
+        r, c = divmod(i, ov_cols)
+        cx = MARGIN + c * (col_w + gap) + col_w / 2
+        top = MARGIN + 50 + r * row_h
+        pal = [parse_color(cw["fabric"]["hex"]), parse_color(cw["figure"]["hex"]), parse_color(cw["border"]["hex"])]
+        draw_cells(p, index, pal, cx - tw * ocell / 2, top, ocell)
+        p.text(cx, top + th * ocell + 12, f"{cw['no']:02d}  {ascii_text(cw['name_en'])}", size=9, align="center")
+    pages.append(p)
+
+    # 4. 配色の表（6 通りずつ）
     n_pages = (n_cw + SET_PER_PAGE - 1) // SET_PER_PAGE
     thumb = 92.0
     row_h = (ph - MARGIN - 70 - MARGIN - 20) / SET_PER_PAGE
@@ -745,12 +799,12 @@ def set_pdf(index: np.ndarray, colorways: list[dict], counts: dict, info: dict, 
     _bullets(p, y, tips, width)
     pages.append(p)
 
-    # 6. 利用の決まり（仮の英文）
-    pages.append(_terms_page(pw, ph, ("Questions: [shop name and how to contact the seller].",)))
+    # 6. 利用の決まり（seller が無ければ仮の英文）
+    pages.append(_terms_page(pw, ph, ("Questions: [shop name and how to contact the seller].",), seller=seller))
 
     for i, pg in enumerate(pages, start=1):
         _footer(pg, short, i, len(pages))
     record = {"paper": paper, "pages": len(pages), "chart_pages": len(parts), "cell_pt": round(cell, 2), "level": level,
               "symbols": {"1": SET_SYMBOLS[0], "2": SET_SYMBOLS[1]} if has_border else {"1": SET_SYMBOLS[0]},
-              "cover_px": [int(cover.shape[1]), int(cover.shape[0])]}
+              "cover_px": [int(cover.shape[1]), int(cover.shape[0])], "terms": "final" if seller else "draft"}
     return build_pdf(pages, f"{short} Cross Stitch Pattern - {title_en}"), record
