@@ -19,7 +19,6 @@ from int32_numpy import AVAILABLE, emulate_int32
 from retrocore.pattern import PatternError, PatternSettings, make_pattern, web
 from retrocore.pattern import stitch_set as ss
 from retrocore.pattern.stitch import StitchSettings, load_floss, stitch_from_values
-from retrocore.pattern.stitched import render_cells
 
 SMALL = {"png_width": 64, "pixel_sizes": (16, 32)}
 
@@ -140,7 +139,7 @@ def test_pdf_structure_and_symbols(made):
     for m in re.finditer(rb" Tm \((.)\) Tj", pdf):
         counts[m.group(1)] = counts.get(m.group(1), 0) + 1
     assert counts[b"X"] == n["figure"] + 12 and counts[b"O"] == n["border"] + 12
-    for t in (b"About Seigaiha", b"is said to", b"No generative AI", b"DRAFT", b"DMC 3731", b"skein",
+    for t in (b"About Seigaiha", b"is said to", b"DRAFT", b"DMC 3731", b"skein",
               b"What you need", b"tapestry needle", b"Color chart 01", b"Color chart 12", b"Questions:"):
         assert t in pdf
 
@@ -153,17 +152,18 @@ def test_skeins():
 def test_cover(made):
     img = np.asarray(Image.open(io.BytesIO(made.files["_set_cover.png"])))
     assert img.shape == (2000, 2000, 3)
-    # 見本の四角は stitched.py の 1 目の絵と同じ（配色ごとに）
-    from retrocore.pattern.stitch import choose_tile
-    _, tile, _ = choose_tile("seigaiha", StitchSettings(64, 64), 1, None)
-    cell_idx = ss.cover_index(tile, 2)
-    assert set(np.unique(cell_idx).tolist()) == {0, 1, 2}
+    # 見本の四角は、文様のベクターの柄を布と柄の糸の色で描いた絵（配色ごとに。隙間なし）
     margin = (ss.COVER_SIZE - (ss.COLS * ss.CELL_PX + (ss.COLS - 1) * ss.GAP_X)) // 2
     for i, cw in enumerate(ss.colorways("wa12")):
         r, c = divmod(i, ss.COLS)
         x0, y0 = margin + c * (ss.CELL_PX + ss.GAP_X), ss.GRID_TOP + r * ss.ROW_H
-        want = render_cells(cell_idx, ss.palette_of(cw), ss.CELL_STITCH_PX)
-        assert np.array_equal(img[y0:y0 + ss.CELL_PX, x0:x0 + ss.CELL_PX], want), cw["no"]
+        cell = img[y0:y0 + ss.CELL_PX, x0:x0 + ss.CELL_PX]
+        assert np.array_equal(cell, ss.smooth_cell("seigaiha", cw)), cw["no"]
+        fabric, figure = (np.array(ss.parse_color(cw[k]["hex"])) for k in ("fabric", "figure"))
+        assert (np.abs(cell - fabric).sum(axis=2) == 0).sum() > 20000
+        assert (np.abs(cell - figure).sum(axis=2) == 0).sum() > 5000
+    # 下に但し書きの行は無い（線の下は地の色だけ）
+    assert (img[1890:] == np.array(ss.PAPER, dtype=np.uint8)).all()
     # 題名の所に文字（墨色に近い画素）がある
     assert (img[100:300, 600:1400].sum(axis=2) < 300).sum() > 5000
 

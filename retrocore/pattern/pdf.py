@@ -652,11 +652,6 @@ def set_pdf(index: np.ndarray, colorways: list[dict], counts: dict, info: dict, 
         p.text(MARGIN + 10, y, label, size=10, bold=True)
         p.text(MARGIN + 100, y, value, size=10)
         y += 15
-    y += 6
-    for line in wrap("The cover shows digital previews drawn from the chart, not photos of stitched pieces. "
-                     "No generative AI was used. Colors on screen and in print are approximate.", 9, width):
-        p.text(MARGIN + 10, y, line, size=9, rgb=(80, 80, 80))
-        y += 12
     pages.append(p)
 
     # 2. 文様の由来と、この PDF の中身

@@ -8,9 +8,9 @@
 出すファイル（`<出力名>` の後ろ）:
 
 - `_set_cover.png`: 表紙（2000 × 2000 画素の正方形。売り場の商品画像の 1 枚目に使える）。上に文様の名前（漢字と英字）、
-  その下に 4 列 × 3 行の四角に、配色ごとの「刺したように見える見本」（`stitched.py` と同じ 1 目の絵）を隙間なく並べる
-  （配色の名前や番号は書かない。番号は左上から右へ、上の行から順で、PDF の配色の表と同じ）。
-  見本の四角は、図案と同じタイル・同じ縁の目の数で、四角に切った物（図案の形が円でも四角で見せる）
+  その下に 4 列 × 3 行の四角に、配色ごとの文様の絵（SVG と同じベクターの柄を布と柄の糸の色で描き、1 つの四角にタイルを
+  縦横 `COVER_REPS` 回ずつ並べた物）を隙間なく並べる（配色の名前や番号は書かない。番号は左上から右へ、上の行から順で、
+  PDF の配色の表と同じ）。刺したように見える見本は PDF の 3 ページ目にある。但し書きの行は書かない（利用者の決定）
 - `_set.pdf`: 図案の PDF（英語）。表紙（上の画像）・文様の由来・配色の表（6 通りで 1 ページ。糸の束の数の目安も）・記号の図・
   配色ごとの色の図・大きさと用意する物と刺し方・利用の決まり（`--pdf-shop` があれば、その名前を入れた本番の英文。
   無ければ仮の英文）
@@ -45,11 +45,13 @@ CELL_PX = 450                 # 見本の四角の一辺（画素）
 CELL_STITCH_PX = 9            # 見本の 1 目の画素（50 × 50 目）
 GAP_X, ROW_H = 0, CELL_PX     # 四角は隙間なくくっつける（四角の中に文字は書かない）
 GRID_TOP = 490
+COVER_REPS = 2                # 表紙の四角 1 つに、文様のタイルを縦横 2 回ずつ並べる
+COVER_MIN_LINE = 2.0          # 表紙の線の太さ（タイルの幅に対する %）の下限。線の細い文様（麻の葉）が小さく描いても見えるように
 PAPER = (245, 242, 236)       # 表紙の地（少し温かい白）
 INK = (43, 41, 38)            # 文字（墨色）
 ACCENT = (168, 134, 78)       # 線と番号（くすんだ金）
 MUTED = (120, 114, 106)
-NOTE = "表紙の見本は刺した写真ではなく、図案と同じタイル・糸の色から描いたデジタルの見本です（布と糸の色は目安）。"
+NOTE = "表紙の四角は、文様のベクターの柄を布と柄の糸の色で描いた絵です（刺した見た目は PDF の 3 ページ目。布と糸の色は目安）。"
 
 
 @lru_cache(maxsize=1)
@@ -186,10 +188,25 @@ def cover_index(tile: np.ndarray, border: int) -> np.ndarray:
     return idx
 
 
+def smooth_cell(key: str, cw: dict) -> np.ndarray:
+    """表紙の四角 1 つ（CELL_PX 四方の RGB の uint8）。文様の SVG と同じベクターの柄（既定の密度。線の太さは既定で、
+    COVER_MIN_LINE % より細ければ COVER_MIN_LINE %）を、
+    布の色を地・柄の糸の色を柄にして描き、タイルを縦横 COVER_REPS 回ずつ並べて切る。"""
+    from .convert import DEFAULT_SIZE
+    from .motifs import MOTIFS
+    from .render import raster_tile
+    m = MOTIFS[key]
+    line = (max(m.default_line, COVER_MIN_LINE) if m.default_line is not None else 0) * DEFAULT_SIZE / 100
+    width, height, prims = m.vector(float(DEFAULT_SIZE), line, m.default_density)
+    pal = palette_of(cw)
+    tile = raster_tile(width, height, prims, [pal[0], pal[1]], CELL_PX // COVER_REPS)
+    th, tw = tile.shape[:2]
+    return np.tile(tile, (-(-CELL_PX // th), -(-CELL_PX // tw), 1))[:CELL_PX, :CELL_PX]
+
+
 def cover_rgb(key: str, meta: dict, cws: list[dict], cell_idx: np.ndarray, title_en: str) -> tuple[np.ndarray, list[str]]:
     """表紙（uint8 の RGB、2000 × 2000）と警告。"""
     from .pdf import ascii_text
-    from .stitched import render_cells
     warnings = []
     s = COVER_SIZE
     img = np.empty((s, s, 3), dtype=np.float64)
@@ -213,10 +230,8 @@ def cover_rgb(key: str, meta: dict, cws: list[dict], cell_idx: np.ndarray, title
         r, c = divmod(i, COLS)
         x0 = margin + c * (CELL_PX + GAP_X)
         y0 = GRID_TOP + r * ROW_H
-        img[y0:y0 + CELL_PX, x0:x0 + CELL_PX] = render_cells(cell_idx, palette_of(cw), CELL_STITCH_PX)
+        img[y0:y0 + CELL_PX, x0:x0 + CELL_PX] = smooth_cell(key, cw)
     _hline(img, margin, s - margin, 1882, 2, ACCENT)
-    draw_text(img, s / 2, 1948, "PDF pattern  /  digital preview, not a photo  /  no generative AI", "small", MUTED,
-              tracking=0.06, align="center")
     return np.floor(np.clip(img, 0.0, 255.0) + 0.5).astype(np.uint8), warnings
 
 
@@ -260,8 +275,7 @@ def make_set(key: str, set_name: str, index: np.ndarray, role_index: dict, tile:
     record = {
         "name": set_name, "title_en": entry["title_en"], "count": len(cws),
         "colorways": [{**cw, "stitches": counts} for cw in cws],
-        "cover": {"size": [COVER_SIZE, COVER_SIZE], "grid": [COLS, ROWS], "cell_stitches": list(cell_idx.shape[::-1]),
-                  "cell_px": CELL_STITCH_PX},
+        "cover": {"size": [COVER_SIZE, COVER_SIZE], "grid": [COLS, ROWS], "cell_px": CELL_PX, "tile_reps": COVER_REPS},
         "pdf": pdf_record,
         "note": NOTE,
     }
