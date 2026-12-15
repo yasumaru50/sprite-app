@@ -10,6 +10,7 @@
     python -m apps.pattern asanoha --colorways wa --swap --out out/pattern/麻の葉_和の色
     python -m apps.pattern shippo --colorways-file 配色.txt --paper 0
     python -m apps.pattern seigaiha --colorways wa --texture 1024,2048 --paper 0   # 3D（VRChat・lilToon）の生地テクスチャも
+    python -m apps.pattern seigaiha --colorways wa --texture 2048 --liltoon --paper 0   # lilToon のマテリアル集（.unitypackage）も
     python -m apps.pattern seigaiha --stitch 64 --shape circle --border 2 --floss 3750,3865   # クロスステッチのマス目
     python -m apps.pattern seigaiha --stitch 64 --floss blanc --fabric "#1f2a44" --pdf      # 図案の PDF も
     python -m apps.pattern seigaiha --stitch 64 --floss blanc --fabric "#1f2a44" --stitched both   # 刺したように見える見本画像も
@@ -27,6 +28,7 @@
 色違いのまとめ（--colorways・--colorways-file。--out はフォルダ。既定 out/pattern/<文様>_colorways）:
     svg/・png/・pixel/<大きさ>/・paper/（デジタルペーパー）・preview.png（番号付きの見本）・colorways.json・description.md
     --texture を付けると texture/<大きさ>/（配色ごとの色と、共通の normal.png・height.png）・texture_preview.png も
+    --liltoon も付けると liltoon/<文様>_liltoon.unitypackage（lilToon の設定済みマテリアル集）も
 処理は retrocore.pattern。
 """
 
@@ -39,7 +41,7 @@ from pathlib import Path
 from retrocore.pattern import catalog
 from retrocore.pattern.convert import (COLOR_PRESETS, DEFAULT_PNG_WIDTH, DEFAULT_PRESET, DEFAULT_SIZE, PatternError,
                                        PatternSettings, make_pattern)
-from retrocore.pattern.colorways import (DEFAULT_PAPER, DEFAULT_PAPER_REPEAT, PAPER_FORMATS, SETS, load_colorways,
+from retrocore.pattern.colorways import (DEFAULT_PAPER, DEFAULT_PAPER_REPEAT, LILTOON_ROOT, PAPER_FORMATS, SETS, load_colorways,
                                          make_colorway_pack, parse_colorway_text, select_colorways, with_swapped, zip_pack)
 from retrocore.pattern.motifs import MOTIFS
 from retrocore.pattern.texture import MAX_REPEAT as TEXTURE_MAX_REPEAT
@@ -103,6 +105,11 @@ def build_parser() -> argparse.ArgumentParser:
     x.add_argument("--normal-dx", action="store_true",
                    help="ノーマルマップを DirectX 形式に（緑を反転。Unreal など）。既定は OpenGL 形式（Unity・lilToon・Blender）")
     x.add_argument("--sunken", action="store_true", help="柄を低く（彫ったように）する。既定は柄を高く（刺しゅう・織りのように）")
+    x.add_argument("--liltoon", action="store_true",
+                   help="VRChat の lilToon の設定済みマテリアル集（liltoon/<文様>_liltoon.unitypackage）も作る。"
+                        "色違いのまとめ（--colorways）と --texture と一緒に使う。いちばん大きいテクスチャを使う")
+    x.add_argument("--liltoon-folder", default=LILTOON_ROOT, metavar="名前",
+                   help=f"Unity で読み込んだときのフォルダ（Assets/<名前>/<文様>/。英数字）。既定 {LILTOON_ROOT}")
     t = p.add_argument_group("クロスステッチのマス目（1 画素 ＝ 1 目。--colorways とは一緒に使えない）")
     t.add_argument("--stitch", default=None, metavar="目の数",
                    help="マス目の目の数。64 か 64x48（幅 x 高さ）。ドット絵のタイル（1 ドット ＝ 1 目）を並べて作る")
@@ -210,7 +217,7 @@ def pick_colorways(args):
 
 def run_pack(key: str, args, cws, folder: Path) -> int:
     pack = make_colorway_pack(_settings(key, args), cws, paper=args.paper or None, paper_repeat=args.paper_repeat,
-                              paper_format=args.paper_format)
+                              paper_format=args.paper_format, liltoon=args.liltoon, liltoon_root=args.liltoon_folder)
     for w in pack.warnings:
         print(f"警告: {w}", file=sys.stderr)
     for name, data in pack.files.items():
@@ -222,6 +229,9 @@ def run_pack(key: str, args, cws, folder: Path) -> int:
     if tex:
         msg += (f"・生地のテクスチャ {'・'.join(str(z) for z in tex['sizes'])} px（タイル {tex['tiles'][0]} × {tex['tiles'][1]} 個"
                 f"・伸び縮み {tex['stretch_pct']}%）")
+    lil = pack.info["settings"].get("liltoon")
+    if lil:
+        msg += f"・lilToon のマテリアル {lil['materials']} 個（liltoon/{key}_liltoon.unitypackage）"
     if args.zip:
         zpath = folder.parent / (folder.name + ".zip")
         zpath.write_bytes(zip_pack(pack.files, folder.name))
@@ -231,6 +241,8 @@ def run_pack(key: str, args, cws, folder: Path) -> int:
 
 
 def run_one(key: str, args, out: Path) -> int:
+    if args.liltoon:
+        raise PatternError("lilToon のマテリアル集（--liltoon）は、色違いのまとめ（--colorways・--colorways-file）と一緒に使います")
     settings = _settings(key, args)
     settings.preset = args.preset
     settings.stitch = _stitch(args)

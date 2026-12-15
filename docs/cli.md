@@ -969,6 +969,19 @@ VRChat の lilToon・Unity・Blender で生地として使う、正方形でつ�
 色違いのまとめでは `texture/<大きさ>/NN_キー.png`（色）と、配色によらない `texture/<大きさ>/normal.png`・`height.png`、`texture_preview.png`（1 番目の配色）。
 ハイトマップは柄の形を端をつなげてぼかした物（ぼかしの幅と凹凸の深さはテクスチャの幅に対する割合なので、大きさを変えても同じ見た目）。ノーマルマップはその傾きから作る。
 
+### lilToon のマテリアル集（`--liltoon`）
+
+色違いのまとめ（`--colorways`）と `--texture` と一緒に使う。`liltoon/<文様>_liltoon.unitypackage` を作る（`retrocore/pattern/unity.py`。Unity を使わずに .mat・.meta・unitypackage を書く）。
+
+| オプション | 意味 |
+| --- | --- |
+| `--liltoon` | lilToon（不透明。lilToon 2.4.1 の `lilToon` シェーダー）のマテリアル集を作る。テクスチャは `--texture` のいちばん大きい物。`--normal-dx` とは一緒に使えない |
+| `--liltoon-folder` | Unity で読み込んだときのフォルダ `Assets/<名前>/<文様>/` の名前（英数字と `_` `-`。既定 `PatternMaterials`） |
+
+中身: `Materials/<文様>_NN_キー.mat`（配色ごと。メインテクスチャ＝色、ノーマルマップを有効）・`Materials/<文様>_00_recolor.mat`（色替え用。メインカラー＝1 番目の配色の地、
+メインカラー2nd＝柄、マスク＝柄の形）・`Textures/`（色・`_normal`・`_mask`・`_white`）・`README.txt`（日本語と英語の使い方）。
+GUID は置き場所の MD5 なので、同じ設定ならバイト単位で同じ unitypackage になり、読み込み直すと上書きされる。`colorways.json` の `settings.liltoon` に大きさ・フォルダ・マテリアルの数。
+
 ### クロスステッチのマス目（`--stitch`）
 
 ```bash
