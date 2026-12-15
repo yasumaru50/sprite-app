@@ -116,6 +116,15 @@ def normal_from_height(h: np.ndarray, strength: float = 1.0, directx: bool = Fal
     return np.clip(np.round((n * 0.5 + 0.5) * 255), 0, 255).astype(np.uint8)
 
 
+def mask_png(vec, size: int, nx: int, ny: int) -> bytes:
+    """柄の形（白 ＝ 柄・黒 ＝ 地。8 ビットの灰色）。色のテクスチャと同じ並べ方・大きさ（lilToon の色替え用のマスク）。"""
+    import io
+    mask = texture_rgb(vec, MASK_COLORS, size, nx, ny)[..., 0]
+    buf = io.BytesIO()
+    Image.fromarray(np.ascontiguousarray(mask), mode="L").save(buf, format="PNG", optimize=False)
+    return buf.getvalue()
+
+
 def height_png(h: np.ndarray) -> bytes:
     import io
     buf = io.BytesIO()

@@ -17,6 +17,8 @@
 - `texture/<大きさ>/`（`PatternSettings.textures` を書いたとき）: 3D 用の生地のテクスチャ。配色ごとの色の PNG（`NN_キー.png`）と、
   全部の配色で共通の `normal.png`（ノーマルマップ）・`height.png`（ハイトマップ）。`texture_preview.png` は 1 番目の配色を
   光を当てた板に貼った見本（`texture.py`）
+- `liltoon/<文様>_liltoon.unitypackage`（`liltoon=True`。テクスチャが要る）: VRChat の lilToon の設定済みマテリアル集。
+  配色ごとのマテリアルと、2 色を変えられる色替え用のマテリアル。いちばん大きいテクスチャを使う（`unity.py`）
 
 1 つの配色の絵は、`make_pattern()` に色を 2 つ直接渡して作った物と同じ（SVG・PNG・ドット絵はバイト単位で同じ）。
 地と柄の明るさの差が小さい配色（WCAG のコントラスト比が `LOW_CONTRAST` 未満）は、作るが警告する。
@@ -224,10 +226,14 @@ def _describe_pack(info: dict, motif: str) -> str:
     if px:
         lines.append(f"- Pixel-art tiles at {', '.join(f'{s}x{s}' for s, _ in px)} px in every colorway, drawn dot by dot (not resized)")
     tex = info["settings"].get("texture")
+    lil = info["settings"].get("liltoon")
     if tex:
         sizes = " and ".join(f"{z}x{z}" for z in tex["sizes"])
         lines.append(f"- Seamless 3D fabric textures for VRChat / lilToon, Unity and Blender: {n} color maps at {sizes} px, "
                      f"plus a matching normal map ({'DirectX' if tex['normal'] == 'directx' else 'OpenGL'}) and height map")
+    if lil:
+        lines.append(f"- A ready-to-use lilToon material pack (.unitypackage): {n} materials, one per colorway, plus a recolor "
+                     f"material where you pick any two colors (textures at {lil['size']} px)")
     lines += ["- Colorways:"] + [f"  {i + 1:02d}. {c['name_en'] or c['key']} ({c['ground']} / {c['figure']})" for i, c in enumerate(cws)]
     lines += ["", "Drawn with my own program (no generative AI). Proportions and colors are my own design.", "",
               "## 日本語（下書き）", "", f"{m['name']}（{m['reading']}）。{m['region']}の文様を {n} 通りの配色で。", "", m["meaning"], ""]
@@ -240,6 +246,9 @@ def _describe_pack(info: dict, motif: str) -> str:
     if tex:
         lines.append(f"- 3D 用の生地テクスチャ（VRChat の lilToon・Unity・Blender）: 色 {n} 枚（{'・'.join(str(z) for z in tex['sizes'])} px）"
                      f"と、共通のノーマルマップ（{'DirectX' if tex['normal'] == 'directx' else 'OpenGL'} 形式）・ハイトマップ")
+    if lil:
+        lines.append(f"- lilToon の設定済みマテリアル（.unitypackage）: 配色ごとに {n} 個と、好きな 2 色に変えられる色替え用 1 個"
+                     f"（テクスチャ {lil['size']} px）")
     lines += ["- 配色:"] + [f"  {i + 1:02d}. {c['name'] or c['key']}（{c['ground']}・{c['figure']}）" for i, c in enumerate(cws)]
     lines += [f"- 作図: {m['design_note']}", "", "## 元の資料", ""]
     for s in m["sources"]:
@@ -251,13 +260,60 @@ def _describe_pack(info: dict, motif: str) -> str:
     if tex:
         lines += ["- `texture/<大きさ>/`: 生地のテクスチャ（`NN_キー.png` が色、`normal.png`・`height.png` は全部の配色で共通）。"
                   "`texture_preview.png` は 1 番目の配色を光を当てた板に貼った見本"]
+    if lil:
+        lines += [f"- `liltoon/`: lilToon のマテリアル集。Unity で読み込むと `{lil['root']}/` に入る"]
     lines.append("")
     return "\n".join(lines)
 
 
+LILTOON_ROOT = "PatternMaterials"
+
+
+def _unity_title(name_en: str, motif: str) -> str:
+    """Unity のフォルダの名前（英数字だけ）。例 "Seigaiha (blue ocean waves)" → "Seigaiha"。"""
+    word = name_en.split("(")[0].strip()
+    word = "".join(ch for ch in word.title() if ch.isascii() and ch.isalnum())
+    return word or motif
+
+
+def _liltoon_readme(first_info: dict, entries: list[dict], size: int) -> str:
+    n = len(entries)
+    lines = [f"{first_info['name']}（{first_info['reading']}）lilToon マテリアル集 / {first_info['name_en']} lilToon materials", "",
+             "【使い方】",
+             "1. 先に lilToon（2.4.1 以降）をプロジェクトに入れておく（VCC の Manage Project から）",
+             "2. この unitypackage を Unity の画面にドラッグして Import",
+             "3. Materials フォルダのマテリアルを、服や小物のメッシュにドラッグ",
+             "4. 柄の大きさは、マテリアルの「メイン」のテクスチャの Tiling（例 2, 2 で半分の大きさ）で変える",
+             "",
+             "【中身】",
+             f"- *_01〜_{n:02d}: 配色ごとのマテリアル（色のテクスチャとノーマルマップ。{size} px・つなぎ目なし）",
+             "- *_00_recolor: 色替え用。「メインカラー」の色が地、「メインカラー2nd」の色が柄。好きな 2 色にできる",
+             "- 使う前にマテリアルを複製（Ctrl+D）しておくと、元に戻せます",
+             "- 影・輪郭線などは lilToon の既定のままです。お好みで足してください",
+             "",
+             "[How to use]",
+             "1. Install lilToon (2.4.1 or later) in your project first (VCC > Manage Project).",
+             "2. Drag this unitypackage into Unity and click Import.",
+             "3. Drag a material from the Materials folder onto your mesh.",
+             "4. Change the pattern scale with the Main texture Tiling (e.g. 2, 2 makes it half the size).",
+             f"- *_01 to _{n:02d}: one material per colorway (color map + normal map, {size} px, seamless).",
+             "- *_00_recolor: pick any two colors. Main Color = ground, Main Color 2nd = pattern.",
+             ""]
+    return "\n".join(lines)
+
+
 def make_colorway_pack(s: PatternSettings, colorways: list[Colorway], paper: int | None = DEFAULT_PAPER,
-                       paper_repeat: int = DEFAULT_PAPER_REPEAT, paper_format: str = "png") -> ColorwayPack:
-    """1 つの文様を、配色ごとに作ってまとめる。paper が None か 0 ならデジタルペーパーを作らない。"""
+                       paper_repeat: int = DEFAULT_PAPER_REPEAT, paper_format: str = "png", liltoon: bool = False,
+                       liltoon_root: str = LILTOON_ROOT) -> ColorwayPack:
+    """1 つの文様を、配色ごとに作ってまとめる。paper が None か 0 ならデジタルペーパーを作らない。
+    liltoon=True で lilToon のマテリアル集（.unitypackage）も作る（s.textures が要る）。"""
+    if liltoon:
+        if not s.textures:
+            raise PatternError("lilToon のマテリアル集（--liltoon）には、生地のテクスチャ（--texture）が要ります")
+        if s.normal_dx:
+            raise PatternError("lilToon のマテリアル集（--liltoon）は OpenGL 形式のノーマルマップで作ります（--normal-dx を外す）")
+        if not liltoon_root or not all(ch.isalnum() or ch in "_-" for ch in liltoon_root) or not liltoon_root.isascii():
+            raise PatternError("--liltoon-folder は英数字と _ - だけで書いてください")
     if not colorways:
         raise PatternError("配色を 1 つ以上選んでください")
     if len(colorways) > MAX_COLORWAYS:
@@ -274,7 +330,7 @@ def make_colorway_pack(s: PatternSettings, colorways: list[Colorway], paper: int
             raise PatternError(f"--paper-format は {'・'.join(PAPER_FORMATS)} から選んでください")
     files: dict[str, bytes] = {}
     thumbs, entries, warnings = [], [], []
-    first_info = None
+    first_info = first_vector = None
     tex_info = tex_arrays = None
     for i, c in enumerate(colorways):
         if c.ground == c.figure:
@@ -293,6 +349,7 @@ def make_colorway_pack(s: PatternSettings, colorways: list[Colorway], paper: int
             files.update({f"texture/{k}": v for k, v in shape_files.items()})
         if first_info is None:
             first_info = res.info
+            first_vector = res.vector
             warnings += res.warnings
         ratio = contrast_ratio(c.ground, c.figure)
         if ratio < LOW_CONTRAST:
@@ -327,6 +384,17 @@ def make_colorway_pack(s: PatternSettings, colorways: list[Colorway], paper: int
         settings["paper"] = {"size": paper, "repeat": paper_repeat, "format": paper_format, "dpi": 300}
     if tex_info is not None:
         settings["texture"] = tex_info
+    if liltoon:
+        from .texture import mask_png
+        from .unity import make_liltoon_package
+        size = max(tex_info["sizes"])
+        nx, ny = tex_info["tiles"]
+        pkg, contents = make_liltoon_package(
+            s.motif, _unity_title(first_info["name_en"], s.motif), entries,
+            [files[e["files"][f"texture_{size}"]] for e in entries], files[f"texture/{size}/normal.png"],
+            mask_png(first_vector, size, nx, ny), size, _liltoon_readme(first_info, entries, size), liltoon_root)
+        files[f"liltoon/{s.motif}_liltoon.unitypackage"] = pkg
+        settings["liltoon"] = {"size": size, "root": contents["root"], "materials": len(contents["materials"])}
     info = {"app": "pattern", "kind": "colorways", "version": 1}
     info.update({k: first_info[k] for k in ("motif", "name", "reading", "name_en", "region", "meaning", "meaning_en",
                                              "sources", "design_note", "tile")})

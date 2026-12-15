@@ -150,6 +150,21 @@ python -m apps.pattern seigaiha --colorways wa --texture 1024,2048 --paper 0 --p
 形（ノーマル・ハイト）は配色によらないので、色違いのまとめでは大きさごとに 1 枚ずつです。`--texture-repeat 2` でタイルを横に 2 個以上並べます（細かい柄にしたいとき）。
 lilToon では、色を「メインカラー」、ノーマルマップを「ノーマルマップ」（Unity の設定で Texture Type を Normal map に）に入れます。
 
+### lilToon のマテリアル集（`--liltoon`）
+
+色違いのまとめに `--liltoon` も付けると、lilToon の設定済みマテリアルを Unity の `.unitypackage` にまとめて書き出します（`retrocore/pattern/unity.py`。Unity は要りません）。
+
+```
+python -m apps.pattern seigaiha --colorways ai,sumi,shu --texture 2048 --liltoon --paper 0 --pixel-sizes ""   # → liltoon/seigaiha_liltoon.unitypackage
+```
+
+- 中身（Unity では `Assets/PatternMaterials/<文様>/` に入る。`--liltoon-folder 名前` で `PatternMaterials` を変える）:
+  配色ごとのマテリアル `<文様>_NN_キー.mat`（色のテクスチャ＋ノーマルマップ）と、色替え用の `<文様>_00_recolor.mat`
+  （「メインカラー」が地、「メインカラー2nd」が柄。マスクで重ねるので、2 つの色を変えるだけで好きな配色になる）、テクスチャ、README.txt
+- テクスチャは `--texture` のいちばん大きい物。色は sRGB、ノーマルマップは Normal map、マスクは sRGB を切った設定で入る
+- 使う側は先に lilToon（2.4.1 以降）を入れておき、unitypackage を Unity にドラッグして Import する
+- 同じ文様・配色をもう一度書き出して読み込むと、同じ物として上書きされる（置き場所から GUID を決めているため）
+
 ## クロスステッチのマス目
 
 `--stitch` を付けると、クロスステッチの図案のもとになるマス目の絵（1 画素 ＝ 1 目）も作ります。ドット絵のタイルを並べて目の数にし、円（既定）か四角で切り、外側に縁を足します。
