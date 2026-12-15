@@ -131,6 +131,25 @@ python -m apps.pattern ichimatsu --colorways-file 配色.txt                    
 
 ほかのオプションと出力のファイルは [docs/cli.md](../../docs/cli.md) の「文様（Pattern App）」にあります。
 
+## 3D 用の生地のテクスチャ（VRChat の lilToon・Unity・Blender）
+
+`--texture 1024,2048` を付けると、正方形でつなぎ目のない色の PNG と、同じ形のノーマルマップ・ハイトマップを書き出します（`retrocore/pattern/texture.py`。CLI だけ）。
+
+```
+python -m apps.pattern seigaiha --texture 1024,2048                        # → <出力名>_tex1024_color.png・_normal.png・_height.png ほか
+python -m apps.pattern seigaiha --colorways wa --texture 1024,2048 --paper 0 --pixel-sizes ""   # 色違いのまとめ（→ texture/1024/ ほか）
+```
+
+| 出力 | 中身 |
+| --- | --- |
+| 色（`_tex<大きさ>_color.png`・まとめでは `texture/<大きさ>/NN_キー.png`） | タイルを並べた正方形の絵。縦横の比が 1 でない文様（麻の葉・鱗など）は正方形に近くなる数だけ並べ、少し（約 1%）伸び縮みさせる |
+| ノーマルマップ（`_normal.png`・`texture/<大きさ>/normal.png`） | 既定は OpenGL 形式（緑 = 上。Unity・lilToon・Blender）。`--normal-dx` で DirectX 形式。`--normal-strength` で凹凸の強さ（既定 1） |
+| ハイトマップ（`_height.png`・`texture/<大きさ>/height.png`） | 灰色（白 = 高い）。柄を高く、縁をなだらかに。`--sunken` で柄を低く |
+| 見本（`_tex_preview.png`・`texture_preview.png`） | 光を当てた板に貼った絵と、色・ノーマル・ハイトの 3 枚 |
+
+形（ノーマル・ハイト）は配色によらないので、色違いのまとめでは大きさごとに 1 枚ずつです。`--texture-repeat 2` でタイルを横に 2 個以上並べます（細かい柄にしたいとき）。
+lilToon では、色を「メインカラー」、ノーマルマップを「ノーマルマップ」（Unity の設定で Texture Type を Normal map に）に入れます。
+
 ## クロスステッチのマス目
 
 `--stitch` を付けると、クロスステッチの図案のもとになるマス目の絵（1 画素 ＝ 1 目）も作ります。ドット絵のタイルを並べて目の数にし、円（既定）か四角で切り、外側に縁を足します。

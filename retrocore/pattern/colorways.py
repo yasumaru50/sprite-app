@@ -14,6 +14,9 @@
 - `paper/`: デジタルペーパー（タイルを並べた正方形の 1 枚。既定 3600 × 3600 画素 = 12 インチ・300 dpi。PNG（既定。2 色の絵なので JPG より小さい）か JPG）
 - `preview.png`: 全部の配色を番号付きで並べた見本（出品の 1 枚目の画像の下書き）
 - `colorways.json`: 文様の名前・意味・設定と、番号ごとの配色とファイル　・`description.md`: まとめ売りの説明文の下書き
+- `texture/<大きさ>/`（`PatternSettings.textures` を書いたとき）: 3D 用の生地のテクスチャ。配色ごとの色の PNG（`NN_キー.png`）と、
+  全部の配色で共通の `normal.png`（ノーマルマップ）・`height.png`（ハイトマップ）。`texture_preview.png` は 1 番目の配色を
+  光を当てた板に貼った見本（`texture.py`）
 
 1 つの配色の絵は、`make_pattern()` に色を 2 つ直接渡して作った物と同じ（SVG・PNG・ドット絵はバイト単位で同じ）。
 地と柄の明るさの差が小さい配色（WCAG のコントラスト比が `LOW_CONTRAST` 未満）は、作るが警告する。
@@ -220,6 +223,11 @@ def _describe_pack(info: dict, motif: str) -> str:
     lines += [f"- {n} seamless SVG tiles (scale to any size) and {n} high-resolution PNG tiles"]
     if px:
         lines.append(f"- Pixel-art tiles at {', '.join(f'{s}x{s}' for s, _ in px)} px in every colorway, drawn dot by dot (not resized)")
+    tex = info["settings"].get("texture")
+    if tex:
+        sizes = " and ".join(f"{z}x{z}" for z in tex["sizes"])
+        lines.append(f"- Seamless 3D fabric textures for VRChat / lilToon, Unity and Blender: {n} color maps at {sizes} px, "
+                     f"plus a matching normal map ({'DirectX' if tex['normal'] == 'directx' else 'OpenGL'}) and height map")
     lines += ["- Colorways:"] + [f"  {i + 1:02d}. {c['name_en'] or c['key']} ({c['ground']} / {c['figure']})" for i, c in enumerate(cws)]
     lines += ["", "Drawn with my own program (no generative AI). Proportions and colors are my own design.", "",
               "## 日本語（下書き）", "", f"{m['name']}（{m['reading']}）。{m['region']}の文様を {n} 通りの配色で。", "", m["meaning"], ""]
@@ -229,6 +237,9 @@ def _describe_pack(info: dict, motif: str) -> str:
     lines.append(f"- つなぎ目のない SVG と高解像度の PNG のタイル（各 {n} 枚）")
     if px:
         lines.append(f"- ドット絵のタイル（{'・'.join(str(s) for s, _ in px)} px。縮めずにドット単位で描いた物。全部の配色）")
+    if tex:
+        lines.append(f"- 3D 用の生地テクスチャ（VRChat の lilToon・Unity・Blender）: 色 {n} 枚（{'・'.join(str(z) for z in tex['sizes'])} px）"
+                     f"と、共通のノーマルマップ（{'DirectX' if tex['normal'] == 'directx' else 'OpenGL'} 形式）・ハイトマップ")
     lines += ["- 配色:"] + [f"  {i + 1:02d}. {c['name'] or c['key']}（{c['ground']}・{c['figure']}）" for i, c in enumerate(cws)]
     lines += [f"- 作図: {m['design_note']}", "", "## 元の資料", ""]
     for s in m["sources"]:
@@ -236,7 +247,11 @@ def _describe_pack(info: dict, motif: str) -> str:
         lines.append(f"- {s['title']}・{s['rights']}{mark}" + (f" — {s['note']}" if s.get("note") and not s.get("checked") else ""))
     lines += ["", "## フォルダ", "", "- `preview.png`: 全部の配色の見本（番号は下の配色の番号）",
               "- `svg/`・`png/`: タイル" + ("・`paper/`: デジタルペーパー" if paper else "")
-              + ("・`pixel/<大きさ>/`: ドット絵のタイル" if px else ""), "- `colorways.json`: 番号ごとの配色と設定", ""]
+              + ("・`pixel/<大きさ>/`: ドット絵のタイル" if px else ""), "- `colorways.json`: 番号ごとの配色と設定"]
+    if tex:
+        lines += ["- `texture/<大きさ>/`: 生地のテクスチャ（`NN_キー.png` が色、`normal.png`・`height.png` は全部の配色で共通）。"
+                  "`texture_preview.png` は 1 番目の配色を光を当てた板に貼った見本"]
+    lines.append("")
     return "\n".join(lines)
 
 
@@ -260,12 +275,22 @@ def make_colorway_pack(s: PatternSettings, colorways: list[Colorway], paper: int
     files: dict[str, bytes] = {}
     thumbs, entries, warnings = [], [], []
     first_info = None
+    tex_info = tex_arrays = None
     for i, c in enumerate(colorways):
         if c.ground == c.figure:
             raise PatternError(f"配色 {c.key} は地と柄が同じ色です")
         stem = f"{i + 1:02d}_{c.key}"
-        one = replace(s, colors=(hex_color(c.ground), hex_color(c.figure)), palette=None, pick=None, palette_name=None)
+        one = replace(s, colors=(hex_color(c.ground), hex_color(c.figure)), palette=None, pick=None, palette_name=None,
+                      textures=())
         res = make_pattern(one, stem)
+        if s.textures and tex_info is None:          # 形（ノーマル・ハイト）は配色によらないので 1 回だけ
+            from .texture import TextureError, make_shape_maps
+            try:
+                shape_files, tex_info, tex_arrays = make_shape_maps(res.vector, s.textures, s.texture_repeat,
+                                                                    s.normal_strength, s.normal_dx, s.sunken)
+            except TextureError as e:
+                raise PatternError(str(e)) from None
+            files.update({f"texture/{k}": v for k, v in shape_files.items()})
         if first_info is None:
             first_info = res.info
             warnings += res.warnings
@@ -282,6 +307,16 @@ def make_colorway_pack(s: PatternSettings, colorways: list[Colorway], paper: int
         if paper:
             names["paper"] = f"paper/{stem}.{paper_format}"
             files[names["paper"]] = encode_paper(paper_image(res.vector, res.colors, paper, paper_repeat), paper_format)
+        if tex_info is not None:
+            from .texture import preview_image, texture_rgb
+            nx, ny = tex_info["tiles"]
+            for size in tex_info["sizes"]:
+                rgb = texture_rgb(res.vector, res.colors, size, nx, ny)
+                names[f"texture_{size}"] = f"texture/{size}/{stem}.png"
+                files[names[f"texture_{size}"]] = render.encode_png(rgb)
+                if i == 0 and size == tex_arrays["size"]:
+                    files["texture_preview.png"] = render.encode_png(
+                        preview_image(rgb, tex_arrays["normal"], tex_arrays["height"]))
         thumbs.append(_thumb(res.hires))
         entries.append({"no": i + 1, "key": c.key, "name": c.name, "name_en": c.name_en,
                         "ground": hex_color(c.ground), "figure": hex_color(c.figure),
@@ -290,6 +325,8 @@ def make_colorway_pack(s: PatternSettings, colorways: list[Colorway], paper: int
     settings = {k: v for k, v in first_info["settings"].items() if k not in ("preset", "palette", "pick")}
     if paper:
         settings["paper"] = {"size": paper, "repeat": paper_repeat, "format": paper_format, "dpi": 300}
+    if tex_info is not None:
+        settings["texture"] = tex_info
     info = {"app": "pattern", "kind": "colorways", "version": 1}
     info.update({k: first_info[k] for k in ("motif", "name", "reading", "name_en", "region", "meaning", "meaning_en",
                                              "sources", "design_note", "tile")})
@@ -298,7 +335,8 @@ def make_colorway_pack(s: PatternSettings, colorways: list[Colorway], paper: int
     if warnings:
         info["warnings"] = warnings
     files["description.md"] = _describe_pack(info, s.motif).encode("utf-8")
-    info["files"] = ["preview.png", "colorways.json", "description.md"] + [k for k in files if "/" in k]
+    info["files"] = (["preview.png", "colorways.json", "description.md"]
+                     + (["texture_preview.png"] if "texture_preview.png" in files else []) + [k for k in files if "/" in k])
     files["colorways.json"] = (json.dumps(info, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
     return ColorwayPack(files, info, warnings)
 
